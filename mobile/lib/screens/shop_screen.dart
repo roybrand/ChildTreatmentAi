@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
@@ -27,6 +29,7 @@ import '../widgets/trail.dart';
 /// needs working out: what three of a thing cost, what is left on a gift card, a price after a discount. When
 /// the learner works it out, the things fly into the bag, coins fly into the till, and the customer leaves
 /// happy. Someone who works in the shop sometimes comes from the back with a question of the shop itself.
+/// Some days bring a surprise: a special guest, a party told in three parts, or a delivery to unpack.
 ///
 /// Every request is a question of the learner's grade, made and checked by the server. Nothing is marked
 /// wrong: a customer waits, and help is a conversation between two people of the shop. Nothing is timed.
@@ -132,11 +135,13 @@ class _ShopScreenState extends State<ShopScreen> {
 
   ShopCustomer get _customer => _day!.customers[_turn];
 
-  void _read(String text) {
+  void _read(String text) => _readAll([text]);
+
+  void _readAll(List<String> texts) {
     if (Support.on(Support.readAloud)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          readLines([SpokenLine(text, 'he-IL')], context: context);
+          readLines([for (final text in texts) SpokenLine(text, 'he-IL')], context: context);
         }
       });
     }
@@ -157,7 +162,52 @@ class _ShopScreenState extends State<ShopScreen> {
   Figure _figureOf(int turn) {
     final customer = _day!.customers[turn];
     // Customers are other people of the cast than the one who works here.
-    return customer.byHelper ? _staff.figure : figureOf('${widget.world?.world}', turn + 3, customer.face);
+    if (customer.byHelper) {
+      return _staff.figure;
+    }
+    var figure = figureOf('${widget.world?.world}', turn + 3, customer.face);
+    // The people of a party stand together, so no two of them are the same figure.
+    final party = _day!.surpriseAt(turn);
+    if (party?.kind == 'party') {
+      final others = {for (final i in party!.customers) if (i < turn) _figureOf(i)};
+      while (others.contains(figure)) {
+        figure = cast[(cast.indexOf(figure) + 1) % cast.length];
+      }
+    }
+    return customer.byCourier
+        ? figure.asCourier
+        : _day!.surpriseAt(turn)?.kind == 'vip'
+            ? figure.asGuest
+            : figure;
+  }
+
+  /// The surprise that begins with this customer, for its opening line.
+  ShopSurprise? get _opening {
+    final surprise = _day!.surpriseAt(_turn);
+    return surprise != null && surprise.customers.first == _turn ? surprise : null;
+  }
+
+  /// Who is speaking, when it is not just the next customer.
+  String? get _label {
+    final surprise = _day!.surpriseAt(_turn);
+    return switch (surprise?.kind) {
+      'vip' => Strings.shopVip,
+      'party' => Strings.shopParty(surprise!.customers.indexOf(_turn) + 1, surprise.customers.length),
+      'delivery' => Strings.shopDelivery,
+      _ => _customer.byHelper ? Strings.shopFromStaff(_staff.name) : null,
+    };
+  }
+
+  /// What is said when it is worked out.
+  String get _cheer {
+    final surprise = _day!.surpriseAt(_turn);
+    return surprise?.kind == 'delivery'
+        ? Strings.shopUnpacked
+        : surprise?.kind == 'party' && surprise!.customers.last == _turn
+            ? Strings.shopPartyPacked
+            : _customer.paid > 0
+                ? Strings.shopPaid(_customer.paid)
+                : Strings.shopHelped;
   }
 
   // ---- Serving ----
@@ -236,15 +286,16 @@ class _ShopScreenState extends State<ShopScreen> {
   Future<void> _nextCustomer() async {
     final day = _day!;
     if (_turn + 1 < day.customers.length) {
-      Sfx.pick();
       setState(() {
         _turn++;
         _reset();
       });
+      final opening = _opening;
+      opening == null ? Sfx.pick() : Sfx.fanfare();
       if (_scroll.hasClients) {
         _scroll.jumpTo(0);
       }
-      _read(_customer.says);
+      _readAll([if (opening != null) opening.says, _customer.says]);
       return;
     }
     setState(() => _ended = true);
@@ -328,6 +379,8 @@ class _ShopScreenState extends State<ShopScreen> {
 
   Widget _stage(ShopDay day, {required bool closed}) {
     final customer = closed ? null : _customer;
+    final surprise = closed ? null : day.surpriseAt(_turn);
+    final party = surprise?.kind == 'party' ? surprise!.customers : const <int>[];
     return ShopStage(
       key: const ValueKey('shop-stage'),
       world: widget.world,
@@ -339,7 +392,14 @@ class _ShopScreenState extends State<ShopScreen> {
       served: _solved,
       waiting: [
         for (var i = _turn + 1; i < day.customers.length; i++)
-          if (!day.customers[i].byHelper) _figureOf(i),
+          // Those of a party already stand at the counter together.
+          if (!day.customers[i].byHelper && !party.contains(i)) _figureOf(i),
+      ],
+      surprise: surprise?.kind,
+      part: math.max(0, party.indexOf(_turn)),
+      companions: [
+        for (final i in party)
+          if (i != _turn) _figureOf(i),
       ],
       till: _till,
       paid: customer?.paid ?? 0,
@@ -357,6 +417,7 @@ class _ShopScreenState extends State<ShopScreen> {
     final choosing = Support.on(Support.chooseAnswers) && customer.question.options.isNotEmpty;
     final staff = _staff;
     final speaker = customer.byHelper ? staff : Voice(figure: _figureOf(_turn));
+    final opening = _solved ? null : _opening;
 
     return [
       _stage(day, closed: false),
@@ -364,14 +425,23 @@ class _ShopScreenState extends State<ShopScreen> {
       _Queue(day: day, turn: _turn, happy: _happy),
       const SizedBox(height: 10),
       if (_solved) Burst(symbols: '💖${widget.world?.decor ?? '✨'}🪙'),
-      // What the person at the counter says. Who it is, when they work here.
+      if (opening != null) ...[
+        _Opening(key: const ValueKey('surprise'), surprise: opening),
+        const SizedBox(height: 10),
+      ],
+      // What the person at the counter says. Who it is, when it is not just a customer.
       _Bubble(
         key: ValueKey('says-$_turn-$_solved'),
-        label: customer.byHelper ? Strings.shopFromStaff(staff.name) : null,
+        label: _label,
         text: _solved ? customer.thanks : customer.says,
         product: customer.product,
       ),
-      Center(child: ReadAloudButton(lines: [SpokenLine(_solved ? customer.thanks : customer.says, 'he-IL')])),
+      Center(
+        child: ReadAloudButton(lines: [
+          if (opening != null) SpokenLine(opening.says, 'he-IL'),
+          SpokenLine(_solved ? customer.thanks : customer.says, 'he-IL'),
+        ]),
+      ),
       if (Support.on(Support.tools))
         Center(
           child: OutlinedButton.icon(
@@ -482,8 +552,8 @@ class _ShopScreenState extends State<ShopScreen> {
       if (_solved) ...[
         CheerBanner(
           key: const ValueKey('cheer'),
-          text: customer.paid > 0 ? Strings.shopPaid(customer.paid) : Strings.shopHelped,
-          symbol: '🪙',
+          text: _cheer,
+          symbol: customer.paid > 0 ? '🪙' : '✨',
         ),
         const SizedBox(height: 14),
         Center(
@@ -540,6 +610,48 @@ class _ShopScreenState extends State<ShopScreen> {
       Center(child: TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text(Strings.episodeEnough))),
     ];
   }
+}
+
+/// The line that opens a surprise, in gold, over what the customer says.
+class _Opening extends StatelessWidget {
+  const _Opening({super.key, required this.surprise});
+
+  final ShopSurprise surprise;
+
+  @override
+  Widget build(BuildContext context) => ArriveAfter(
+        child: Semantics(
+          liveRegion: true,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFFFFE08A), Color(0xFFFFC93C)]),
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: const [BoxShadow(color: Color(0x55FFC93C), blurRadius: 16)],
+            ),
+            child: Row(
+              children: [
+                ExcludeSemantics(
+                  child: Text(
+                    switch (surprise.kind) { 'vip' => '👑', 'party' => '🎉', _ => '📦' },
+                    style: const TextStyle(fontSize: 28),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ReadingText(
+                    surprise.says,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700, color: const Color(0xFF3B2A00)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
 }
 
 /// A speech bubble under the counter, pointing up at whoever speaks, with the thing it is about.
@@ -642,7 +754,14 @@ class _Queue extends StatelessWidget {
                   color: i == turn ? scheme.primaryContainer : scheme.surface.withValues(alpha: 0.8),
                   border: Border.all(color: i == turn ? scheme.primary : scheme.outlineVariant, width: i == turn ? 2.5 : 1),
                 ),
-                child: Text(happy.contains(i) ? '💖' : day.customers[i].face, style: TextStyle(fontSize: i == turn ? 24 : 18)),
+                // A surprise still to come shows only that something is coming.
+                child: Text(
+                    happy.contains(i)
+                        ? '💖'
+                        : i > turn && day.surpriseAt(i) != null && day.surpriseAt(turn) == null
+                            ? '✨'
+                            : day.customers[i].face,
+                    style: TextStyle(fontSize: i == turn ? 24 : 18)),
               ),
           ],
         ),

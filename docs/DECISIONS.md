@@ -2,6 +2,14 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2026-12-29: Some days in the shop bring one surprise, and never the first day
+
+After a first finished day, about half of the days in the shop have a special guest, a party order in three parts, or a delivery. The server picks at most one. It takes the place of ordinary customers, so a day stays at five.
+
+**Why:** the founder wants a child to be curious about what today brings. Half, and not every day, keeps it a surprise. The first day has none so the shop itself is learned first. The length does not grow because short sets are one of the supports. A surprise is not a reward: it does not depend on answers, on coming back daily, or on anything the learner did beyond finishing one day.
+
+**Rules chosen:** a surprise's questions are at the learner's grade or up to two below it, like the day's other customers. There is no special guest in grade 3, because no two-step question that fits is within that grade. The parts of a party do not depend on each other's answers, so a part that did not go well does not spoil the next. Decided by Claude; the founder can overrule it.
+
 ## 2026-12-28: The learner runs a shop in their world, and its requests are curriculum questions
 
 The first way into the app is now the learner's own shop: a beauty world is a cosmetics studio, a paint world a paint shop. Customers walk in with requests that need working out. Each request is a question of a curriculum sub-topic at the learner's grade, made by the practice generators, and only told as a scene at the counter.

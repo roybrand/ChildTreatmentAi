@@ -32,6 +32,9 @@ class ShopStage extends StatefulWidget {
     required this.carry,
     this.built = 0,
     this.closed = false,
+    this.surprise,
+    this.part = 0,
+    this.companions = const [],
   });
 
   final LessonWorld? world;
@@ -66,6 +69,15 @@ class ShopStage extends StatefulWidget {
   /// The end of the day: the lights are on and the sky in the door is dark.
   final bool closed;
 
+  /// The surprise the person at the counter belongs to: vip, party, or delivery. Null on an ordinary turn.
+  final String? surprise;
+
+  /// Which part of the party's order this is, from 0. The bag grows into a box, and the box into a gift.
+  final int part;
+
+  /// The others who came with the person at the counter, standing beside them.
+  final List<Figure> companions;
+
   /// The height of the stage.
   static const height = 400.0;
 
@@ -83,7 +95,14 @@ class _ShopStageState extends State<ShopStage> with TickerProviderStateMixin {
   // The lights twinkle and the thing asked for glows. Runs only where motion is welcome.
   late final _glow = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
 
+  // What a surprise brings: the red carpet rolls out, or the courier's cart rolls in.
+  late final _entrance = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
+
+  // Someone of a party who steps up from beside the counter, and not in through the door.
+  bool _stepsUp = false;
+
   Figure? _leaving;
+  List<Figure> _leavingWith = const [];
   bool _leavingFromBack = false;
   final _flights = <Flight>[];
   Size _size = Size.zero;
@@ -96,6 +115,7 @@ class _ShopStageState extends State<ShopStage> with TickerProviderStateMixin {
     if (_still) {
       _shutter.value = 1;
       _walk.value = 1;
+      _entrance.value = 1;
       _glow.stop();
     } else {
       if (_shutter.status == AnimationStatus.dismissed) {
@@ -115,8 +135,14 @@ class _ShopStageState extends State<ShopStage> with TickerProviderStateMixin {
   void didUpdateWidget(ShopStage old) {
     super.didUpdateWidget(old);
     if (old.turn != widget.turn || old.figure != widget.figure) {
-      _leaving = old.figure;
+      // The people of a party stay together until its last part is done.
+      _stepsUp = old.surprise == 'party' && widget.surprise == 'party';
+      _leaving = _stepsUp ? null : old.figure;
+      _leavingWith = _stepsUp ? const [] : old.companions;
       _leavingFromBack = old.fromBack;
+      if (widget.surprise != null && !_stepsUp) {
+        _still ? _entrance.value = 1 : _entrance.forward(from: 0);
+      }
       if (_still) {
         _walk.value = 1;
         _leaving = null;
@@ -137,6 +163,7 @@ class _ShopStageState extends State<ShopStage> with TickerProviderStateMixin {
   void dispose() {
     _shutter.dispose();
     _walk.dispose();
+    _entrance.dispose();
     _glow.dispose();
     super.dispose();
   }
@@ -168,8 +195,45 @@ class _ShopStageState extends State<ShopStage> with TickerProviderStateMixin {
     return Offset(_shelfLeft + _slot * (place + 0.5), _shelfY[shelf] - 22);
   }
 
+  /// Where the courier's cart stands, on the floor in front of the counter.
+  Offset get _cart => Offset(_w * 0.34, ShopStage.height - 40);
+  bool get _delivery => widget.surprise == 'delivery';
+
+  /// The places on the shelves a delivery fills: empty until its question is worked out.
+  List<int> get _gaps {
+    if (!_delivery) {
+      return const [];
+    }
+    final slots = _slots;
+    final wanted = [for (var i = 0; i < slots.length; i++) if (slots[i] == widget.highlight) i];
+    return wanted.take(8).toList();
+  }
+
+  void _unpack() {
+    setState(() {
+      for (final (i, gap) in _gaps.indexed) {
+        _flights.add(Flight(
+          from: _cart + const Offset(0, -10),
+          to: _slotCentre(gap),
+          lift: 50,
+          delay: _unpackStep * i,
+          duration: _unpackFlight,
+          size: 34,
+          child: Text(widget.highlight ?? '⭐', style: const TextStyle(fontSize: 28)),
+        ));
+      }
+    });
+  }
+
+  static const _unpackStep = Duration(milliseconds: 160);
+  static const _unpackFlight = Duration(milliseconds: 700);
+
   void _serve() {
     if (_size == Size.zero) {
+      return;
+    }
+    if (_delivery) {
+      _unpack();
       return;
     }
     final slots = _slots;
@@ -217,13 +281,16 @@ class _ShopStageState extends State<ShopStage> with TickerProviderStateMixin {
           builder: (context, box) {
             _size = Size(box.maxWidth, ShopStage.height);
             final slots = _slots;
+            final gaps = _gaps;
             return ClipRRect(
               borderRadius: BorderRadius.circular(24),
               child: AnimatedBuilder(
-                animation: Listenable.merge([_walk, _glow, _shutter]),
+                animation: Listenable.merge([_walk, _glow, _shutter, _entrance]),
                 builder: (context, _) {
                   final glow = _glow.isAnimating ? _glow.value : 0.0;
                   final walk = Curves.easeInOut.transform(_walk.value);
+                  final entrance = Curves.easeOutCubic.transform(_entrance.value);
+                  final vip = widget.surprise == 'vip';
                   return Stack(
                     clipBehavior: Clip.hardEdge,
                     children: [
@@ -239,7 +306,14 @@ class _ShopStageState extends State<ShopStage> with TickerProviderStateMixin {
                       ),
                       // The things on the shelves. The one asked for glows.
                       for (var i = 0; i < slots.length; i++)
-                        _onShelf(slots[i], i, lit: !widget.served && slots[i] == widget.highlight, glow: glow, color: a),
+                        _onShelf(
+                          slots[i],
+                          i,
+                          lit: !widget.served && slots[i] == widget.highlight,
+                          glow: glow,
+                          color: a,
+                          gap: gaps.indexOf(i),
+                        ),
                       // The queue, seen through the glass of the door.
                       for (var i = 0; i < math.min(3, widget.waiting.length); i++)
                         Positioned(
@@ -256,7 +330,22 @@ class _ShopStageState extends State<ShopStage> with TickerProviderStateMixin {
                           top: 120,
                           child: const Text('🌙', style: TextStyle(fontSize: 30)),
                         ),
-                      // Whoever leaves, and whoever comes in.
+                      // A special guest stands in a spotlight, with the rest of the shop a little darker.
+                      if (vip)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                              key: const ValueKey('spotlight'),
+                              painter: _SpotlightPainter(at: _atCounter, shown: entrance),
+                            ),
+                          ),
+                        ),
+                      // Whoever leaves, and whoever comes in, with those who came along standing a step behind.
+                      if (_leaving != null)
+                        for (final (i, friend) in _leavingWith.indexed)
+                          _person(friend, walk, leaving: true, fromBack: false, beside: i + 1),
+                      for (final (i, friend) in widget.companions.indexed)
+                        _person(friend, _stepsUp ? 1 : walk, leaving: false, fromBack: false, beside: i + 1),
                       if (_leaving != null) _person(_leaving!, walk, leaving: true, fromBack: _leavingFromBack),
                       if (widget.figure != null) _person(widget.figure!, walk, leaving: false, fromBack: widget.fromBack),
                       // The counter stands in front of the people, so they are seen from the waist up.
@@ -269,16 +358,22 @@ class _ShopStageState extends State<ShopStage> with TickerProviderStateMixin {
                       ),
                       // On the counter: the till, the bag, and what the learner has built.
                       Positioned(left: _w * 0.03, top: _counterTop - 46, child: _Till(till: widget.till, color: a)),
-                      Positioned(
-                        left: _bag.dx - 22,
-                        top: _bag.dy - 26,
-                        child: Flash(
-                          value: widget.served,
-                          color: a,
-                          radius: 22,
-                          child: const Text('🛍️', style: TextStyle(fontSize: 36)),
+                      // For a party the bag grows with each part, into a box and then a wrapped gift.
+                      if (!_delivery)
+                        Positioned(
+                          key: const ValueKey('bag'),
+                          left: _bag.dx - 50,
+                          bottom: ShopStage.height - _bag.dy - 18,
+                          width: 100,
+                          child: Center(
+                            child: Flash(
+                              value: (widget.served, widget.surprise, widget.part),
+                              color: a,
+                              radius: 22,
+                              child: Text(_wrap.$1, style: TextStyle(fontSize: _wrap.$2)),
+                            ),
+                          ),
                         ),
-                      ),
                       Positioned(
                         left: _w * 0.60,
                         right: _w * 0.03,
@@ -294,6 +389,27 @@ class _ShopStageState extends State<ShopStage> with TickerProviderStateMixin {
                           ],
                         ),
                       ),
+                      // On the floor in front of the counter: the red carpet, or the courier's cart.
+                      if (vip)
+                        Positioned(
+                          key: const ValueKey('red-carpet'),
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          height: 30,
+                          child: CustomPaint(painter: _CarpetPainter(rolled: entrance)),
+                        ),
+                      if (_delivery)
+                        Positioned(
+                          key: const ValueKey('delivery-cart'),
+                          left: Offset.lerp(Offset(_w * 1.15, 0), _cart, entrance)!.dx - 38,
+                          bottom: 2,
+                          width: 76,
+                          height: 78,
+                          child: CustomPaint(
+                            painter: _CartPainter(turned: entrance * 12, open: widget.served),
+                          ),
+                        ),
                       Positioned.fill(
                         child: FlightLayer(flights: _flights, onLanded: (f) => setState(() => _flights.remove(f))),
                       ),
@@ -317,7 +433,20 @@ class _ShopStageState extends State<ShopStage> with TickerProviderStateMixin {
     );
   }
 
-  Widget _onShelf(String thing, int i, {required bool lit, required double glow, required Color color}) {
+  /// What stands on the counter for the order, and how big it is drawn.
+  (String, double) get _wrap => widget.surprise != 'party'
+      ? ('🛍️', 36)
+      : switch (widget.part) { 0 => ('🛍️', 44), 1 => ('📦', 52), _ => ('🎁', 62) };
+
+  /// [gap] is this place's turn in a delivery, or -1 when nothing is missing from it.
+  Widget _onShelf(
+    String thing,
+    int i, {
+    required bool lit,
+    required double glow,
+    required Color color,
+    required int gap,
+  }) {
     final at = _slotCentre(i);
     final pulse = lit ? 1 + 0.16 * math.sin(glow * 2 * math.pi).abs() : 1.0;
     return Positioned(
@@ -333,37 +462,175 @@ class _ShopStageState extends State<ShopStage> with TickerProviderStateMixin {
                   boxShadow: [BoxShadow(color: const Color(0xFFFFD54F).withValues(alpha: 0.9), blurRadius: 16, spreadRadius: 3)],
                 )
               : null,
-          child: Transform.scale(scale: pulse, child: Text(thing, style: const TextStyle(fontSize: 30))),
+          child: Transform.scale(
+            scale: pulse,
+            child: gap < 0
+                ? Text(thing, style: const TextStyle(fontSize: 30))
+                : widget.served
+                    // It lands with its flight from the carton.
+                    ? ArriveAfter(
+                        key: ValueKey('filled-$i'),
+                        after: _unpackStep * gap + _unpackFlight,
+                        child: Text(thing, style: const TextStyle(fontSize: 30)),
+                      )
+                    : Opacity(
+                        key: ValueKey('gap-$i'),
+                        opacity: 0.18,
+                        child: Text(thing, style: const TextStyle(fontSize: 30)),
+                      ),
+          ),
         ),
       ),
     );
   }
 
   /// A person walking: in from the door or the back, or out through the door, bobbing with each step.
-  Widget _person(Figure figure, double t, {required bool leaving, required bool fromBack}) {
-    final start = leaving ? _atCounter : (fromBack ? _back : _door);
-    final end = leaving ? _exit : _atCounter;
+  /// [beside] is 1 or 2 for someone who came along. They stand smaller, on the side away from the bag, so
+  /// no face is hidden as it grows.
+  Widget _person(Figure figure, double t, {required bool leaving, required bool fromBack, int beside = 0}) {
+    final size = beside == 0 ? 128.0 : 96.0;
+    final place = beside == 0 ? _atCounter : _atCounter + Offset(_w * (0.05 + 0.15 * beside), 12);
+    final start = leaving ? place : (fromBack ? _back : (_stepsUp && beside == 0 ? _atCounter + Offset(_w * 0.20, 0) : _door));
+    final end = leaving ? _exit : place;
     final at = Offset.lerp(start, end, t)!;
     // Steps: a bob while walking, still once there.
     final walking = t > 0 && t < 1;
     final step = walking ? math.sin(t * math.pi * 6).abs() * 8 : 0.0;
     final happy = leaving || widget.served;
     return Positioned(
-      left: at.dx - 64,
-      top: at.dy - 64 - step,
+      left: at.dx - size / 2,
+      top: at.dy - size / 2 - step,
       child: Opacity(
         opacity: leaving ? (1 - t).clamp(0.0, 1.0) : 1,
         child: Transform.rotate(
           angle: walking ? math.sin(t * math.pi * 6) * 0.04 : 0,
           child: SizedBox(
-            width: 128,
-            height: 128,
-            child: Cartoon(figure: figure, mood: happy ? Mood.happy : Mood.asking, size: 128),
+            width: size,
+            height: size,
+            child: Cartoon(figure: figure, mood: happy ? Mood.happy : Mood.asking, size: size),
           ),
         ),
       ),
     );
   }
+}
+
+/// The light on a special guest: a cone from above, and the shop around it a little darker.
+class _SpotlightPainter extends CustomPainter {
+  const _SpotlightPainter({required this.at, required this.shown});
+
+  final Offset at;
+
+  /// From 0, not yet lit, to 1.
+  final double shown;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cone = Path()
+      ..moveTo(at.dx - 16, 52)
+      ..lineTo(at.dx + 16, 52)
+      ..lineTo(at.dx + 92, size.height)
+      ..lineTo(at.dx - 92, size.height)
+      ..close();
+    final around = Path.combine(PathOperation.difference, Path()..addRect(Offset.zero & size), cone);
+    canvas.drawPath(around, Paint()..color = const Color(0xFF1A1230).withValues(alpha: 0.30 * shown));
+    canvas.drawPath(
+      cone,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            const Color(0xFFFFF3B0).withValues(alpha: 0.85 * shown),
+            const Color(0xFFFFF3B0).withValues(alpha: 0.25 * shown),
+          ],
+        ).createShader(Offset.zero & size),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SpotlightPainter old) => old.shown != shown || old.at != at;
+}
+
+/// The red carpet, rolling out from the door's side across the floor.
+class _CarpetPainter extends CustomPainter {
+  const _CarpetPainter({required this.rolled});
+
+  /// From 0, still rolled up, to 1, all the way across.
+  final double rolled;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (rolled <= 0) {
+      return;
+    }
+    final edge = size.width * (1 - rolled);
+    canvas.drawRect(Rect.fromLTRB(edge, 6, size.width, size.height), Paint()..color = const Color(0xFFC2182B));
+    final gold = Paint()..color = const Color(0xFFFFC93C);
+    canvas.drawRect(Rect.fromLTRB(edge, 9, size.width, 11.5), gold);
+    canvas.drawRect(Rect.fromLTRB(edge, size.height - 5, size.width, size.height - 2.5), gold);
+    // The part still rolled up gets smaller as it goes.
+    final roll = 14 * (1 - rolled);
+    if (roll > 0.5) {
+      canvas.drawCircle(Offset(edge, size.height - roll), roll, Paint()..color = const Color(0xFF8E1020));
+      canvas.drawCircle(Offset(edge, size.height - roll), roll * 0.5, gold);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CarpetPainter old) => old.rolled != rolled;
+}
+
+/// The courier's hand cart with a carton on it. Once unpacked, the carton stands open.
+class _CartPainter extends CustomPainter {
+  const _CartPainter({required this.turned, required this.open});
+
+  /// How far the wheels have turned, in radians.
+  final double turned;
+  final bool open;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final box = Rect.fromLTRB(8, 18, w - 12, h - 18);
+    final card = Paint()..color = const Color(0xFFD9A66B);
+    final dark = Paint()..color = const Color(0xFFA87340);
+    if (open) {
+      // The flaps, folded out to both sides.
+      for (final (x, out) in [(box.left, -8.0), (box.right, 8.0)]) {
+        canvas.drawPath(
+          Path()
+            ..moveTo(x, box.top)
+            ..lineTo(x + out, box.top - 9)
+            ..lineTo(x + out - out.sign * 20, box.top - 9)
+            ..lineTo(x - out.sign * 16, box.top)
+            ..close(),
+          dark,
+        );
+      }
+    }
+    canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(4)), card);
+    canvas.drawRect(Rect.fromLTRB(box.left, box.top, box.right, box.top + 5), dark);
+    if (!open) {
+      canvas.drawRect(Rect.fromCenter(center: Offset(box.center.dx, box.top + 9), width: 12, height: 18), Paint()..color = const Color(0xFFF3E2C4));
+    }
+    final metal = Paint()
+      ..color = const Color(0xFF55606E)
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(4, h - 16), Offset(w - 5, h - 16), metal);
+    canvas.drawLine(Offset(w - 5, h - 16), Offset(w - 3, 14), metal);
+    for (final x in [18.0, w - 20]) {
+      final centre = Offset(x, h - 8);
+      canvas.drawCircle(centre, 8, Paint()..color = const Color(0xFF2B2F38));
+      final spoke = Offset(math.cos(turned), math.sin(turned)) * 5;
+      canvas.drawLine(centre - spoke, centre + spoke, Paint()..color = Colors.white70..strokeWidth = 2);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CartPainter old) => old.turned != turned || old.open != open;
 }
 
 /// The plank with the shop's name.

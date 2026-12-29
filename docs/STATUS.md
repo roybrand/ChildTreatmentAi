@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-27
+Last updated: 2026-12-29
 
 ## Phase
 
@@ -93,6 +93,13 @@ Asked for by the founder: the questions were dull and nothing pulled a learner a
     - At the end of the day the lights stay on and the moon is in the door, the till says what came in that day, and the learner's place gains something. The till is the story's money: it is not kept or compared, and the next day starts at 0
     - No model call. Backend tests check, for every grade and 60 days each, that the numbers each customer says give exactly the answer code checks, that nothing is above the learner's grade, that the till takes what was paid, and that customers speak in forms that fit anyone. App tests play a whole day, with a hint, help, and choosing answers
     - **Seen:** `mobile/test/look` draws the shop with this computer's Hebrew and emoji fonts into pictures (`$env:LOOK = 1; flutter test --no-pub test/look --update-goldens`). Claude looked at them; the pictures are not committed. It has not been seen on a phone or by a child
+  - **Surprises in the shop's day.** Step 1 of [SHOP_NEXT.md](SHOP_NEXT.md), built on 2026-12-29 with no model calls. Once a learner has finished a first day in the shop, about half of the days bring one surprise, chosen by the server. The day still has five customers
+    - A special guest, with a crown and sunglasses, in a spotlight, with a red carpet rolling out along the floor. The request takes two steps. It starts at grade 4, because grade 3 has no two-step question that fits
+    - A party order in three parts, by three people who come together: how many are needed, what it costs, how to pack it. The bag grows into a box and then a wrapped gift. The three parts are separate questions with their own numbers
+    - A delivery: a courier with a hand cart and a carton, and empty places on the shelves that fill as the things fly out of the carton
+    - Until it begins, a surprise shows only as ✨ in the row of customers
+    - The explanation for a fraction of an amount spoke of children in a class, also when the question was about the shop. It now speaks of groups
+    - 181 backend tests and 67 app tests pass, and the web build works. **Seen:** Claude looked at pictures of each surprise. It has not been seen on a phone or by a child, and no teacher or clinician has reviewed its wording or difficulty
   - **The next levels of learning needs, one by one.** Asked for by the founder, in the order of [LEARNING_NEEDS.md](LEARNING_NEEDS.md), where each level says what was built.
     - Level 1: the supports page opens with a fixed list of things that may be true about learning, and marking one switches on the supports that fit
     - Level 2: the word being read aloud lights up, in the browser and through `flutter_tts`

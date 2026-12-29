@@ -538,6 +538,9 @@ class ShopCustomer {
 
   bool get byHelper => asker == 'helper';
 
+  /// Whoever brings a delivery.
+  bool get byCourier => asker == 'courier';
+
   factory ShopCustomer.fromJson(Map<String, dynamic> json) => ShopCustomer(
         kind: json['kind'] as String,
         asker: json['asker'] as String? ?? 'customer',
@@ -552,14 +555,38 @@ class ShopCustomer {
       );
 }
 
+/// Something that makes one day in the shop different: a special guest, a party, or a delivery.
+class ShopSurprise {
+  const ShopSurprise({required this.kind, required this.says, required this.customers});
+
+  /// vip, party, or delivery.
+  final String kind;
+
+  /// The line that opens it.
+  final String says;
+
+  /// Which of the day's customers belong to it, by their place in the day, in a row.
+  final List<int> customers;
+
+  factory ShopSurprise.fromJson(Map<String, dynamic> json) => ShopSurprise(
+        kind: json['kind'] as String,
+        says: json['says'] as String,
+        customers: [for (final i in json['customers'] as List<dynamic>) i as int],
+      );
+}
+
 /// A day in the learner's shop: what is on the shelves, and the customers who come, one after another.
 class ShopDay {
-  const ShopDay({required this.id, required this.place, required this.products, required this.customers});
+  const ShopDay({required this.id, required this.place, required this.products, required this.customers, this.surprise});
 
   final String id;
   final String place;
   final List<ShopProduct> products;
   final List<ShopCustomer> customers;
+  final ShopSurprise? surprise;
+
+  /// The surprise the customer at this place in the day belongs to, if any.
+  ShopSurprise? surpriseAt(int turn) => (surprise?.customers.contains(turn) ?? false) ? surprise : null;
 
   factory ShopDay.fromJson(Map<String, dynamic> json) => ShopDay(
         id: json['id'] as String,
@@ -568,6 +595,7 @@ class ShopDay {
         customers: [
           for (final c in json['customers'] as List<dynamic>) ShopCustomer.fromJson(c as Map<String, dynamic>),
         ],
+        surprise: json['surprise'] == null ? null : ShopSurprise.fromJson(json['surprise'] as Map<String, dynamic>),
       );
 }
 

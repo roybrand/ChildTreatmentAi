@@ -79,12 +79,49 @@ final _day = {
   ],
 };
 
-ApiClient _api() {
+/// What the server says for each surprise, copied from `Shop.cs` with real numbers.
+const _surprises = {
+  'vip': ('ביקור מיוחד בחנות! פורסים את השטיח האדום.', ['על התג של 💄 כתוב 240 שקלים, ולכבוד הביקור יש 25% הנחה. כמה לשלם?']),
+  'party': (
+    'מתכננים מסיבה גדולה! ההזמנה באה ב-3 חלקים.',
+    [
+      'במסיבה יהיו 4 שולחנות, ועל כל שולחן 6 כאלה 💄. כמה להכין?',
+      'למסיבה אפשר 4 מארזים 💄? כל מארז עולה 23 שקלים. כמה לשלם על הכול?',
+      'עכשיו אורזים למסיבה 24 כאלה 💄 ב-4 קופסאות שוות. כמה ייכנסו לכל קופסה?',
+    ],
+  ),
+  'delivery': (
+    'הגיע משלוח! פותחים את הארגז וממלאים את המדפים.',
+    ['בארגז יש 24 כאלה 💄. מסדרים שווה בשווה על 4 מדפים. כמה על כל מדף?'],
+  ),
+};
+
+Map<String, dynamic> _dayWith(String kind) {
+  final (says, lines) = _surprises[kind]!;
+  final customers = [for (final c in _day['customers']! as List) {...c as Map<String, dynamic>}];
+  for (final (i, line) in lines.indexed) {
+    customers[i + 1]['says'] = line;
+    customers[i + 1]['kind'] = kind;
+    customers[i + 1]['asker'] = kind == 'delivery' ? 'courier' : 'customer';
+    customers[i + 1]['paid'] = kind == 'vip' ? 21 : 0;
+  }
+  return {
+    ..._day,
+    'customers': customers,
+    'surprise': {
+      'kind': kind,
+      'says': says,
+      'customers': [for (var i = 1; i <= lines.length; i++) i],
+    },
+  };
+}
+
+ApiClient _api([Map<String, dynamic>? day]) {
   final client = MockClient((request) async {
     final path = request.url.path;
     Object? body;
     if (path.endsWith('/shop')) {
-      body = _day;
+      body = day ?? _day;
     } else if (path.endsWith('/place')) {
       body = {'built': 3};
     } else if (path.endsWith('/done')) {
@@ -152,6 +189,46 @@ void main() {
     await tester.pumpAndSettle();
     await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/shop_4_served.png'));
   }, skip: !_look);
+
+  for (final kind in _surprises.keys) {
+    testWidgets('a surprise, as it looks: $kind', (tester) async {
+      tester.view.devicePixelRatio = 1.5;
+      tester.view.physicalSize = const Size(412 * 1.5, 1050 * 1.5);
+      addTearDown(tester.view.reset);
+      final child = Child.fromJson({'id': 'c1', 'nickname': 'נועה', 'birthYear': 2016, 'age': 10, 'mode': 'Child'});
+      await tester.pumpWidget(_app(ShopScreen(api: _api(_dayWith(kind)), child: child, world: _world, guide: _guide)));
+      await tester.pumpAndSettle();
+
+      Future<void> give() async {
+        await tester.enterText(find.byKey(const ValueKey('shop-answer')), '21');
+        await tester.tap(find.byKey(const ValueKey('shop-give')));
+      }
+
+      await give();
+      await tester.pumpAndSettle();
+      for (var part = 0; part < _surprises[kind]!.$2.length; part++) {
+        await tester.ensureVisible(find.byKey(const ValueKey('shop-next')));
+        // Not until settled: the figures of the turn before may still blink.
+        await tester.pump(const Duration(seconds: 1));
+        // The entrance, part of the way through, with motion on.
+        Scene.animate = true;
+        await tester.tap(find.byKey(const ValueKey('shop-next')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/surprise_${kind}_${part}_a_enters.png'));
+        await tester.pump(const Duration(seconds: 3));
+        Scene.animate = false;
+        await tester.pump(const Duration(seconds: 1));
+        await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/surprise_${kind}_${part}_b_asks.png'));
+        await give();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/surprise_${kind}_${part}_c_served.png'));
+        await tester.pump(const Duration(seconds: 4));
+      }
+      await tester.pumpWidget(const SizedBox());
+    }, skip: !_look);
+  }
 
   testWidgets('the way in, on home', (tester) async {
     tester.view.devicePixelRatio = 1.5;

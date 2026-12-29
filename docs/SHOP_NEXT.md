@@ -1,6 +1,6 @@
 # The shop: what to build next
 
-Status: plan, not built. Written 2026-12-28 for the next Claude session, after the first version of the learner's shop was built. Read this together with [STATUS.md](STATUS.md) (section "The learner's own shop") and [DECISIONS.md](DECISIONS.md) (entry "The learner runs a shop in their world").
+Status: step 1 was built on 2026-12-29; steps 2 and 3 are a plan, not built. Written 2026-12-28 for the next Claude session, after the first version of the learner's shop was built. Read this together with [STATUS.md](STATUS.md) (section "The learner's own shop") and [DECISIONS.md](DECISIONS.md) (entry "The learner runs a shop in their world").
 
 The founder's request, in their words: "if its beauty world i want to see a cosmetics store and the kid manages the customer sells, with problems relate to the kids world, more vibes animations that blow the mind, games that attract the child to open the app". The first version answers the core of this. The three steps below are what was recommended next, in order. Build them one at a time, and show the founder after each.
 
@@ -33,6 +33,8 @@ These come from [SAFETY.md](SAFETY.md), [LEARNING_NEEDS.md](LEARNING_NEEDS.md), 
 Animation building blocks are in `mobile/lib/games/motion.dart` (`Flight`, `FlightLayer`, `ArriveAfter`, `Flash`, `WriteOnText`, `CheerBanner`) and `mobile/lib/widgets/scene.dart` (`Scene`, `Bob`, `Character`, `Burst`). Figures are drawn in `mobile/lib/widgets/cartoon.dart` (`Cartoon`, `figureOf`). Sounds are `Sfx` in `mobile/lib/widgets/sfx.dart`.
 
 ## Step 1: surprises in the day
+
+**Built on 2026-12-29.** What was built is in [STATUS.md](STATUS.md). In code: `ShopSurprise` and `SurpriseFor` in `Shop.cs`, `surprise`, `part` and `companions` in `ShopStage`, and `_Opening` in `shop_screen.dart`. It differs from the plan below in two ways: the special guest uses `fraction-of-amount` in grades 4 and 5, and does not come in grade 3. The founder has not seen it yet; show it before starting step 2.
 
 Each day should feel different. Add one surprise to some days, chosen by code on the server, so a child wants to see what today brings.
 

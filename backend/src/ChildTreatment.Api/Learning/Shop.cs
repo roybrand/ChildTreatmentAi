@@ -7,8 +7,10 @@ public sealed record ShopProduct(string Emoji, string Name);
 
 /// <summary>Someone at the counter, and what they need worked out.</summary>
 /// <param name="Kind">What the request is, so the app can show it: buy, order, card, basket, bags, stock,
-/// average, sold, sale, unit-price, or a question of the shop told by the generator itself (shop-question).</param>
-/// <param name="Asker">customer, or helper: a question of the shop itself, asked by someone who works there.</param>
+/// average, sold, sale, unit-price, or a question of the shop told by the generator itself (shop-question).
+/// The kinds of a surprise begin with its name: vip-, party-, delivery-.</param>
+/// <param name="Asker">customer; helper: a question of the shop itself, asked by someone who works there; or
+/// courier: whoever brings a delivery.</param>
 /// <param name="Face">An emoji that says what the customer looks like. The app draws a figure that fits it.</param>
 /// <param name="Says">The request, with every number of the question in it.</param>
 /// <param name="Question">The question it is, checked like any practice question by its id.</param>
@@ -20,8 +22,18 @@ public sealed record ShopCustomer(
     string Kind, string Asker, string Face, string Says, string SubtopicId, PracticeQuestion Question,
     ShopProduct Product, int Carry, int Paid, string Thanks);
 
-/// <summary>A day in the learner's own shop: the place, what is on its shelves, and the customers who come.</summary>
-public sealed record ShopDay(string Id, string Place, IReadOnlyList<ShopProduct> Products, IReadOnlyList<ShopCustomer> Customers);
+/// <summary>Something that makes one day different from another.</summary>
+/// <param name="Kind">vip: a special guest. party: one order in three parts, by three who come together.
+/// delivery: a carton to unpack onto the shelves.</param>
+/// <param name="Says">The line that opens it.</param>
+/// <param name="Customers">Which of the day's customers belong to it, by their place in the day, in a row.</param>
+public sealed record ShopSurprise(string Kind, string Says, IReadOnlyList<int> Customers);
+
+/// <summary>A day in the learner's own shop: the place, what is on its shelves, the customers who come, and
+/// on some days a surprise.</summary>
+public sealed record ShopDay(
+    string Id, string Place, IReadOnlyList<ShopProduct> Products, IReadOnlyList<ShopCustomer> Customers,
+    ShopSurprise? Surprise = null);
 
 /// <summary>
 /// The learner's shop, in their world: a beauty world is a cosmetics studio, a paint world a paint shop.
@@ -126,12 +138,159 @@ public static class Shop
         new("shop-question", "g8-proportion", 8, true, true, _ => true, (q, _, told) => (told, 0, 0)),
     ];
 
+    // ---- Surprises. Each is told from a question's own numbers, like every request. ----
+
+    /// <summary>A special guest, whose request takes two steps. The first grade with such a question is the fourth.</summary>
+    private static readonly Request[] Vip =
+    [
+        new("vip-part", "g4-fraction-of-amount", 4, false, false, _ => true, (q, thing, _) =>
+        {
+            var (n, parts, taken) = (q.Visual!.Numbers[0], q.Visual.Numbers[1], q.Visual.Numbers[2]);
+            return ($"זו הזמנה מיוחדת: {n} כאלה {thing}, ו-{taken}/{parts} מהכמות בעטיפת זהב. כמה לעטוף בזהב?", MostInABag, 0);
+        }),
+        new("vip-ratio", "g6-ratio-share", 6, false, false, q => q.Visual!.Numbers[0] != q.Visual.Numbers[1], (q, thing, _) =>
+        {
+            var (a, b, total) = Ratio(q);
+            return ($"לאירוע שלי אפשר {total} כאלה {thing}, בזהב ובכסף: על כל {a} בזהב, {b} בכסף. כמה יהיו בזהב?", MostInABag, 0);
+        }),
+        new("vip-unit", "g7-equations-solve", 7, false, false, q => q.Game!.Numbers[0] <= MostInABag, (q, thing, _) =>
+        {
+            var (count, box, paid) = (q.Game!.Numbers[0], q.Game.Numbers[1], q.Game.Numbers[2]);
+            return ($"שילמתי {paid} שקלים: על {count} כאלה {thing}, ועוד {box} שקלים על קופסת זהב. כמה עלתה כל יחידה?", count, paid);
+        }),
+        new("vip-sale", "g8-percent-change", 8, false, false, _ => true, (q, thing, _) =>
+        {
+            var (p, n, off) = (q.Visual!.Numbers[0], q.Visual.Numbers[1], q.Visual.Numbers[2]);
+            return ($"על התג של {thing} כתוב {n} שקלים, ולכבוד הביקור יש {p}% הנחה. כמה לשלם?", 1, n - off);
+        }),
+    ];
+
+    /// <summary>A party, in three parts: how many are needed, what it costs, and how to pack it. The parts are
+    /// separate questions, so each speaks of its own numbers and none leans on the answer before it.</summary>
+    private static readonly Request[][] Party =
+    [
+        [
+            new("party-tables", "g3-times", 3, false, false, _ => true, (q, thing, _) =>
+            {
+                var (tables, each) = (q.Visual!.Numbers[0], q.Visual.Numbers[1]);
+                return ($"במסיבה יהיו {tables} שולחנות, ועל כל שולחן {each} כאלה {thing}. כמה להכין?", MostInABag, 0);
+            }),
+            new("party-coming", "g6-percent-of", 6, false, false, _ => true, (q, thing, _) =>
+            {
+                var (p, n) = (q.Visual!.Numbers[0], q.Visual.Numbers[1]);
+                return ($"הזמנו {n} אנשים למסיבה, ו-{p}% מהם יגיעו. לכל מי שמגיע מכינים {thing}. כמה להכין?", MostInABag, 0);
+            }),
+            new("party-rate", "g8-proportion", 8, false, false, q => Numbers(q.Ask.Math)[0] > 1, (q, thing, _) =>
+            {
+                var n = Numbers(q.Ask.Math);
+                return ($"במסיבה הקודמת הספיקו {n[0]} כאלה {thing} לכל {n[1]} אנשים. הפעם יגיעו {n[2]} אנשים. כמה להכין?", MostInABag, 0);
+            }),
+        ],
+        [
+            new("party-basket", "g3-add-subtract", 3, false, false, q => q.Ask.Math!.Contains('+'), (q, thing, _) =>
+            {
+                var n = Numbers(q.Ask.Math);
+                return ($"למסיבה: {thing} ב-{n[0]} שקלים, וקישוטים ב-{n[1]} שקלים. כמה לשלם על הכול?", 3, n[0] + n[1]);
+            }),
+            new("party-order", "g4-multiply", 4, false, false, _ => true, (q, thing, _) =>
+            {
+                var n = Numbers(q.Ask.Math);
+                return ($"למסיבה אפשר {n[1]} מארזים {thing}? כל מארז עולה {n[0]} שקלים. כמה לשלם על הכול?", n[1], n[0] * n[1]);
+            }),
+            new("party-unit", "g7-equations-solve", 7, false, false, q => q.Game!.Numbers[0] <= MostInABag, (q, thing, _) =>
+            {
+                var (count, balloons, paid) = (q.Game!.Numbers[0], q.Game.Numbers[1], q.Game.Numbers[2]);
+                return ($"למסיבה שילמתי {paid} שקלים: על {count} כאלה {thing}, ועוד {balloons} שקלים על בלונים. כמה עלתה כל יחידה?", count, paid);
+            }),
+            new("party-sale", "g8-percent-change", 8, false, false, _ => true, (q, thing, _) =>
+            {
+                var (p, n, off) = (q.Visual!.Numbers[0], q.Visual.Numbers[1], q.Visual.Numbers[2]);
+                return ($"ההזמנה של {thing} למסיבה עולה {n} שקלים, ויש {p}% הנחה להזמנות גדולות. כמה לשלם?", 4, n - off);
+            }),
+        ],
+        [
+            new("party-pack", "g3-division", 3, false, false, _ => true, (q, thing, _) =>
+            {
+                var (n, boxes) = (q.Visual!.Numbers[0], q.Visual.Numbers[1]);
+                return ($"עכשיו אורזים למסיבה {n} כאלה {thing} ב-{boxes} קופסאות שוות. כמה ייכנסו לכל קופסה?", MostInABag, 0);
+            }),
+            new("party-ratio", "g6-ratio-share", 6, false, false, q => q.Visual!.Numbers[0] > q.Visual.Numbers[1], (q, thing, _) =>
+            {
+                var (a, b, total) = Ratio(q);
+                return ($"עכשיו אורזים למסיבה {total} כאלה {thing}: על כל {a} בקופסה הגדולה, {b} בקופסה הקטנה. כמה ייכנסו לקופסה הגדולה?", MostInABag, 0);
+            }),
+            new("party-boxes", "g7-equations-solve", 7, false, false, _ => true, (q, thing, _) =>
+            {
+                var (boxes, outside, total) = (q.Game!.Numbers[0], q.Game.Numbers[1], q.Game.Numbers[2]);
+                return ($"עכשיו אורזים למסיבה {total} כאלה {thing}: {boxes} קופסאות מלאות ושוות, ועוד {outside} מחוץ לקופסאות. כמה בכל קופסה?", MostInABag, 0);
+            }),
+        ],
+    ];
+
+    /// <summary>A carton to unpack onto the shelves.</summary>
+    private static readonly Request[] Delivery =
+    [
+        new("delivery-shelves", "g3-division", 3, false, false, _ => true, (q, thing, _) =>
+        {
+            var (n, shelves) = (q.Visual!.Numbers[0], q.Visual.Numbers[1]);
+            return ($"בארגז יש {n} כאלה {thing}. מסדרים שווה בשווה על {shelves} מדפים. כמה על כל מדף?", MostInABag, 0);
+        }),
+        new("delivery-part", "g4-fraction-of-amount", 4, false, false, _ => true, (q, thing, _) =>
+        {
+            var (n, parts, taken) = (q.Visual!.Numbers[0], q.Visual.Numbers[1], q.Visual.Numbers[2]);
+            return ($"בארגז יש {n} כאלה {thing}, ו-{taken}/{parts} מהכמות למדף העליון. כמה לשים על המדף העליון?", MostInABag, 0);
+        }),
+        new("delivery-ratio", "g6-ratio-share", 6, false, false, q => q.Visual!.Numbers[0] != q.Visual.Numbers[1], (q, thing, _) =>
+        {
+            var (a, b, total) = Ratio(q);
+            return ($"בארגז יש {total} כאלה {thing}: על כל {a} למדף העליון, {b} למדף התחתון. כמה לשים על המדף העליון?", MostInABag, 0);
+        }),
+        new("delivery-boxes", "g7-equations-solve", 7, false, false, _ => true, (q, thing, _) =>
+        {
+            var (boxes, outside, total) = (q.Game!.Numbers[0], q.Game.Numbers[1], q.Game.Numbers[2]);
+            return ($"במשלוח יש {total} כאלה {thing}: {boxes} קופסאות מלאות ושוות, ועוד {outside} מחוץ לקופסאות. כמה בכל קופסה?", MostInABag, 0);
+        }),
+    ];
+
+    /// <summary>The two sides of a ratio, and how much is shared out in it.</summary>
+    private static (int A, int B, int Total) Ratio(Question q)
+    {
+        var (a, b, rounds) = (q.Visual!.Numbers[0], q.Visual.Numbers[1], q.Visual.Numbers[2]);
+        return (a, b, (a + b) * rounds);
+    }
+
+    /// <summary>One surprise that fits the grade: its kind, its opening line, and its requests in order.</summary>
+    private static (string Kind, string Says, List<Request> Requests) SurpriseFor(int grade, Random random)
+    {
+        // Like the other customers of the day: at the learner's grade or up to two below it.
+        List<Request> Near(Request[] all) => [.. all.Where(r => r.Grade <= grade && r.Grade >= grade - 2)];
+
+        var vip = Near(Vip);
+        var open = new List<(string, string, List<Request>)>();
+        if (vip.Count > 0)
+            open.Add(("vip", "ביקור מיוחד בחנות! פורסים את השטיח האדום.", [vip[random.Next(vip.Count)]]));
+
+        // Each part of the party asks something else, as near the learner's grade as there is.
+        var party = new List<Request>();
+        foreach (var part in Party)
+            party.Add(Near(part).Where(r => party.All(p => p.SubtopicId != r.SubtopicId)).MaxBy(r => r.Grade)!);
+        open.Add(("party", "מתכננים מסיבה גדולה! ההזמנה באה ב-3 חלקים.", party));
+
+        var delivery = Near(Delivery);
+        open.Add(("delivery", "הגיע משלוח! פותחים את הארגז וממלאים את המדפים.", [delivery[random.Next(delivery.Count)]]));
+        return open[random.Next(open.Count)];
+    }
+
     /// <summary>The grade a learner of this age is in: a child starts the first grade at about six.</summary>
     public static int GradeFor(int age) => Math.Clamp(age - 6, 3, 9);
 
     /// <param name="products">The shop's things; at least one.</param>
     /// <param name="grade">The learner's grade. No request is above it.</param>
-    public static ShopDay Make(Curriculum curriculum, LessonWorld world, IReadOnlyList<ShopProduct> products, int grade, Random random)
+    /// <param name="surprises">Whether the day may bring a surprise; about half of such days do. A learner's
+    /// first day has none, so the shop itself is learned first.</param>
+    public static ShopDay Make(
+        Curriculum curriculum, LessonWorld world, IReadOnlyList<ShopProduct> products, int grade, Random random,
+        bool surprises = false)
     {
         var story = Story.From(world.World, world.Items);
         var open = Requests.Where(r => r.Grade <= grade).ToList();
@@ -153,6 +312,17 @@ public static class Shop
             chosen.Add(next);
         }
 
+        // A surprise takes the place of customers after the warm-up, so the day stays as short as any other.
+        ShopSurprise? surprise = null;
+        if (surprises && random.Next(2) == 0)
+        {
+            var (kind, opening, requests) = SurpriseFor(grade, random);
+            var at = random.Next(1, CustomersInADay - requests.Count + 1);
+            for (var i = 0; i < requests.Count; i++)
+                chosen[at + i] = requests[i];
+            surprise = new ShopSurprise(kind, opening, [.. Enumerable.Range(at, requests.Count)]);
+        }
+
         var faces = Faces.OrderBy(_ => random.Next()).ToList();
         var customers = new List<ShopCustomer>();
         var seen = new HashSet<string>();
@@ -160,11 +330,14 @@ public static class Shop
         {
             var request = chosen[i];
             var (handed, made) = Pick(curriculum, request, request.Story ? story : null, easy: i == 0, random, seen);
-            var product = products[random.Next(products.Count)];
+            // The parts of a party are about different things, as far as the shelves have them.
+            var product = surprise is { Kind: "party" } && surprise.Customers.Contains(i)
+                ? products[(i - surprise.Customers[0]) % products.Count]
+                : products[random.Next(products.Count)];
             var (says, carry, paid) = request.Tell(made, product.Emoji, handed.Text);
             customers.Add(new ShopCustomer(
                 request.Kind,
-                request.ByHelper ? "helper" : "customer",
+                request.ByHelper ? "helper" : surprise is { Kind: "delivery" } && surprise.Customers.Contains(i) ? "courier" : "customer",
                 faces[i % faces.Count],
                 says,
                 request.SubtopicId,
@@ -174,7 +347,7 @@ public static class Shop
                 Math.Max(paid, 0),
                 Thanks[random.Next(Thanks.Length)]));
         }
-        return new ShopDay(DayId, world.World, products, customers);
+        return new ShopDay(DayId, world.World, products, customers, surprise);
     }
 
     /// <summary>

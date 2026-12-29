@@ -6,7 +6,15 @@ import 'scene.dart';
 
 enum Hair { bob, long, short, curly, bun, cap }
 
-enum Extra { none, glasses, headband, earrings }
+enum Extra {
+  none,
+  glasses,
+  headband,
+  earrings,
+
+  /// A special guest: a gold crown and sunglasses.
+  royal,
+}
 
 /// How a character looks at this moment.
 enum Mood {
@@ -32,6 +40,32 @@ class Figure {
   final Color shirt;
   final Hair style;
   final Extra extra;
+
+  /// The same person as a special guest, with a crown and sunglasses. A cap would hide under the crown.
+  Figure get asGuest => Figure(
+        skin: skin,
+        hair: hair,
+        shirt: const Color(0xFF6A3FB5),
+        style: style == Hair.cap ? Hair.short : style,
+        extra: Extra.royal,
+      );
+
+  /// The same person at work bringing a delivery, in a cap and an orange shirt.
+  Figure get asCourier =>
+      Figure(skin: skin, hair: hair, shirt: const Color(0xFFF2811D), style: Hair.cap, extra: extra);
+
+  // Compared by what is drawn, so a figure dressed again on each build is still the same person.
+  @override
+  bool operator ==(Object other) =>
+      other is Figure &&
+      other.skin == skin &&
+      other.hair == hair &&
+      other.shirt == shirt &&
+      other.style == style &&
+      other.extra == extra;
+
+  @override
+  int get hashCode => Object.hash(skin, hair, shirt, style, extra);
 }
 
 /// The cast. Drawn in code, so there are no image files to load and every figure scales to any screen.
@@ -232,6 +266,28 @@ class _FigurePainter extends CustomPainter {
       canvas.drawCircle(const Offset(39, 48), 9, frame);
       canvas.drawCircle(const Offset(61, 48), 9, frame);
       canvas.drawLine(const Offset(48, 48), const Offset(52, 48), frame);
+    }
+    if (figure.extra == Extra.royal) {
+      final dark = Paint()..color = const Color(0xFF1C1826);
+      for (final x in [38.0, 62.0]) {
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x, 48), width: 21, height: 15), const Radius.circular(6)), dark);
+        canvas.drawLine(Offset(x - 5, 51), Offset(x - 1, 44), Paint()..color = Colors.white70..strokeWidth = 2..strokeCap = StrokeCap.round);
+      }
+      canvas.drawLine(const Offset(46, 46), const Offset(54, 46), Paint()..color = const Color(0xFF1C1826)..strokeWidth = 3);
+      final crown = Path()
+        ..moveTo(31, 22)
+        ..lineTo(28, 4)
+        ..lineTo(40, 12)
+        ..lineTo(50, 1)
+        ..lineTo(60, 12)
+        ..lineTo(72, 4)
+        ..lineTo(69, 22)
+        ..close();
+      canvas.drawPath(crown, Paint()..color = const Color(0xFFFFC93C));
+      canvas.drawPath(crown, Paint()..color = const Color(0xFFB57F12)..style = PaintingStyle.stroke..strokeWidth = 1.6..strokeJoin = StrokeJoin.round);
+      for (final (x, c) in [(39.0, const Color(0xFFE2574C)), (50.0, const Color(0xFF3D8BDB)), (61.0, const Color(0xFF4CAF7A))]) {
+        canvas.drawCircle(Offset(x, 17), 2.4, Paint()..color = c);
+      }
     }
     if (figure.extra == Extra.earrings) {
       final gold = Paint()..color = const Color(0xFFF2C037);

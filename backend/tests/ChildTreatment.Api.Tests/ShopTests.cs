@@ -33,7 +33,15 @@ public class ShopTests
             "average" => new Rational(n.Sum(), n.Length),
             "sold" => new Rational(n[0] * n[1], 100),
             "unit-price" => new Rational(n[0] - n[2], n[1]),
-            "sale" => new Rational(n[0] * 100 - n[0] * n[1], 100),
+            "sale" or "vip-sale" or "party-sale" => new Rational(n[0] * 100 - n[0] * n[1], 100),
+            "vip-part" or "delivery-part" => new Rational(n[0] * n[1], n[2]),
+            "vip-ratio" or "party-ratio" or "delivery-ratio" => new Rational(n[0] * n[1], n[1] + n[2]),
+            "vip-unit" or "party-unit" or "party-boxes" or "delivery-boxes" => new Rational(n[0] - n[2], n[1]),
+            "party-tables" or "party-order" => new Rational(n[0] * n[1], 1),
+            "party-coming" => new Rational(n[0] * n[1], 100),
+            "party-rate" => new Rational(n[0] * n[2], n[1]),
+            "party-basket" => new Rational(n[0] + n[1], 1),
+            "party-pack" or "delivery-shelves" => new Rational(n[0], n[1]),
             _ => (Rational?)null,
         };
     }
@@ -44,9 +52,10 @@ public class ShopTests
     [MemberData(nameof(Grades))]
     public void What_a_customer_says_gives_exactly_the_answer_that_is_checked(int grade)
     {
-        for (var seed = 0; seed < 60; seed++)
+        for (var seed = 0; seed < 200; seed++)
         {
-            var day = Shop.Make(Curriculum, Beauty, Products, grade, new Random(seed));
+            // Even seeds are first days, odd ones may bring a surprise.
+            var day = Shop.Make(Curriculum, Beauty, Products, grade, new Random(seed), surprises: seed % 2 == 1);
             Assert.Equal(Shop.CustomersInADay, day.Customers.Count);
             Assert.Equal(day.Customers.Count, day.Customers.Select(c => c.Question.Id).Distinct().Count());
             foreach (var c in day.Customers)
@@ -86,16 +95,17 @@ public class ShopTests
     [Fact]
     public void The_till_takes_what_the_customer_paid_worked_out_from_the_same_numbers()
     {
-        foreach (var c in Enumerable.Range(0, 40).SelectMany(s => Shop.Make(Curriculum, Beauty, Products, 8, new Random(s)).Customers))
+        foreach (var c in new[] { 3, 4, 6, 7, 8 }.SelectMany(g => Enumerable.Range(0, 80)
+                     .SelectMany(s => Shop.Make(Curriculum, Beauty, Products, g, new Random(s), surprises: true).Customers)))
         {
             var n = Numbers(c.Says);
             var paid = c.Kind switch
             {
-                "buy" or "order" => n[0] * n[1],
+                "buy" or "order" or "party-order" => n[0] * n[1],
                 "card" => n[1],
-                "basket" => n[0] + n[1],
-                "unit-price" => n[0],
-                "sale" => n[0] - n[0] * n[1] / 100,
+                "basket" or "party-basket" => n[0] + n[1],
+                "unit-price" or "vip-unit" or "party-unit" => n[0],
+                "sale" or "vip-sale" or "party-sale" => n[0] - n[0] * n[1] / 100,
                 _ => 0,
             };
             Assert.Equal(paid, c.Paid);
@@ -106,15 +116,64 @@ public class ShopTests
     public void Customers_speak_in_forms_that_fit_anyone()
     {
         // Words that would agree with the customer's gender, or with the gender of a thing.
-        string[] gendered = ["צריכה", "צריך", "קונה אחד", "אחת", "רוצָה", "מעוניינת", "מעוניין", "כזה", "כזאת", "שלו", "שלה"];
-        foreach (var grade in new[] { 3, 5, 8 })
+        string[] gendered = ["צריכה", "צריך", "קונה אחד", "אחת", "רוצָה", "מעוניינת", "מעוניין", "כזה", "כזאת", "שלו", "שלה",
+            "אורח", "אורחת", "שליח", "אותם", "אותן", "אותו", "אותה"];
+        // Whole words: "שלו" is also inside "משלוח".
+        static bool Says(string line, string word) => Regex.IsMatch(line, @"(?<!\p{L})" + word + @"(?!\p{L})");
+        foreach (var grade in new[] { 3, 4, 5, 6, 7, 8 })
         {
-            foreach (var c in Enumerable.Range(0, 30).SelectMany(s => Shop.Make(Curriculum, Beauty, Products, grade, new Random(s)).Customers))
+            var days = Enumerable.Range(0, 80).Select(s => Shop.Make(Curriculum, Beauty, Products, grade, new Random(s), surprises: true)).ToList();
+            Assert.All(days.Where(d => d.Surprise is not null), d => Assert.DoesNotContain(gendered, g => Says(d.Surprise!.Says, g)));
+            foreach (var c in days.SelectMany(d => d.Customers))
             {
                 if (c.Kind != "shop-question")
-                    Assert.DoesNotContain(gendered, g => c.Says.Contains(g));
+                    Assert.DoesNotContain(gendered, g => Says(c.Says, g));
             }
         }
+    }
+
+    [Theory]
+    [MemberData(nameof(Grades))]
+    public void Some_days_bring_one_surprise_near_the_learners_grade(int grade)
+    {
+        var days = Enumerable.Range(0, 300)
+            .Select(s => Shop.Make(Curriculum, Beauty, Products, grade, new Random(s), surprises: true)).ToList();
+        var surprises = days.Select(d => d.Surprise).OfType<ShopSurprise>().ToList();
+        Assert.InRange(surprises.Count, 100, 200);
+
+        // No question of two steps is within the third grade, so a third grader has no special guest.
+        string[] kinds = grade == 3 ? ["delivery", "party"] : ["delivery", "party", "vip"];
+        Assert.Equal(kinds, surprises.Select(s => s.Kind).Distinct().Order());
+
+        foreach (var day in days)
+        {
+            Assert.Equal(Shop.CustomersInADay, day.Customers.Count);
+            var of = day.Surprise?.Customers ?? [];
+            for (var i = 0; i < day.Customers.Count; i++)
+            {
+                // Exactly the customers the surprise names are the ones that belong to it.
+                var c = day.Customers[i];
+                var belongs = c.Kind.StartsWith("vip-") || c.Kind.StartsWith("party-") || c.Kind.StartsWith("delivery-");
+                Assert.Equal(of.Contains(i), belongs);
+                Assert.Equal(c.Kind.StartsWith("delivery-"), c.Asker == "courier");
+            }
+            if (day.Surprise is not { } surprise)
+                continue;
+            // After the warm-up, in a row, and within two grades of the learner's.
+            Assert.True(of[0] > 0);
+            Assert.Equal(Enumerable.Range(of[0], of.Count), of);
+            Assert.Equal(surprise.Kind == "party" ? 3 : 1, of.Count);
+            Assert.All(of, i => Assert.StartsWith(surprise.Kind + "-", day.Customers[i].Kind));
+            Assert.All(of, i => Assert.InRange(Curriculum.GradeOf(day.Customers[i].SubtopicId)!.Value, grade - 2, grade));
+            Assert.Equal(of.Count, of.Select(i => day.Customers[i].SubtopicId).Distinct().Count());
+        }
+    }
+
+    [Fact]
+    public void A_first_day_has_no_surprise()
+    {
+        Assert.All(Enumerable.Range(0, 100), s =>
+            Assert.Null(Shop.Make(Curriculum, Beauty, Products, 6, new Random(s)).Surprise));
     }
 
     [Fact]

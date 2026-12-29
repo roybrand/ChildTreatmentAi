@@ -268,7 +268,9 @@ public static class AgentEndpoints
             var fits = stored is { FromTutor: true } || (stored is not null && world.World == LessonWorld.Default.World);
             var products = Shop.ProductsFor(stored?.Guide, fits, world);
             var grade = Shop.GradeFor(profile.AgeIn(time.GetUtcNow().Year));
-            return Results.Ok(Shop.Make(curriculum, world, products, grade, Random.Shared));
+            // Surprises begin once a first day in the shop has been finished.
+            var openedBefore = await db.EpisodeCompletions.AnyAsync(e => e.ChildId == childId && e.EpisodeId == Shop.DayId, ct);
+            return Results.Ok(Shop.Make(curriculum, world, products, grade, Random.Shared, surprises: openedBefore));
         });
 
         // An episode was finished: the learner's place gains something. Nothing is ever taken away.

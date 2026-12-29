@@ -468,6 +468,11 @@ class Strings {
   static String shopDayTill(int shekels) => 'היום נכנסו לקופה $shekels שקלים 🪙';
   static String shopDayHappy(int customers) => '$customers יצאו מהחנות מרוצים 💖';
   static const shopAgain = 'עוד יום בחנות';
+  static const shopVip = 'ביקור מיוחד';
+  static String shopParty(int part, int of) => 'המסיבה: חלק $part מתוך $of';
+  static const shopDelivery = 'המשלוח';
+  static const shopPartyPacked = 'הכול ארוז. איזו מסיבה זו תהיה! 🎉';
+  static const shopUnpacked = 'הארגז ריק והמדפים מלאים!';
   static String shopQueue(int at, int of) => 'לקוח $at מתוך $of';
 
   // The steps of the method, to tick while working.

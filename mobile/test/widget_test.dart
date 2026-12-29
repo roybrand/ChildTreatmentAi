@@ -115,7 +115,7 @@ class FakeServer {
   };
 
   /// A day in the shop, as the server makes it: a customer who buys, and a question of the shop itself.
-  final shopDay = {
+  final shopDay = <String, dynamic>{
     'id': 'shop-day',
     'place': 'סטודיו ללק',
     'products': [
@@ -1496,6 +1496,88 @@ void main() {
     expect(find.text(Strings.placeGrew), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  // A day with each surprise after an ordinary first customer, played to the end.
+  for (final (kind, says, asker, count, mark) in [
+    ('vip', 'ביקור מיוחד בחנות!', 'customer', 1, 'red-carpet'),
+    ('party', 'מתכננים מסיבה גדולה!', 'customer', 3, 'bag'),
+    ('delivery', 'הגיע משלוח!', 'courier', 1, 'delivery-cart'),
+  ]) {
+    for (final large in [false, true]) {
+      testWidgets('a day with a surprise: $kind${large ? ', with large text on a still screen' : ''}', (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(412, 915);
+        addTearDown(tester.view.reset);
+        addTearDown(() => Support.current.value = {});
+        final server = await pumpApp(tester, ready: true, coaching: false);
+        final first = (server.shopDay['customers'] as List).first as Map<String, dynamic>;
+        server.shopDay['customers'] = [
+          first,
+          for (var i = 0; i < count; i++) {...first, 'kind': '$kind-$i', 'asker': asker, 'paid': kind == 'vip' ? 21 : 0},
+        ];
+        server.shopDay['surprise'] = {
+          'kind': kind,
+          'says': says,
+          'customers': [for (var i = 1; i <= count; i++) i],
+        };
+        if (large) {
+          Support.current.value = {Support.bigText, Support.calm};
+        }
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const ValueKey('shop-open')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('shop-open')));
+        await tester.pumpAndSettle();
+        final list = find.descendant(of: find.byKey(ShopScreen.listKey), matching: find.byType(Scrollable)).first;
+        // Until it begins, only a sparkle in the row of customers says something is coming.
+        expect(find.byKey(const ValueKey('surprise')), findsNothing);
+        expect(find.text('✨'), findsWidgets);
+
+        Future<void> serve() async {
+          await tester.scrollUntilVisible(find.byKey(const ValueKey('shop-answer')), 100, scrollable: list);
+          await tester.enterText(find.byKey(const ValueKey('shop-answer')), '21');
+          await tester.ensureVisible(find.byKey(const ValueKey('shop-give')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('shop-give')));
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> next() async {
+          await tester.scrollUntilVisible(find.byKey(const ValueKey('shop-next')), 100, scrollable: list);
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('shop-next')));
+          await tester.pumpAndSettle();
+        }
+
+        await serve();
+        for (var part = 0; part < count; part++) {
+          await next();
+          // The opening line is said once, and what the surprise brings is on the stage.
+          expect(find.text(says), part == 0 ? findsOneWidget : findsNothing);
+          expect(find.byKey(ValueKey(mark)), findsOneWidget);
+          if (kind == 'party') {
+            expect(find.text(Strings.shopParty(part + 1, 3)), findsOneWidget);
+            expect(find.text(['🛍️', '📦', '🎁'][part]), findsOneWidget);
+          }
+          if (kind == 'delivery') {
+            expect(find.byKey(const ValueKey('gap-0')), findsOneWidget);
+          }
+          await serve();
+          if (kind == 'delivery') {
+            expect(find.byKey(const ValueKey('gap-0')), findsNothing);
+            expect(find.byKey(const ValueKey('filled-0')), findsOneWidget);
+          }
+          expect(tester.takeException(), isNull);
+        }
+        await next();
+        expect(find.text(Strings.shopDayEnd), findsOneWidget);
+        expect(find.text(Strings.shopDayTill(kind == 'vip' ? 42 : 21)), findsOneWidget);
+        expect(server.shopResults, List.filled(count + 1, ('g3-times', true)));
+        expect(server.built, 1);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 
   testWidgets('choosing instead of typing works at the counter too', (tester) async {
     tester.view.devicePixelRatio = 1;

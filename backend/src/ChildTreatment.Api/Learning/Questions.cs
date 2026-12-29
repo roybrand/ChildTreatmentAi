@@ -256,7 +256,7 @@ public static class QuestionBank
             // The number of groups that went is given after a colon, so no word has to agree with it.
             return Q($"בכיתה {n} ילדים. מחלקים אותם ל-{b} קבוצות שוות. מספר הקבוצות שיצאו לטיול: {a}. כמה ילדים יצאו לטיול?", null, a * k,
                 new Line($"קודם מחלקים את {n} ל-{b} קבוצות שוות.", $"{n} : {b} = {k}"),
-                new Line("זה מספר הילדים בכל קבוצה. עכשיו מכפילים במספר הקבוצות שיצאו.", $"{a}·{k} = {a * k}")) with { Visual = new Visual("groups", [n, b, a]) };
+                new Line("זה הגודל של כל קבוצה. עכשיו מכפילים במספר הקבוצות ששואלים עליהן.", $"{a}·{k} = {a * k}")) with { Visual = new Visual("groups", [n, b, a]) };
         },
         ["compare-fractions"] = (r, w) =>
         {
