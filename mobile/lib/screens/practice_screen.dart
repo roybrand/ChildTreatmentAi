@@ -3,15 +3,41 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../strings.dart';
+import '../widgets/calm_break.dart';
 import '../widgets/crisis_button.dart';
 import '../widgets/cartoon.dart';
 import '../widgets/errors.dart';
+import '../widgets/read_aloud_button.dart';
+import '../widgets/reading_text.dart';
+import '../widgets/responsive.dart';
 import '../widgets/scene.dart';
+import '../widgets/speaker.dart';
+import '../widgets/supports.dart';
+import '../games/answer_choices.dart';
+import '../games/balance_game.dart';
+import '../games/explain_dialogue.dart';
+import '../games/towers_game.dart';
+import '../games/motion.dart';
+import '../games/shop_stage.dart';
+import '../games/steps_checklist.dart';
+import '../games/tools_sheet.dart';
+import '../widgets/trail.dart';
 import '../widgets/visuals.dart';
+import '../widgets/my_place.dart';
+import 'episode_screen.dart';
+import 'gap_probe_screen.dart';
 import 'lesson_screen.dart';
+import 'shop_screen.dart';
+import 'topic_map.dart';
+
+/// Questions in one review of something learned before, as on the server (`Review.Questions`).
+const reviewQuestions = 2;
 
 /// The learner's home: their grade, then the subjects of that grade, then each subject's topics
 /// and sub-topics as a tree. Everything is in view; nothing is folded away.
+///
+/// A map of the topics goes with it: beside the page on a wide screen, and one tap away at the top of the
+/// page on a phone. Every page opened from here carries a trail back to the place in the tree it came from.
 class PracticeScreen extends StatefulWidget {
   const PracticeScreen({
     super.key,
@@ -40,15 +66,17 @@ class PracticeScreen extends StatefulWidget {
   /// Called when a lesson was closed, since a lesson can change the learner's world.
   final VoidCallback? onLessonClosed;
 
+  /// From this width up the map of the topics sits beside the page.
+  static const mapBesideWidth = 900.0;
+
+  /// The scroll view of the home page, for tests.
+  static const scrollKey = ValueKey('home-scroll');
+
   @override
   State<PracticeScreen> createState() => _PracticeScreenState();
 }
 
 class _PracticeScreenState extends State<PracticeScreen> {
-  // The order the areas of a subject are shown in. An area a subject does not have is skipped.
-  static const _domains = ['number', 'algebra', 'geometry', 'grammar'];
-  static const _domainSymbols = {'algebra': '🔤', 'number': '🔢', 'geometry': '📐', 'grammar': '✏️'};
-
   // Every subject's curriculum, and which subject and class are open.
   List<CurriculumSubject>? _subjects;
   int _subject = 0;
@@ -56,14 +84,83 @@ class _PracticeScreenState extends State<PracticeScreen> {
 
   List<CurriculumGrade>? get _grades => _subjects?[_subject].grades;
 
+  // Where each sub-topic sits in the tree: its subject, class, and topic, by their place in the lists.
+  Map<String, (int, int, int)> _places = {};
+
   // How each sub-topic has gone so far, by its id. A sub-topic never tried is not in it.
   Map<String, SubtopicProgress> _progress = {};
+
+  // The page scrolls, and the map can take it to any part of it.
+  final _scroll = ScrollController();
+  final _viewportKey = GlobalKey();
+  final _topicsKey = GlobalKey();
+  final _wordsKey = GlobalKey();
+  final _topicKeys = <String, GlobalKey>{};
+
+  // The topic on screen now, marked on the map.
+  String? _inView;
+
+  // Tells an open map sheet that the open subject or class changed.
+  final _changed = ValueNotifier(0);
 
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_spy);
     _load();
     _loadProgress();
+    _loadPlace();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _changed.dispose();
+    super.dispose();
+  }
+
+  // How many things the learner's place holds. Null until read.
+  int? _built;
+
+  Future<void> _loadPlace() async {
+    try {
+      final built = await widget.api.place(widget.child.id);
+      if (mounted) {
+        setState(() => _built = built);
+      }
+    } catch (_) {
+      // The card works without the place.
+    }
+  }
+
+  Future<void> _openEpisode() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => EpisodeScreen(
+          api: widget.api,
+          child: widget.child,
+          world: widget.world,
+          guide: widget.guide,
+          trail: [Crumb(Strings.tabHome, onTap: _home)],
+        ),
+      ),
+    );
+    await Future.wait([_loadPlace(), _loadProgress()]);
+  }
+
+  Future<void> _openShop() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ShopScreen(
+          api: widget.api,
+          child: widget.child,
+          world: widget.world,
+          guide: widget.guide,
+          trail: [Crumb(Strings.tabHome, onTap: _home)],
+        ),
+      ),
+    );
+    await Future.wait([_loadPlace(), _loadProgress()]);
   }
 
   Future<void> _loadProgress() async {
@@ -75,6 +172,49 @@ class _PracticeScreenState extends State<PracticeScreen> {
     } catch (_) {
       // The tree works without the marks.
     }
+    try {
+      final review = await widget.api.review(widget.child.id);
+      if (mounted) {
+        setState(() => _review = review);
+      }
+    } catch (_) {
+      // Home works without review.
+    }
+  }
+
+  // Sub-topics learned before that come back today, a question or two each.
+  List<String> _review = const [];
+
+  /// What comes back today and is not already in "worth coming back to", each with its sub-topic.
+  List<Subtopic> _reviewShown() {
+    final byId = {
+      for (final subject in _subjects ?? <CurriculumSubject>[])
+        for (final grade in subject.grades)
+          for (final topic in grade.topics)
+            for (final subtopic in topic.subtopics) subtopic.id: subtopic,
+    };
+    return [
+      for (final id in _review)
+        if (byId[id] case final subtopic? when subtopic.hasQuestions && !(_progress[id]?.comeBack ?? false)) subtopic,
+    ];
+  }
+
+  /// Two questions on something learned before. Practising it moves it on to its next wait.
+  Future<void> _reviewOne(Subtopic subtopic) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => QuestionsScreen(
+          api: widget.api,
+          child: widget.child,
+          world: widget.world,
+          guide: widget.guide,
+          subtopic: subtopic,
+          count: reviewQuestions,
+          trail: [Crumb(Strings.tabHome, onTap: _home)],
+        ),
+      ),
+    );
+    await _loadProgress();
   }
 
   Future<void> _load() async {
@@ -85,6 +225,12 @@ class _PracticeScreenState extends State<PracticeScreen> {
           _subjects = subjects;
           _subject = 0;
           _grade = _ownGrade(subjects[0].grades);
+          _places = {
+            for (var s = 0; s < subjects.length; s++)
+              for (var g = 0; g < subjects[s].grades.length; g++)
+                for (var t = 0; t < subjects[s].grades[g].topics.length; t++)
+                  for (final subtopic in subjects[s].grades[g].topics[t].subtopics) subtopic.id: (s, g, t),
+          };
         });
       }
     } catch (e) {
@@ -107,6 +253,110 @@ class _PracticeScreenState extends State<PracticeScreen> {
     return nearest;
   }
 
+  String _subjectName(int subject) =>
+      Strings.subjects[_subjects![subject].subject]?.$2 ?? _subjects![subject].subject;
+
+  GlobalKey _keyFor(String topic) => _topicKeys.putIfAbsent(topic, GlobalKey.new);
+
+  /// The topics of the open class, in the order they are shown: by area, then as listed.
+  List<String> _topicsInOrder() {
+    final topics = _grades![_grade].topics;
+    return [
+      for (final domain in curriculumDomains)
+        for (var t = 0; t < topics.length; t++)
+          if (topics[t].domain == domain) topicId(_subject, _grade, t),
+    ];
+  }
+
+  /// Works out which topic is on screen, for the map. The last topic whose top has passed the upper part
+  /// of the page is the one being read.
+  void _spy() {
+    final viewport = _viewportKey.currentContext?.findRenderObject();
+    if (_grades == null || viewport is! RenderBox || !viewport.attached) {
+      return;
+    }
+    String? current;
+    for (final id in _topicsInOrder()) {
+      final box = _topicKeys[id]?.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.attached) {
+        continue;
+      }
+      if (box.localToGlobal(Offset.zero, ancestor: viewport).dy > viewport.size.height * 0.3) {
+        break;
+      }
+      current = id;
+    }
+    if (current != _inView) {
+      setState(() => _inView = current);
+    }
+  }
+
+  /// Brings a part of the page to the top, gently, or at once when the device asks for less motion.
+  void _bringToTop(GlobalKey key) {
+    final target = key.currentContext;
+    if (target == null) {
+      return;
+    }
+    final still = MediaQuery.of(context).disableAnimations;
+    Scrollable.ensureVisible(
+      target,
+      duration: still ? Duration.zero : const Duration(milliseconds: 450),
+      curve: Curves.easeInOutCubic,
+    );
+  }
+
+  /// Opens a subject and class, and takes the page to a topic in it, to the words of the world, or to the
+  /// start of its topics.
+  void _show({required int subject, required int grade, String? topic, bool words = false}) {
+    setState(() {
+      _subject = subject;
+      _grade = grade;
+      _inView = topic;
+    });
+    _changed.value++;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _bringToTop(topic != null ? _keyFor(topic) : (words ? _wordsKey : _topicsKey));
+      }
+    });
+  }
+
+  void _showTopic(String topic) {
+    final parts = topic.split('/').map(int.parse).toList();
+    _show(subject: parts[0], grade: parts[1], topic: topic);
+  }
+
+  /// Closes every page opened from the home page, then goes to a place on it.
+  void _back(VoidCallback then) {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    then();
+  }
+
+  void _home() => _back(() {
+        if (_scroll.hasClients) {
+          final still = MediaQuery.of(context).disableAnimations;
+          still
+              ? _scroll.jumpTo(0)
+              : _scroll.animateTo(0, duration: const Duration(milliseconds: 450), curve: Curves.easeInOutCubic);
+        }
+      });
+
+  /// The way from the home page to a sub-topic: home, then its subject and class, then its topic.
+  List<Crumb> _trailTo(String subtopicId) {
+    final home = Crumb(Strings.tabHome, onTap: _home);
+    final place = _places[subtopicId];
+    if (place == null) {
+      return [home];
+    }
+    final (s, g, t) = place;
+    final grade = _subjects![s].grades[g];
+    return [
+      home,
+      Crumb('${_subjectName(s)} · ${grade.name}', onTap: () => _back(() => _show(subject: s, grade: g))),
+      Crumb(grade.topics[t].title, onTap: () => _back(() => _show(subject: s, grade: g, topic: topicId(s, g, t)))),
+    ];
+  }
+
   Future<void> _practise(Subtopic subtopic) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -116,6 +366,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
           world: widget.world,
           guide: widget.guide,
           subtopic: subtopic,
+          trail: _trailTo(subtopic.id),
         ),
       ),
     );
@@ -123,7 +374,34 @@ class _PracticeScreenState extends State<PracticeScreen> {
     await _loadProgress();
   }
 
+  /// Finds where to start on a sub-topic that is hard, and practises the first stop on the way.
+  Future<void> _findStart(Subtopic target) async {
+    final titles = {
+      for (final subject in _subjects ?? <CurriculumSubject>[])
+        for (final grade in subject.grades)
+          for (final topic in grade.topics)
+            for (final subtopic in topic.subtopics) subtopic.id: subtopic,
+    };
+    final trail = _trailTo(target.id);
+    final chosen = await Navigator.of(context).push<Subtopic>(
+      MaterialPageRoute<Subtopic>(
+        builder: (_) => GapProbeScreen(
+          api: widget.api,
+          child: widget.child,
+          target: target,
+          subtopics: titles,
+          trail: [...trail, Crumb(target.title, onTap: trail.last.onTap)],
+        ),
+      ),
+    );
+    await _loadProgress();
+    if (chosen != null && mounted) {
+      await _practise(chosen);
+    }
+  }
+
   Future<void> _playWords(int circle) async {
+    final english = _subjects!.indexWhere((s) => s.subject == 'english');
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => QuestionsScreen(
@@ -132,18 +410,75 @@ class _PracticeScreenState extends State<PracticeScreen> {
           world: widget.world,
           guide: widget.guide,
           circle: circle,
+          trail: [
+            Crumb(Strings.tabHome, onTap: _home),
+            if (english >= 0)
+              Crumb(
+                _subjectName(english),
+                onTap: () => _back(
+                  () => _show(subject: english, grade: _ownGrade(_subjects![english].grades), words: true),
+                ),
+              ),
+          ],
         ),
       ),
     );
     widget.onWordsPlayed?.call();
   }
 
-  Future<void> _openLesson() async {
+  Future<void> _openLesson(Subtopic subtopic) async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => LessonScreen(api: widget.api, child: widget.child)),
+      MaterialPageRoute<void>(
+        builder: (_) => LessonScreen(
+          api: widget.api,
+          child: widget.child,
+          trail: [..._trailTo(subtopic.id), Crumb(subtopic.title, onTap: _trailTo(subtopic.id).last.onTap)],
+        ),
+      ),
     );
     widget.onLessonClosed?.call();
   }
+
+  /// The topics of the open class with a sub-topic worth coming back to.
+  Set<String> _comeBackTopics() {
+    final topics = _grades![_grade].topics;
+    return {
+      for (var t = 0; t < topics.length; t++)
+        if (topics[t].subtopics.any((s) => _progress[s.id]?.comeBack ?? false)) topicId(_subject, _grade, t),
+    };
+  }
+
+  Widget _map({ScrollController? controller, VoidCallback? onChosen}) => TopicMap(
+        subjects: _subjects!,
+        subject: _subject,
+        grade: _grade,
+        inView: _inView,
+        comeBack: _comeBackTopics(),
+        ownGrade: (s) => _ownGrade(_subjects![s].grades),
+        controller: controller,
+        onClass: (s, g) => _show(subject: s, grade: g),
+        onTopic: (topic) {
+          onChosen?.call();
+          _showTopic(topic);
+        },
+      );
+
+  /// On a phone the map opens as a sheet over the page, and closes when a topic is chosen.
+  Future<void> _openMap() => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        builder: (sheet) => DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.7,
+          maxChildSize: 0.95,
+          builder: (_, controller) => ValueListenableBuilder(
+            valueListenable: _changed,
+            builder: (_, _, _) => _map(controller: controller, onChosen: () => Navigator.of(sheet).pop()),
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -151,18 +486,57 @@ class _PracticeScreenState extends State<PracticeScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    return Scene(
-      world: widget.world,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 860),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final beside = grades != null && box.maxWidth >= PracticeScreen.mapBesideWidth;
+
+        final page = KeyedSubtree(
+          key: _viewportKey,
+          child: CenteredScrollView(
+            key: PracticeScreen.scrollKey,
+            controller: _scroll,
             children: [
               ?widget.header,
+              // The way in: the learner's own shop in their world, today's episode, and the place they build.
+              ShopDoorCard(world: widget.world, onOpen: _openShop),
+              const SizedBox(height: 8),
+              _EpisodeCard(built: _built, world: widget.world, onStart: _openEpisode),
+              const SizedBox(height: 8),
               if (grades == null)
                 const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
               else ...[
+                // What was learned before and comes back today, so it stays. Offered, never required.
+                if (_reviewShown() case final due when due.isNotEmpty)
+                  Card(
+                    key: const ValueKey('review'),
+                    color: scheme.secondaryContainer,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text('🧠 ${Strings.reviewTitle}', style: theme.textTheme.titleMedium),
+                          const SizedBox(height: 2),
+                          Text(Strings.reviewWhy, style: theme.textTheme.bodyMedium),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final subtopic in due)
+                                FilledButton.tonalIcon(
+                                  key: ValueKey('review-${subtopic.id}'),
+                                  onPressed: () => _reviewOne(subtopic),
+                                  icon: const Icon(Icons.history),
+                                  label: Text(subtopic.title),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 // What did not go well lately, from every class, so it is not lost in the tree.
                 if (_progress.values.any((p) => p.comeBack))
                   Card(
@@ -186,114 +560,274 @@ class _PracticeScreenState extends State<PracticeScreen> {
                                   for (final topic in grade.topics)
                                     for (final subtopic in topic.subtopics)
                                       if (subtopic.hasQuestions && (_progress[subtopic.id]?.comeBack ?? false))
-                                      FilledButton.tonalIcon(
-                                        onPressed: () => _practise(subtopic),
-                                        icon: const Icon(Icons.replay),
-                                        label: Text(subtopic.title),
-                                      ),
+                                        FilledButton.tonalIcon(
+                                          onPressed: () => _practise(subtopic),
+                                          icon: const Icon(Icons.replay),
+                                          label: Text(subtopic.title),
+                                        ),
                             ],
                           ),
                         ],
                       ),
                     ),
                   ),
-                // Level one: the class. The learner's own class is opened first.
-                _Level(Strings.treeGrade),
-                Center(
-                  child: SegmentedButton<int>(
-                    style: SegmentedButton.styleFrom(
-                      textStyle: theme.textTheme.titleMedium,
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                      backgroundColor: scheme.surface,
+                // With the map beside the page, the class and the subject are chosen on the map.
+                if (!beside) ...[
+                  // Level one: the class. The learner's own class is opened first.
+                  _Level(Strings.treeGrade),
+                  Center(
+                    child: SegmentedButton<int>(
+                      style: SegmentedButton.styleFrom(
+                        textStyle: theme.textTheme.titleMedium,
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                        backgroundColor: scheme.surface,
+                      ),
+                      segments: [
+                        for (var i = 0; i < grades.length; i++) ButtonSegment(value: i, label: Text(grades[i].name)),
+                      ],
+                      selected: {_grade},
+                      showSelectedIcon: false,
+                      onSelectionChanged: (selection) => setState(() {
+                        _grade = selection.first;
+                        _inView = null;
+                      }),
                     ),
-                    segments: [
-                      for (var i = 0; i < grades.length; i++) ButtonSegment(value: i, label: Text(grades[i].name)),
-                    ],
-                    selected: {_grade},
-                    showSelectedIcon: false,
-                    onSelectionChanged: (selection) => setState(() => _grade = selection.first),
                   ),
-                ),
-                // Level two: the subject. Only mathematics has content; the others are shown as coming.
-                _Level(Strings.treeSubject),
-                Center(
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    alignment: WrapAlignment.center,
-                    children: [
-                      for (var i = 0; i < _subjects!.length; i++)
-                        ChoiceChip(
-                          avatar: Text(Strings.subjects[_subjects![i].subject]?.$1 ?? '📘'),
-                          label: Text(
-                            Strings.subjects[_subjects![i].subject]?.$2 ?? _subjects![i].subject,
-                            style: theme.textTheme.titleMedium,
+                  // Level two: the subject. Subjects with no content yet are shown as coming.
+                  _Level(Strings.treeSubject),
+                  Center(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        for (var i = 0; i < _subjects!.length; i++)
+                          ChoiceChip(
+                            avatar: Text(Strings.subjects[_subjects![i].subject]?.$1 ?? '📘'),
+                            label: Text(_subjectName(i), style: theme.textTheme.titleMedium),
+                            selected: i == _subject,
+                            showCheckmark: false,
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                            // Each subject opens on the learner's own class.
+                            onSelected: (_) => setState(() {
+                              _subject = i;
+                              _grade = _ownGrade(_subjects![i].grades);
+                              _inView = null;
+                            }),
                           ),
-                          selected: i == _subject,
-                          showCheckmark: false,
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                          // Each subject opens on the learner's own class.
-                          onSelected: (_) => setState(() {
-                            _subject = i;
-                            _grade = _ownGrade(_subjects![i].grades);
-                          }),
-                        ),
-                      for (final (symbol, name) in Strings.subjectsComing)
-                        Chip(
-                          avatar: Text(symbol),
-                          label: Text(
-                            '$name · ${Strings.practiceSoon}',
-                            style: TextStyle(color: scheme.onSurfaceVariant),
+                        for (final (symbol, name) in Strings.subjectsComing)
+                          Chip(
+                            avatar: Text(symbol),
+                            label: Text(
+                              '$name · ${Strings.practiceSoon}',
+                              style: TextStyle(color: scheme.onSurfaceVariant),
+                            ),
+                            backgroundColor: scheme.surfaceContainerLow,
+                            side: BorderSide(color: scheme.outlineVariant),
                           ),
-                          backgroundColor: scheme.surfaceContainerLow,
-                          side: BorderSide(color: scheme.outlineVariant),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                ],
                 // English starts from the learner's own world, before any grammar.
                 if (_subjects![_subject].subject == 'english' && widget.guide != null)
-                  _WordsCard(guide: widget.guide!, world: widget.world, onPlay: _playWords),
+                  KeyedSubtree(
+                    key: _wordsKey,
+                    child: _WordsCard(guide: widget.guide!, world: widget.world, onPlay: _playWords),
+                  ),
                 // Level three: the topics of the subject, by area, each with its sub-topics.
-                for (final domain in _domains)
+                SizedBox(key: _topicsKey, height: 0),
+                for (final domain in curriculumDomains)
                   if (grades[_grade].topics.any((t) => t.domain == domain)) ...[
                     Padding(
                       padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
                       child: Row(
                         children: [
-                          Text(_domainSymbols[domain]!, style: const TextStyle(fontSize: 26)),
+                          Text(domainSymbols[domain]!, style: const TextStyle(fontSize: 26)),
                           const SizedBox(width: 10),
                           Text(Strings.practiceDomains[domain]!, style: theme.textTheme.titleLarge),
                         ],
                       ),
                     ),
-                    for (final topic in grades[_grade].topics.where((t) => t.domain == domain))
-                      Card(
-                        elevation: 1,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(topic.title, style: theme.textTheme.titleMedium),
-                              const SizedBox(height: 6),
-                              for (final subtopic in topic.subtopics)
-                                _SubtopicRow(
-                                  subtopic: subtopic,
-                                  progress: _progress[subtopic.id],
-                                  onLesson: subtopic.lessonId == null ? null : _openLesson,
-                                  onPractise: subtopic.hasQuestions ? () => _practise(subtopic) : null,
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
+                    for (var t = 0; t < grades[_grade].topics.length; t++)
+                      if (grades[_grade].topics[t].domain == domain)
+                        _topicCard(theme, grades[_grade].topics[t], topicId(_subject, _grade, t)),
                   ],
                 const SizedBox(height: 24),
                 Text(Strings.lessonsIntro, style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
               ],
             ],
+          ),
+        );
+
+        return Scene(
+          world: widget.world,
+          child: grades == null
+              ? page
+              : beside
+                  // A computer or a tablet: the map beside the page, always in view.
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(
+                          width: 280,
+                          child: Material(color: scheme.surface.withValues(alpha: 0.88), child: _map()),
+                        ),
+                        const VerticalDivider(width: 1),
+                        Expanded(child: page),
+                      ],
+                    )
+                  // A phone: where the learner is, at the top, and the map one tap away.
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _WhereBar(
+                          where: [
+                            '${_subjectName(_subject)} · ${grades[_grade].name}',
+                            if (_inView != null) grades[_grade].topics[int.parse(_inView!.split('/')[2])].title,
+                          ].join(' · '),
+                          onOpen: _openMap,
+                        ),
+                        Expanded(child: page),
+                      ],
+                    ),
+        );
+      },
+    );
+  }
+
+  Widget _topicCard(ThemeData theme, CurriculumTopic topic, String id) => KeyedSubtree(
+        key: _keyFor(id),
+        child: Card(
+          elevation: 1,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(topic.title, style: theme.textTheme.titleMedium),
+                const SizedBox(height: 6),
+                for (final subtopic in topic.subtopics)
+                  _SubtopicRow(
+                    subtopic: subtopic,
+                    progress: _progress[subtopic.id],
+                    onLesson: subtopic.lessonId == null ? null : () => _openLesson(subtopic),
+                    onPractise: subtopic.hasQuestions ? () => _practise(subtopic) : null,
+                    onFindStart: subtopic.requires.isEmpty ? null : () => _findStart(subtopic),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+/// The first thing on the home page under the welcome: today's episode, and the learner's own place.
+class _EpisodeCard extends StatelessWidget {
+  const _EpisodeCard({required this.built, required this.world, required this.onStart});
+
+  final int? built;
+  final LessonWorld? world;
+  final VoidCallback onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    final start = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          '${world?.emoji ?? '✨'} ${Strings.episodeCardTitle}',
+          style: theme.textTheme.titleLarge?.copyWith(color: scheme.onPrimaryContainer),
+        ),
+        const SizedBox(height: 4),
+        Text(Strings.episodeCardBody, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onPrimaryContainer)),
+        const SizedBox(height: 12),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FilledButton.icon(
+            key: const ValueKey('episode-start'),
+            onPressed: onStart,
+            style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14)),
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: const Text(Strings.episodeStart),
+          ),
+        ),
+      ],
+    );
+
+    final place = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(Strings.placeTitle, style: theme.textTheme.labelLarge?.copyWith(color: scheme.onPrimaryContainer)),
+        const SizedBox(height: 6),
+        MyPlace(built: built ?? 0, world: world, compact: true),
+      ],
+    );
+
+    return Card(
+      color: scheme.primaryContainer,
+      elevation: 3,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: LayoutBuilder(
+          builder: (context, box) => box.maxWidth >= 560
+              // Side by side when there is room: the way in, and what it builds.
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: start),
+                    const SizedBox(width: 16),
+                    SizedBox(width: 230, child: place),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [start, const SizedBox(height: 14), place],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// At the top of the home page on a phone: where the learner is in the tree, and the way to the map.
+class _WhereBar extends StatelessWidget {
+  const _WhereBar({required this.where, required this.onOpen});
+
+  final String where;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Material(
+      color: scheme.surface.withValues(alpha: 0.92),
+      child: InkWell(
+        onTap: onOpen,
+        child: Semantics(
+          button: true,
+          label: Strings.mapTitle,
+          child: Container(
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: scheme.outlineVariant))),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: [
+                Icon(Icons.account_tree_outlined, size: 20, color: scheme.primary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(where, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleSmall),
+                ),
+                Text(Strings.mapOpen, style: theme.textTheme.labelLarge?.copyWith(color: scheme.primary)),
+                Icon(Icons.expand_more, color: scheme.primary),
+              ],
+            ),
           ),
         ),
       ),
@@ -414,9 +948,13 @@ class _SubtopicRow extends StatelessWidget {
     required this.progress,
     required this.onLesson,
     required this.onPractise,
+    this.onFindStart,
   });
 
   final Subtopic subtopic;
+
+  /// Opens the search for where to start, when this sub-topic builds on others.
+  final VoidCallback? onFindStart;
 
   /// How this sub-topic has gone, or null when it was never tried.
   final SubtopicProgress? progress;
@@ -469,6 +1007,12 @@ class _SubtopicRow extends StatelessWidget {
                   icon: const Icon(Icons.movie_outlined),
                   label: const Text(Strings.lessonOpen),
                 ),
+              if (onFindStart != null && !nothingYet)
+                TextButton.icon(
+                  onPressed: onFindStart,
+                  icon: const Icon(Icons.explore_outlined),
+                  label: const Text(Strings.startLink),
+                ),
               if (onPractise != null)
                 FilledButton.tonalIcon(
                   onPressed: onPractise,
@@ -502,7 +1046,15 @@ class QuestionsScreen extends StatefulWidget {
     this.guide,
     this.subtopic,
     this.circle,
+    this.count,
+    this.trail = const [],
   }) : assert((subtopic == null) != (circle == null));
+
+  /// The way back to the place in the tree these questions came from. The set's own name is added at its end.
+  final List<Crumb> trail;
+
+  /// Questions in a set, when not the usual number: two for a review of something learned before.
+  final int? count;
 
   final ApiClient api;
   final Child child;
@@ -530,6 +1082,13 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
   bool _showMore = false;
   bool _busy = false;
 
+  // Questions in a row that were not got on their own. After two, a pause is offered once.
+  int _missesInRow = 0;
+  bool _offered = false;
+
+  // True for the question that follows "not clear to me yet", which says that this is fine.
+  bool _reassure = false;
+
   // The name of a circle that opened while this set was played, to be told at its end.
   String? _opened;
 
@@ -537,8 +1096,43 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
   String get _recordId => widget.subtopic?.id ?? 'en-words-${widget.circle}';
 
   Future<List<PracticeQuestion>> _fetch({int? count, bool easy = false}) => widget.circle == null
-      ? widget.api.practice(widget.child.id, widget.subtopic!.id, count: count ?? 5, easy: easy)
-      : widget.api.words(widget.child.id, widget.circle!, count: count ?? 6);
+      ? widget.api.practice(widget.child.id, widget.subtopic!.id, count: count ?? widget.count ?? _setSize(5), easy: easy)
+      : widget.api.words(widget.child.id, widget.circle!, count: count ?? _setSize(6));
+
+  /// True when the learner chose to answer by choosing, and the question offers numbers to choose from.
+  static bool _choosing(PracticeQuestion question) =>
+      Support.on(Support.chooseAnswers) && question.choices.isEmpty && question.options.isNotEmpty;
+
+  /// A short set, when chosen, is three questions.
+  static int _setSize(int usual) => Support.on(Support.shortSets) ? 3 : usual;
+
+  /// Reads the question on screen aloud, when the learner chose to have everything read.
+  void _readQuestion() {
+    final questions = _questions;
+    if (!Support.on(Support.readAloud) || questions == null || _index >= questions.length) {
+      return;
+    }
+    final q = questions[_index];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        readLines(spokenQuestion(q.ask.text, q.ask.math, q.choices, english: _english), context: context);
+      }
+    });
+  }
+
+  /// Reads a step of the solution aloud as it is told, when chosen.
+  void _readStep(int i) {
+    final steps = _check?.steps ?? const <MathLine>[];
+    if (Support.on(Support.readAloud) && i < steps.length) {
+      readLines(spokenLine(steps[i].text, steps[i].math, english: _english), context: context);
+    }
+  }
+
+  void _onSupports() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
 
   Future<PracticeCheck> _checked(String questionId, String answer) => widget.circle == null
       ? widget.api.checkAnswer(questionId, answer)
@@ -547,11 +1141,14 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
   @override
   void initState() {
     super.initState();
+    Support.current.addListener(_onSupports);
     _load();
   }
 
   @override
   void dispose() {
+    Support.current.removeListener(_onSupports);
+    Speaker.stop();
     _answer.dispose();
     super.dispose();
   }
@@ -567,6 +1164,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
           _opened = null;
           _reset();
         });
+        _readQuestion();
       }
     } catch (e) {
       if (mounted) {
@@ -581,7 +1179,15 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
     _check = null;
     _showSteps = false;
     _showMore = false;
+    _revealed = 1;
+    _gameShown = false;
   }
+
+  // True when the question's game played its moves for the learner.
+  bool _gameShown = false;
+
+  // How many steps of the solution are shown. They come one at a time.
+  int _revealed = 1;
 
   Future<void> _submit() async {
     final text = _answer.text.trim();
@@ -593,6 +1199,10 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
       final check = await _checked(_questions![_index].id, text);
       if (mounted) {
         setState(() => _check = check);
+        // The hint about a known mistake is read too, when everything is read aloud.
+        if (!check.same && check.hint != null && Support.on(Support.readAloud)) {
+          readLines([SpokenLine(check.hint!, 'he-IL')], context: context);
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -607,10 +1217,14 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
 
   /// Moves on. How the question went is recorded, and a question the learner did not get on their own
   /// is followed by one of the same kind with smaller numbers, so the next thing they meet is within reach.
-  Future<void> _next() async {
+  ///
+  /// [skipped] is "not clear to me yet": the question is set aside with no answer and no solution,
+  /// and counts like any question that was not got on its own.
+  Future<void> _next({bool skipped = false}) async {
     var questions = _questions!;
     final question = questions[_index];
-    final gotIt = (_check?.same ?? false) && !_showSteps;
+    final gotIt = !skipped && (_check?.same ?? false) && !_showSteps && !_gameShown;
+    _missesInRow = gotIt ? 0 : _missesInRow + 1;
     // Recorded quietly: a failed save must not interrupt the learner.
     final recorded = widget.api.recordPractice(widget.child.id, _recordId, gotIt: gotIt).catchError((_) {});
 
@@ -642,7 +1256,106 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
       _questions = questions;
       _index++;
       _reset();
+      _reassure = skipped;
     });
+    _readQuestion();
+
+    // Pauses every three questions, when chosen. Offered, never required.
+    if (Support.on(Support.frequentBreaks) && _index % 3 == 0 && _index < questions.length) {
+      await _offerBreak();
+      return;
+    }
+
+    // Two questions in a row that did not come easily: a pause is offered, once, and nothing is lost.
+    if (_missesInRow >= 2 && !_offered && _index < questions.length) {
+      _offered = true;
+      await _offerBreak();
+    }
+  }
+
+  Future<void> _offerBreak() async {
+    final choice = await offerPause(context);
+    if (!mounted) {
+      return;
+    }
+    switch (choice) {
+      case PauseChoice.breather:
+        await CalmBreakScreen.open(context);
+      case PauseChoice.stopForToday:
+        Navigator.of(context).pop();
+      case PauseChoice.carryOn:
+        break;
+    }
+  }
+
+  /// True when the questions are in English, so they are read aloud in English.
+  bool get _english => widget.circle != null || (widget.subtopic?.id.startsWith('en') ?? false);
+
+  /// The answer in words the learner can read. For a question with choices the server's answer is the
+  /// place of the right choice, so it is shown as that choice.
+  static String _shownAnswer(PracticeQuestion question, PracticeCheck check) {
+    final place = int.tryParse(check.answer);
+    if (question.choices.isNotEmpty && place != null && place >= 0 && place < question.choices.length) {
+      return question.choices[place];
+    }
+    return check.answer;
+  }
+
+  /// The hands-on game of a question, when it has one whose numbers fit a screen. The game checks a number
+  /// the same way the answer box does, and using its "show me" counts as being shown the way.
+  Widget? _game(PracticeQuestion question, bool solved) {
+    final game = question.game;
+    if (game == null) {
+      return null;
+    }
+    final n = game.numbers;
+    Future<bool> check(String answer) async {
+      try {
+        final result = await _checked(question.id, answer);
+        if (mounted && result.same) {
+          setState(() {
+            _answer.text = answer;
+            _check = result;
+          });
+        }
+        return result.same;
+      } catch (e) {
+        if (mounted) {
+          showError(context, e);
+        }
+        return false;
+      }
+    }
+
+    // Not _showSteps: the game's own demonstration is enough, and a conversation at once would crowd it.
+    void shown() => _gameShown = true;
+
+    // Few enough things to fit on the pans and to count by eye.
+    if (game.kind == 'balance' && n.length == 3 && n[1] >= 1 && n[2] <= 24) {
+      return BalanceGame(
+        key: ValueKey('practice-balance-${question.id}'),
+        boxes: n[0],
+        loose: n[1],
+        across: n[2],
+        answers: const [],
+        onAnswer: check,
+        onShown: shown,
+        world: widget.world,
+        solved: solved,
+      );
+    }
+    // Days short enough to stack, and not level from the start.
+    if (game.kind == 'towers' && n.length >= 3 && n.length <= 5 && n.every((h) => h >= 1 && h <= 9) && n.toSet().length > 1) {
+      return TowersGame(
+        key: ValueKey('practice-towers-${question.id}'),
+        heights: n,
+        onLevel: check,
+        onShown: shown,
+        world: widget.world,
+        solved: solved,
+      );
+    }
+    return null;
   }
 
   /// An easy question carries a mark at the end of its id.
@@ -656,6 +1369,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
           _check = shown;
           _showSteps = true;
         });
+        _readStep(0);
       }
     } catch (e) {
       if (mounted) {
@@ -675,13 +1389,31 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
     final figure = person == null
         ? figureFor(world?.world ?? '')
         : figureOf(world?.world ?? '', _index % people.length, person.emoji);
-    final name = person == null ? null : Strings.personCaption(person.name, person.role);
+    // The role is said only when the question is a situation in the world, where it belongs. A shop role
+    // asking a bare equation would have nothing to do with it.
+    final current = questions != null && _index < questions.length ? questions[_index] : null;
+    final name = person == null
+        ? null
+        : (current?.story ?? false)
+            ? Strings.personCaption(person.name, person.role)
+            : person.name;
 
-    // The stage is dark, so everything on it takes a dark theme in the colour of the learner's world.
-    final stage = ThemeData(
+    // Two people talk a solution through: the one who asked is curious, the next one explains.
+    final asker = Voice(figure: figure, name: person?.name);
+    final next = people.length > 1 ? people[(_index + 1) % people.length] : null;
+    final helper = Voice(
+      figure: next == null
+          ? figureOf(world?.world ?? '', 1, '')
+          : figureOf(world?.world ?? '', (_index + 1) % people.length, next.emoji),
+      name: next?.name,
+    );
+
+    // A bright page in the colours of the learner's world. A dark stage was tiring to look at.
+    // It keeps the app's theme, scroll bars included.
+    final stage = Theme.of(context).copyWith(
       colorScheme: ColorScheme.fromSeed(
         seedColor: world == null ? const Color(0xFF3F7D7B) : Color(world.ingredientA.color),
-        brightness: Brightness.dark,
+        brightness: Brightness.light,
       ),
     );
 
@@ -718,7 +1450,8 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
             final check = _check;
             final solved = check?.same ?? false;
 
-            body = ListView(
+            body = CenteredListView(
+              maxWidth: 560,
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
               children: [
                 // Where in the set the learner is: one dot per question.
@@ -749,29 +1482,56 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Text(
-                      Strings.practiceEasier,
+                      _reassure ? '${Strings.practiceNotSureReply} ${Strings.practiceEasier}' : Strings.practiceEasier,
                       style: theme.textTheme.labelLarge?.copyWith(color: scheme.primary),
                       textAlign: TextAlign.center,
                     ),
                   ),
                 if (solved) Burst(symbols: world?.decor ?? '✨'),
-                // The character asks the question, and answers when it comes out right.
+                // The character asks the question. The question stays, also once it is answered.
                 Character(
                   face: face,
                   figure: figure,
                   name: name,
-                  // A different short line each time. The world's own thanks belongs to the mixing lesson,
-                  // where it is about the shade; said after every answer it would be wrong and tiresome.
-                  says: solved
-                      ? Strings.practiceCheers[question.id.hashCode.abs() % Strings.practiceCheers.length]
-                      : question.ask.text,
+                  says: question.ask.text,
                   lively: solved,
                 ),
                 if (question.ask.math != null) ...[
                   const SizedBox(height: 16),
                   _Board(question.ask.math!, large: true),
                 ],
-                const SizedBox(height: 20),
+                // A different short cheer each time, in a bubble of its own under the question.
+                if (solved)
+                  CheerBanner(
+                    key: const ValueKey('cheer'),
+                    text: Strings.practiceCheers[question.id.hashCode.abs() % Strings.practiceCheers.length],
+                    symbol: world?.emoji ?? '✨',
+                  ),
+                // Reading aloud, for a learner who finds reading the hard part. Shown only where it works.
+                Center(
+                  child: ReadAloudButton(
+                    lines: spokenQuestion(question.ask.text, question.ask.math, question.choices, english: _english),
+                  ),
+                ),
+                // Counters, a number line and a fraction bar, for a learner who chose to have tools at hand.
+                if (Support.on(Support.tools))
+                  Center(
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('open-tools'),
+                      onPressed: () => openTools(context),
+                      icon: const Text('🧮', style: TextStyle(fontSize: 18)),
+                      label: const Text(Strings.toolsOpen),
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                // A question that has a game is also played with the hands, above the answer box: the
+                // equation on a balance, the mean on the days. The answer can still be typed at any time.
+                if (_game(question, solved) case final game?) ...[game, const SizedBox(height: 14)],
+                // The steps of the method to tick, for a learner who chose them. New boxes for each question.
+                if (Support.on(Support.stepsChecklist) && question.method.isNotEmpty && !solved) ...[
+                  StepsChecklist(key: ValueKey('steps-${question.id}'), steps: question.method),
+                  const SizedBox(height: 14),
+                ],
                 if (question.choices.isNotEmpty)
                   // A question with words to choose from: tapping one is the answer.
                   Wrap(
@@ -803,6 +1563,22 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                         ),
                     ],
                   )
+                // Choosing instead of typing, when chosen: the numbers as large buttons, the answer box gone.
+                else if (_choosing(question))
+                  solved
+                      ? Center(
+                          child: Text(_answer.text, textDirection: TextDirection.ltr, style: theme.textTheme.headlineMedium),
+                        )
+                      : AnswerChoices(
+                          answers: question.options,
+                          notYet: check != null && !check.same ? _answer.text : null,
+                          onChoose: _busy
+                              ? null
+                              : (answer) {
+                                  _answer.text = answer;
+                                  _submit();
+                                },
+                        )
                 else
                 TextField(
                   controller: _answer,
@@ -821,7 +1597,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                   onSubmitted: (_) => _submit(),
                 ),
                 const SizedBox(height: 12),
-                if (!solved && question.choices.isEmpty)
+                if (!solved && question.choices.isEmpty && !_choosing(question))
                   FilledButton(
                     onPressed: _busy ? null : _submit,
                     style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
@@ -834,16 +1610,48 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                     style: theme.textTheme.titleMedium?.copyWith(color: scheme.onSurface),
                     textAlign: TextAlign.center,
                   ),
+                  // An answer that one known mistake leads to: a word about that step, and still no mark.
+                  if (!solved && check.hint != null) ...[
+                    const SizedBox(height: 10),
+                    Card(
+                      key: const ValueKey('slip-hint'),
+                      color: scheme.secondaryContainer,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('💡', style: TextStyle(fontSize: 20)),
+                            const SizedBox(width: 10),
+                            Expanded(child: ReadingText(check.hint!, style: theme.textTheme.bodyLarge)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
-                // The way to the solution is always open, before an answer and after one.
+                // The way to the solution is always open, before an answer and after one. So is an honest
+                // "not clear to me yet", which sets the question aside without a guess and without a solution.
                 if (!_showSteps && !solved)
-                  TextButton.icon(
-                    onPressed: _showHow,
-                    icon: const Icon(Icons.lightbulb_outline),
-                    label: const Text(Strings.practiceShowHow),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    children: [
+                      TextButton.icon(
+                        onPressed: _showHow,
+                        icon: const Icon(Icons.lightbulb_outline),
+                        label: const Text(Strings.practiceShowHow),
+                      ),
+                      TextButton.icon(
+                        onPressed: _busy ? null : () => _next(skipped: true),
+                        icon: const Icon(Icons.help_outline),
+                        label: const Text(Strings.practiceNotSure),
+                      ),
+                    ],
                   ),
-                // The picture of the solution: shown with the steps, and when the answer fits.
-                if (check?.visual != null && (solved || _showSteps))
+                // Answered alone: the picture of the solution, when there is one, to see why it fits.
+                if (check?.visual != null && solved && !_showSteps)
                   Card(
                     color: scheme.surfaceContainerHigh,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -852,36 +1660,31 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                       child: SolutionPicture(visual: check!.visual!, world: world),
                     ),
                   ),
+                // Shown how: two people of the world talk it through, one step at a time, with the picture.
                 if (_showSteps && check != null)
                   Card(
-                    color: scheme.surfaceContainerHigh,
+                    color: scheme.surfaceContainerLow,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final step in check.steps) ...[
-                            Text(
-                              step.text,
-                              style: theme.textTheme.bodyLarge?.copyWith(height: 1.5),
-                              textAlign: TextAlign.center,
-                            ),
-                            if (step.math != null) ...[const SizedBox(height: 6), _Board(step.math!)],
-                            const SizedBox(height: 14),
-                          ],
-                          Text(
-                            Strings.practiceTheAnswer(check.answer),
-                            style: theme.textTheme.titleLarge,
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
+                      padding: const EdgeInsets.all(14),
+                      child: ExplainDialogue(
+                        steps: check.steps,
+                        answer: _shownAnswer(question, check),
+                        revealed: _revealed,
+                        onNext: () {
+                          setState(() => _revealed++);
+                          _readStep(_revealed - 1);
+                        },
+                        asker: asker,
+                        helper: helper,
+                        english: _english,
+                        picture: check.visual == null ? null : SolutionPicture(visual: check.visual!, world: world),
                       ),
                     ),
                   ),
                 // The first explanation does not reach everyone. A second one tells it another way,
                 // and after that the learner is told plainly that moving on is fine.
-                if (_showSteps && check != null && check.more.isNotEmpty && !_showMore)
+                if (_showSteps && check != null && check.more.isNotEmpty && !_showMore && _revealed >= check.steps.length)
                   TextButton.icon(
                     onPressed: () => setState(() => _showMore = true),
                     icon: const Icon(Icons.alt_route),
@@ -908,7 +1711,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                               style: theme.textTheme.bodyLarge?.copyWith(height: 1.5),
                               textAlign: TextAlign.center,
                             ),
-                            if (step.math != null) ...[const SizedBox(height: 6), _Board(step.math!)],
+                            if (step.math != null) ...[const SizedBox(height: 6), _Board(step.math!, write: true)],
                             const SizedBox(height: 10),
                           ],
                           Text(
@@ -936,16 +1739,21 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
             appBar: AppBar(
               backgroundColor: Colors.transparent,
               title: Text(widget.subtopic?.title ?? Strings.wordsCircles[widget.circle! - 1]),
-              actions: const [CrisisButton()],
+              bottom: widget.trail.isEmpty ? null : TrailBar(widget.trail),
+              actions: [
+                // A pause the learner can take at any moment. The place in the set is kept.
+                IconButton(
+                  key: const ValueKey('calm-break'),
+                  tooltip: Strings.breakLabel,
+                  icon: const Icon(Icons.self_improvement),
+                  onPressed: () => CalmBreakScreen.open(context),
+                ),
+                const CrisisButton(),
+              ],
             ),
             body: Scene(
               world: world,
-              cinema: true,
-              child: SafeArea(
-                child: Center(
-                  child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: body),
-                ),
-              ),
+              child: SafeArea(child: body),
             ),
           );
         },
@@ -956,14 +1764,19 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
 
 /// Mathematics on a board: written left to right, large, on its own lit panel.
 class _Board extends StatelessWidget {
-  const _Board(this.math, {this.large = false});
+  const _Board(this.math, {this.large = false, this.write = false});
 
   final String math;
   final bool large;
 
+  /// Written out as it appears, as if worked out on a board in front of the learner.
+  final bool write;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final style = (large ? theme.textTheme.headlineMedium : theme.textTheme.titleLarge)
+        ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: large ? 18 : 10),
@@ -972,13 +1785,9 @@ class _Board extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
-      child: Text(
-        math,
-        textDirection: TextDirection.ltr,
-        textAlign: TextAlign.center,
-        style: (large ? theme.textTheme.headlineMedium : theme.textTheme.titleLarge)
-            ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-      ),
+      child: write
+          ? WriteOnText(math, style: style)
+          : Text(math, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: style),
     );
   }
 }

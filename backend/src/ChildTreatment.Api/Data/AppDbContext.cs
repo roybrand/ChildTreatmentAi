@@ -30,6 +30,7 @@ public class AppDbContext(
     public DbSet<WeeklySummary> WeeklySummaries => Set<WeeklySummary>();
     public DbSet<ChildLesson> ChildLessons => Set<ChildLesson>();
     public DbSet<PracticeRecord> PracticeRecords => Set<PracticeRecord>();
+    public DbSet<EpisodeCompletion> EpisodeCompletions => Set<EpisodeCompletion>();
 
     // Read by the query filters below on every query, so each request sees only its own family.
     private Guid CurrentFamilyId => currentFamily.FamilyId ?? Guid.Empty;
@@ -70,6 +71,7 @@ public class AppDbContext(
         builder.Entity<WeeklySummary>().HasIndex(s => new { s.ChildId, s.WeekEnd });
         builder.Entity<ChildLesson>().HasIndex(l => new { l.ChildId, l.LessonId }).IsUnique();
         builder.Entity<PracticeRecord>().HasIndex(p => new { p.ChildId, p.SubtopicId, p.CreatedAt });
+        builder.Entity<EpisodeCompletion>().HasIndex(e => e.ChildId);
     }
 
     // Builds: e => e.FamilyId == this.CurrentFamilyId

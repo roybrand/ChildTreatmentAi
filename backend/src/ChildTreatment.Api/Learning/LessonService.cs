@@ -166,6 +166,16 @@ public sealed class LessonService(
         return guide;
     }
 
+    /// <summary>The guide as it was already written, without ever writing one, so it never calls the model.</summary>
+    /// <returns>Null when no guide was written yet. FromTutor is false for the built-in guide.</returns>
+    public async Task<(WorldGuide Guide, bool FromTutor)?> StoredGuideAsync(Guid childId, CancellationToken ct = default)
+    {
+        var stored = await db.ChildLessons.FirstOrDefaultAsync(l => l.ChildId == childId && l.LessonId == WorldGuideId, ct);
+        if (stored is null)
+            return null;
+        return stored.FromTutor ? (JsonSerializer.Deserialize<WorldGuide>(stored.World, Json)!, true) : (WorldGuide.Default, false);
+    }
+
     /// <summary>
     /// The widest circle of words open to the learner. A circle opens when the one before it has settled:
     /// enough words got without help, and the latest ones going well. A circle the learner has already

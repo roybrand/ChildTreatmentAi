@@ -7,7 +7,9 @@ using Microsoft.Extensions.Options;
 namespace ChildTreatment.Api.Endpoints;
 
 public sealed record CreateChildRequest(string Nickname, int BirthYear);
-public sealed record ChildResponse(Guid Id, string Nickname, int BirthYear, int Age, ChildMode Mode);
+public sealed record ChildResponse(
+    Guid Id, string Nickname, int BirthYear, int Age, ChildMode Mode, IReadOnlyList<string> Supports);
+public sealed record SupportsRequest(List<string>? Supports);
 
 public sealed record CreateProfileItemRequest(ProfileSection Section, string Text);
 public sealed record ProfileItemResponse(Guid Id, ProfileSection Section, string Text, ProfileItemStatus Status);
@@ -67,6 +69,20 @@ public static class ChildEndpoints
         });
 
         var child = children.MapGroup("/{childId:guid}");
+
+        // How the app fits this learner: chosen by the parent or the learner, changed at any time.
+        child.MapPut("/supports", async (Guid childId, SupportsRequest request, AppDbContext db, TimeProvider time) =>
+        {
+            var joined = Learning.Supports.Join(request.Supports);
+            if (joined is null)
+                return Results.Problem("Unknown support.", statusCode: 400);
+            var profile = await db.Children.FirstOrDefaultAsync(c => c.Id == childId);
+            if (profile is null)
+                return Results.NotFound();
+            profile.Supports = joined;
+            await db.SaveChangesAsync();
+            return Results.Ok(ToResponse(profile, time.GetUtcNow().Year));
+        });
         // The parent coaching side exists only while that module is switched on.
         var coaching = child.MapGroup("").RequireFamilyCoaching();
 
@@ -239,7 +255,7 @@ public static class ChildEndpoints
         db.Children.AnyAsync(c => c.Id == childId);
 
     private static ChildResponse ToResponse(ChildProfile c, int year) =>
-        new(c.Id, c.Nickname, c.BirthYear, c.AgeIn(year), c.ModeIn(year));
+        new(c.Id, c.Nickname, c.BirthYear, c.AgeIn(year), c.ModeIn(year), Learning.Supports.Parse(c.Supports));
 
     private static AccommodationResponse ToResponse(Accommodation a) =>
         new(a.Id, a.Description, a.Status, a.PlannedChange);

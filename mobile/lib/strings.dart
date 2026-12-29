@@ -247,9 +247,258 @@ class Strings {
   static const practiceComeBack = 'אם זה עדיין לא מסתדר, זה בסדר. אפשר לעבור הלאה ולחזור לזה בפעם אחרת.';
   static String practiceTheAnswer(String answer) => 'התשובה: $answer';
   static const practiceNextQuestion = 'שאלה הבאה';
+  static const practiceNextStep = 'הצעד הבא';
+
+  // An explanation told as a conversation. The curious lines are fixed and fit a boy and a girl alike.
+  static const explainAskFirst = 'רגע, איך פותרים את זה?';
+  static const explainAskMore = ['ואז?', 'ולמה ככה?', 'ומה עושים עכשיו?', 'ואיך ממשיכים?'];
+  static const explainAskAnswer = 'אז מה יוצא?';
+  static const explainClear = 'אה, עכשיו זה ברור!';
+
+  // Pictures of an expression as an area. Every number is passed in by code.
+  static String squareCaption(int a) => 'שני המלבנים שווים, ויחד הם ${2 * a} פעמים x.';
+  static String rectangleCaption(int a, int b) => 'החלק שבלי x הוא $a על $b, כלומר ${a * b}.';
+  static String rowsCaption(int rows, int each) => '$rows שורות, ובכל שורה $each: יחד ${rows * each}.';
+  static String shareCaption(int total, int groups) =>
+      '$total מחולקים ל-$groups קבוצות שוות, סיבוב אחר סיבוב: בכל קבוצה ${total ~/ groups}.';
+  static String groupsCaption(int lit, int groups, int each) =>
+      '$lit מתוך $groups הקבוצות, ובכל קבוצה $each: יחד ${lit * each}.';
+  static String splitCaption(int a, int b, int k) =>
+      '$a/$b ו-${a * k}/${b * k} הם אותו חלק מהשלם. רק חתכנו כל חלק ל-$k.';
+  static String compareCaption(String bigger) => 'החלק הצבוע של $bigger גדול יותר.';
+  static String addCaption(int total, int parts, bool add) =>
+      add ? 'יחד צבועים $total מתוך $parts החלקים: $total/$parts.' : 'נשארו צבועים $total מתוך $parts החלקים: $total/$parts.';
+  static String thermometerCaption(int start, int change) =>
+      'מתחילים ב-$start, עולים $change מעלות, ומגיעים ל-${start + change}.';
+  static String gridCaption(int across, int down) => '$down שורות של $across ריבועים: ${across * down} סמ"ר.';
+  static String triangleCaption(int base, int height) =>
+      'המשולש הוא בדיוק חצי מהמלבן שסביבו: $base·$height : 2 = ${base * height ~/ 2}.';
+  static const triangleHalf = 'החצי השני';
+  static String practiceStepNumber(int step, int of) => 'צעד $step מתוך $of';
   static const practiceDone = 'סיימת את התרגול.';
   static const practiceMore = 'עוד שאלות';
   static String practiceCount(int index, int total) => 'שאלה $index מתוך $total';
+
+  // "Not clear to me yet" is an honest answer, not a wrong one. Every form here fits a boy and a girl.
+  static const practiceNotSure = 'עוד לא ברור לי';
+  static const practiceNotSureReply = 'זה בסדר גמור. נראה את זה יחד, צעד אחר צעד.';
+
+  // Finding where to start. It is a map of what the learner has, never a test.
+  static const startLink = 'מאיפה להתחיל?';
+  static const startTitle = 'מאיפה נוח להתחיל?';
+  static const startIntro =
+      'כמה שאלות קצרות, כדי לראות מה כבר אצלך ומאיפה נוח להתחיל. זה לא מבחן: אין ציון, ואפשר לעצור מתי שרוצים.';
+  static const startBegin = 'בואו נתחיל';
+  static const startAsking = 'שאלה קצרה';
+  static const startWorking = 'בודקים את המפה...';
+  static const startReadyTitle = 'הכול מוכן';
+  static const startReady = 'כל מה שהנושא הזה נשען עליו כבר אצלך. אפשר ללמוד אותו עכשיו.';
+  static const startPathTitle = 'המסלול שלך';
+  static String startPathIntro(String target) =>
+      'כך מגיעים אל "$target": מתחילים מהנושא הראשון ועולים צעד אחר צעד. כל נושא קטן.';
+  static const startFirst = 'מכאן מתחילים';
+  static const startHeldTitle = 'מה שכבר אצלך';
+  static const startTarget = 'ובסוף:';
+  static const startPractise = 'לתרגל את הנושא הראשון';
+  static const startClose = 'סיום';
+
+  // A short pause the learner starts, and the gentle offer of one. Nothing is lost by taking it.
+  static const breakLabel = 'הפסקה קטנה';
+  static const breakIntro = 'נושמים לאט. אין מה למהר.';
+  static const breakIn = 'שואפים...';
+  static const breakOut = 'נושפים...';
+  static const breakBack = 'חוזרים כשרוצים';
+  static const breakNudgeTitle = 'רוצים הפסקה קטנה?';
+  static const breakNudgeBody = 'אפשר לנשום רגע, להמשיך, או לעצור להיום. כל מה שתרגלנו נשמר.';
+  static const breakNudgeGo = 'להמשיך';
+  static const breakNudgeStop = 'לעצור להיום';
+
+  // Episodes: a short story in the learner's world, told as hands-on games. Read by the learner, so every
+  // form fits a boy and a girl. Nothing is ever called wrong; "not yet" is the most that is said.
+  static const episodeCardTitle = 'הפרק של היום';
+  static const episodeCardBody = 'סיפור קצר מהעולם שלך, עם משחקים בידיים. בערך 4 דקות.';
+  static const episodeStart = 'יוצאים לדרך';
+  static const episodeLoading = 'מכינים את הפרק...';
+  static const episodePath = 'מה עושים בפרק';
+  static const episodeNext = 'הלאה';
+  static const episodeAnother = 'לפרק הבא';
+  static const episodeEnough = 'מספיק להיום';
+  static const episodeNotYet = 'עוד לא. אפשר לנסות שוב, בלי למהר.';
+  static const soundOff = 'בלי צלילים';
+  static const soundOn = 'עם צלילים';
+  // The steps of an episode, by kind: a symbol and a short name.
+  static const episodeSteps = {'balance': ('⚖️', 'לאזן'), 'towers': ('📊', 'ממוצע'), 'notebook': ('📓', 'במחברת')};
+  static const episodeDid = {
+    'balance': '⚖️ פתרת משוואה בעזרת מאזניים',
+    'towers': '📊 מצאת את הממוצע ליום',
+    'notebook': '📓 כתבת משוואה כמו במחברת',
+  };
+  static const whatYouDid = 'מה עשית היום';
+
+  // The balance.
+  static const balanceRemove = 'לוחצים על צד כדי להוריד ממנו יחידה. מה שמורידים מצד אחד, מורידים גם מהשני.';
+  static const balanceTipped = 'המאזניים נטו! מורידים יחידה גם מהצד השני, והם יתיישרו.';
+  static const balanceDeal = 'בצד אחד נשארו רק קופסאות. מחלקים את היחידות שמולן לקבוצות, קבוצה לכל קופסה.';
+  static const balanceDealButton = 'לחלק סיבוב';
+  static const balanceAsk = 'כל קופסה שוקלת כמו קבוצה אחת. כמה יחידות בכל קופסה?';
+  static String balanceSolved(int x) => 'בכל קופסה ${balanceSolvedUnits(x)}. המאזניים מאוזנים!';
+  static String balanceShowRemove(int b) =>
+      'מורידים ${b == 1 ? 'יחידה אחת' : '$b יחידות'} משני הצדדים, והמאזניים נשארים ישרים.';
+  static String balanceShowDeal(int a) => 'מחלקים את מה שנשאר ל-$a קבוצות שוות, אחת לכל קופסה.';
+  static const balanceShowCount = 'סופרים את היחידות בקבוצה אחת: זה מה שיש בכל קופסה.';
+  static const demoStop = 'לעצור ולהמשיך לבד';
+  static const demoAgain = 'להראות שוב';
+  static const towersDemoMove = 'מעבירים אחד מהיום שיש בו הכי הרבה אל היום שיש בו הכי מעט.';
+  static const towersDemoAgain = 'חוזרים על זה עד שבכל הימים אותה כמות.';
+  static String towersDemoLevel(int n) => 'הכמות שבכל יום, $n, היא הממוצע.';
+  static String itemLegend(String emoji, String name) =>
+      name.trim().isEmpty ? '$emoji = יחידה אחת' : '$emoji = יחידה אחת של $name';
+  static const balanceAnswerAnyTime = 'כמה יחידות בכל קופסה? אפשר לענות כבר עכשיו, או להיעזר במאזניים.';
+  static const balanceUseScale = 'המאזניים יכולים לעזור: לוחצים על צד כדי להוריד ממנו יחידה.';
+  static const towersAnswerAnyTime = 'כמה נמכרו ביום, בממוצע? אפשר לענות כבר עכשיו, או להעביר בין הימים קודם.';
+  static const towersUseDays = 'הימים יכולים לעזור: מעבירים מיום שיש בו הרבה ליום שיש בו מעט.';
+  static const tapHere = 'לוחצים כאן';
+  static const balanceBoxes = 'הקופסאות';
+  static const balanceUnits = 'היחידות';
+
+  // The towers.
+  static const towersIdea = 'ממוצע הוא כמה היה בכל יום, אילו בכל הימים הייתה אותה כמות.';
+  static const towersPick = 'לוחצים על יום שיש בו הרבה, כדי להרים ממנו אחד.';
+  static const towersDrop = 'עכשיו לוחצים על יום שיש בו מעט, כדי להניח אותו שם.';
+  static const towersNothingLost = 'שום דבר לא נוסף ולא נעלם: רק מחלקים שווה בשווה.';
+  static String towersLevel(int n) => 'בכל יום $n. זה הממוצע: $n ליום.';
+  static String balanceSolvedUnits(int x) => x == 1 ? 'יחידה אחת' : '$x יחידות';
+  static String towersDay(int i) => 'יום $i';
+  static String towersMeanLine(int n) => 'ממוצע: $n';
+  static String towersShowMe(int total, int count) => 'בכל הימים יחד $total. מחלקים שווה בשווה בין $count ימים, וזה הממוצע.';
+  static String towerLabel(int day, int height) => 'יום $day: $height';
+
+  // The notebook.
+  static const notebookBalance = 'לראות את זה במאזניים';
+
+  // The learner's own place. It only ever grows.
+  static const placeTitle = 'המקום שלי';
+  static const placeEmpty = 'כאן ייבנה המקום שלך. כל פרק מוסיף לו משהו.';
+  static const placeNew = 'חדש';
+  static const placeForever = 'אין נקודות ואין רצף. מה שנבנה כאן נשאר תמיד.';
+  static const placeGrew = 'למקום שלך נוסף משהו חדש.';
+
+  // How I like to learn. Each help is named for what it does, never for a difficulty. Every form fits a boy
+  // and a girl, and the learner or a parent may read it.
+  static const supportsTitle = 'איך נוח לי ללמוד';
+  static const supportsOpen = 'איך נוח לי ללמוד';
+  static const supportsIntro = 'כל אחד לומד אחרת. אפשר לבחור מה עוזר, ולשנות מתי שרוצים.';
+  static const supportsWhy =
+      'הבחירות נשמרות רק כדי שהאפליקציה תתאים את עצמה, גם במכשיר אחר. הן לא אומרות כלום על מי שבוחר אותן, ולא עוברות לאף אחד אחר.';
+  static const supports = {
+    'read-aloud': ('🔊', 'להקריא לי', 'כל שאלה וכל צעד בפתרון נקראים בקול מעצמם.'),
+    'big-text': ('🔠', 'טקסט גדול ומרווח', 'אותיות גדולות יותר ויותר רווח בין השורות.'),
+    'calm': ('🌿', 'מסך רגוע', 'שום דבר לא זז ברקע, ודברים מופיעים בלי לעוף ובלי לקפוץ.'),
+    'short-sets': ('3️⃣', 'סטים קצרים', 'שלוש שאלות בכל פעם במקום חמש.'),
+    'choose-answers': ('👆', 'לבחור במקום להקליד', 'בכל שאלה מופיעות כמה תשובות, ולוחצים על אחת. לא צריך להקליד.'),
+    'frequent-breaks': ('☕', 'הפסקות קטנות', 'אחרי כל שלוש שאלות מוצעת הפסקה קצרה. אפשר לוותר עליה.'),
+    'tools': ('🧮', 'כלים לחישוב', 'ליד כל שאלה: מסגרת עשר, ציר מספרים ופס שברים, לספור ולצייר בהם.'),
+    'steps-checklist': ('✅', 'רשימת צעדים', 'השלבים של הדרך כרשימה, ומסמנים כל שלב שנעשה.'),
+    'readable-font': ('🅰️', 'גופן קל לקריאה', 'אותיות פתוחות וברורות, שקל להבדיל ביניהן.'),
+  };
+  static const practiceOrType = 'או להקליד';
+  static const supportsFromProfile = 'מה עוזר בלמידה: הקראה, טקסט גדול, מסך רגוע ועוד.';
+
+  // Suggestions: a learner or a parent marks what is true, and the helps that fit are switched on.
+  // Each line is about learning, never about a condition.
+  static const suggestTitle = 'מה נכון לגבי הלמידה?';
+  static const suggestIntro = 'אפשר לסמן מה נכון, ונדליק את מה שיכול לעזור. אפשר גם לבחור לבד, בהמשך העמוד.';
+  static const suggestions = [
+    ('לקרוא שאלה ארוכה לוקח הרבה כוח', ['read-aloud', 'big-text']),
+    ('האותיות מתערבבות או קופצות', ['big-text', 'read-aloud', 'readable-font']),
+    ('קשה להתרכז הרבה זמן ברצף', ['short-sets', 'frequent-breaks']),
+    ('דברים שזזים על המסך מפריעים', ['calm']),
+    ('לכתוב או להקליד לוקח הרבה זמן', ['choose-answers']),
+    ('קשה לזכור את השלבים של תרגיל', ['steps-checklist']),
+    ('לחשב בראש קשה', ['tools']),
+  ];
+  static String suggestTurnedOn(String names) => 'הודלק: $names';
+
+  // What helps in learning, on the parent's page, and the summary the family may give the school.
+  // Each support said the way a teacher would do it in class. Nothing about scores, practice, or the app.
+  static const helpsTitle = 'מה עוזר בלמידה';
+  static const helpsWhy =
+      'מה שנבחר ב"איך נוח לי ללמוד", ומה שאישרתם בפרופיל תחת "מה עבד". אפשר לבחור מה מהם ייכנס לסיכום לבית הספר. '
+      'שום דבר לא נשלח: הסיכום מועתק, ואתם מחליטים אם ולמי לתת אותו.';
+  static const helpsNone = 'עוד לא נבחר מה עוזר. אפשר לבחור ב"איך נוח לי ללמוד", בכפתור שבראש העמוד.';
+  static const helpsFromProfile = 'מהפרופיל';
+  static const helpsCopy = 'להעתיק סיכום לבית הספר';
+  static const helpsCopied = 'הסיכום הועתק. אפשר להדביק אותו בהודעה, במייל, או במסמך להדפסה.';
+  static String helpsSummaryTitle(String nickname) => 'מה עוזר ל$nickname בלמידה';
+  static const helpsSummaryEnd = 'נכתב על ידי המשפחה.';
+  static const supportsForSchool = {
+    'read-aloud': 'להקריא בקול שאלות והוראות.',
+    'big-text': 'דפים באותיות גדולות, עם רווח בין השורות.',
+    'calm': 'מקום עבודה שקט, עם מעט דברים שזזים מסביב.',
+    'short-sets': 'משימות קצרות: כמה שאלות בכל פעם.',
+    'choose-answers': 'לאפשר לבחור תשובה מתוך כמה, במקום לכתוב.',
+    'frequent-breaks': 'הפסקות קצרות לעתים קרובות.',
+    'tools': 'עזרים לחישוב ביד: מונים, ציר מספרים, פס שברים.',
+    'steps-checklist': 'רשימה של שלבי התרגיל מול העיניים.',
+    'readable-font': 'דפים בגופן ברור ופתוח.',
+  };
+  static const supportsChooseTitle = 'לבחור לבד';
+  static const meaningExample = 'למשל:';
+
+  // Tools to count and draw with. They check nothing.
+  static const toolsOpen = 'כלים';
+
+  // The learner's shop. Customers speak in forms that fit anyone, and so does everything said to the learner.
+  static const shopCardTitle = 'החנות';
+  static String shopCardOpenTitle(String place) => 'לפתוח את $place';
+  static const shopCardBody = 'הלקוחות כבר מחכים בפתח. כל אחד צריך משהו אחר, ורק מי שמנהל את החנות יודע לחשב את זה.';
+  static const shopOpen = 'לפתוח את החנות';
+  static const shopLoading = 'מרימים את התריס...';
+  static const shopTill = 'בקופה';
+  static String shopFromStaff(String? name) => name == null ? 'מהצוות של החנות' : '$name, מהצוות של החנות';
+  static const shopAnswerHint = 'כמה?';
+  static const shopGive = 'זה יוצא';
+  static const shopNotYet = 'יש זמן. אפשר לבדוק שוב, או לבקש עזרה 🙂';
+  static const shopHow = 'איך מחשבים את זה?';
+  static String shopPaid(int shekels) => 'נכנסו לקופה $shekels שקלים!';
+  static const shopHelped = 'עוד בעיה של החנות נפתרה!';
+  static const shopNext = 'הבא בתור';
+  static const shopClose = 'לסגור את החנות להיום';
+  static const shopDayEnd = 'היום בחנות נגמר!';
+  static String shopDayTill(int shekels) => 'היום נכנסו לקופה $shekels שקלים 🪙';
+  static String shopDayHappy(int customers) => '$customers יצאו מהחנות מרוצים 💖';
+  static const shopAgain = 'עוד יום בחנות';
+  static String shopQueue(int at, int of) => 'לקוח $at מתוך $of';
+
+  // The steps of the method, to tick while working.
+  static const checklistTitle = 'הדרך, צעד אחר צעד';
+  static const checklistAllDone = 'כל הצעדים סומנו. עכשיו כותבים את התשובה.';
+
+  // Spaced review: something learned before comes back after a day, three days, a week, and longer.
+  static const reviewTitle = 'זוכרים?';
+  static const reviewWhy = 'דברים שכבר הלכו טוב. שתי שאלות על כל אחד עוזרות שהם יישארו בזיכרון.';
+  static const toolCounters = 'מונים';
+  static const toolLine = 'ציר';
+  static const toolBar = 'שברים';
+  static const toolClear = 'לנקות';
+  static const toolCountersHint = 'לוחצים על משבצת כדי לשים מונה או להוריד אותו. מסגרת מלאה היא עשר.';
+  static String toolCount(int count, int tens, int ones) => '$count: $tens עשרות ו-$ones אחדות';
+  static const toolLineHint = 'קופצים ימינה כדי להוסיף ושמאלה כדי להחסיר. כל קפיצה נשארת מצוירת.';
+  static String toolLineAt(int at) => 'עכשיו על $at';
+  static const toolBarHint = 'בוחרים לכמה חלקים שווים לחתוך, ולוחצים על חלקים כדי לצבוע אותם.';
+  static String toolBarParts(int parts) => 'חתוך ל-$parts חלקים';
+
+  // Finding the way: the map of the topics, and the trail at the top of every page.
+  static const mapTitle = 'מפת הנושאים';
+  static const mapOpen = 'למפה';
+  static const trailLabel = 'איפה אני';
+
+  static const readAloudNoHebrew =
+      'בדפדפן הזה אין קול שקורא עברית, ולכן ההקראה בעברית לא פועלת. בדפדפן Edge יש קולות בעברית, ושם היא תעבוד.';
+
+  // Reading a question aloud.
+  static const readAloud = 'להקריא';
+  static const readAloudStop = 'להפסיק';
 
   // The explanation of a step. Every number is passed in by code.
   static const explainOpen = 'להראות לי איך';

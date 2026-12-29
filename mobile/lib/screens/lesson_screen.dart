@@ -9,14 +9,18 @@ import '../widgets/chat.dart';
 import '../widgets/crisis_button.dart';
 import '../widgets/errors.dart';
 import '../widgets/responsive.dart';
+import '../widgets/trail.dart';
 
 /// The Mixer lesson, set in the child's own world.
 /// Nothing here is ever marked wrong: the colour shows the result and the child adjusts.
 class LessonScreen extends StatefulWidget {
-  const LessonScreen({super.key, required this.api, required this.child});
+  const LessonScreen({super.key, required this.api, required this.child, this.trail = const []});
 
   final ApiClient api;
   final Child child;
+
+  /// The way back to the place in the tree the lesson was opened from. The lesson's world is added at its end.
+  final List<Crumb> trail;
 
   @override
   State<LessonScreen> createState() => _LessonScreenState();
@@ -120,7 +124,11 @@ class _LessonScreenState extends State<LessonScreen> {
     final world = _world;
     if (world == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text(Strings.lessonOpen), actions: const [CrisisButton()]),
+        appBar: AppBar(
+          title: const Text(Strings.lessonOpen),
+          bottom: widget.trail.isEmpty ? null : TrailBar(widget.trail),
+          actions: const [CrisisButton()],
+        ),
         body: const Center(child: WaitingForReply(Strings.lessonPreparing)),
       );
     }
@@ -133,6 +141,7 @@ class _LessonScreenState extends State<LessonScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text('${world.emoji} ${world.world}'),
+        bottom: widget.trail.isEmpty ? null : TrailBar(widget.trail),
         actions: [
           IconButton(
             onPressed: _index == 0 ? null : () => _go(0),

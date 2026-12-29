@@ -1,15 +1,31 @@
 import 'dart:convert';
 
 import 'package:child_treatment/api/api_client.dart';
-import 'package:child_treatment/api/models.dart' show profileSections;
+import 'package:child_treatment/api/models.dart' show profileSections, SolutionVisual;
 import 'package:child_treatment/api/token_store.dart';
 import 'package:child_treatment/app_state.dart';
+import 'package:child_treatment/games/towers_game.dart';
+import 'package:child_treatment/learning/glossary.dart';
 import 'package:child_treatment/main.dart';
 import 'package:child_treatment/screens/crisis_screen.dart';
+import 'package:child_treatment/screens/episode_screen.dart';
 import 'package:child_treatment/screens/lessons_screen.dart';
+import 'package:child_treatment/screens/parent_screen.dart';
+import 'package:child_treatment/screens/shop_screen.dart';
+import 'package:child_treatment/screens/practice_screen.dart';
+import 'package:child_treatment/screens/supports_screen.dart';
 import 'package:child_treatment/strings.dart';
+import 'package:child_treatment/widgets/calm_break.dart';
+import 'package:child_treatment/widgets/reading_text.dart';
+import 'package:child_treatment/widgets/reading_now.dart';
 import 'package:child_treatment/widgets/scene.dart';
+import 'package:child_treatment/widgets/sfx.dart';
+import 'package:child_treatment/widgets/speaker.dart';
+import 'package:child_treatment/widgets/supports.dart';
+import 'package:child_treatment/widgets/trail.dart';
+import 'package:child_treatment/widgets/visuals.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +43,124 @@ class FakeServer {
 
   /// How each question on the words of the world went.
   final wordResults = <bool>[];
+
+  /// The supports saved for the child, and how many questions each practice set asked for.
+  List<String> supports = [];
+  final setSizes = <int>[];
+
+  /// When true, the first practice question also comes with its balance game.
+  bool withGame = false;
+
+  /// When true, the solution of a practice question has two steps.
+  bool twoSteps = false;
+
+  /// How many things the learner's place holds, and how each episode step went: its sub-topic, and got it.
+  int built = 0;
+  final episodeResults = <(String, bool)>[];
+
+  /// An episode as the server makes it: a balance of 2 boxes and 3 against 11, towers 2, 6, 4, and a notebook.
+  final episode = {
+    'id': 'big-order',
+    'title': 'הזמנה גדולה בסטודיו ללק',
+    'intro': 'יש לנו הזמנה גדולה! עוזרים לי?',
+    'outro': 'ההזמנה יצאה בזמן! תודה על העזרה.',
+    'item': {'emoji': '💅', 'name': 'לק'},
+    'steps': [
+      {
+        'kind': 'balance',
+        'subtopicId': 'g7-equations-solve',
+        'say': 'על המאזניים: 2 קופסאות זהות ועוד 3 יחידות, מול 11 יחידות.',
+        'question': {
+          'id': 'ep-balance:1:e',
+          'text': 'כמה בכל קופסה?',
+          'math': '2·x + 3 = 11',
+          'game': {
+            'kind': 'balance',
+            'numbers': [2, 3, 11],
+          },
+        },
+        'answers': ['3', '4', '5'],
+      },
+      {
+        'kind': 'towers',
+        'subtopicId': 'g6-data-mean',
+        'say': 'מזיזים קוביות עד שכל המגדלים באותו גובה.',
+        'question': {
+          'id': 'ep-towers:1:e',
+          'text': 'מה הממוצע?',
+          'math': null,
+          'game': {
+            'kind': 'towers',
+            'numbers': [2, 6, 4],
+          },
+        },
+        'answers': ['3', '4', '5'],
+      },
+      {
+        'kind': 'notebook',
+        'subtopicId': 'g7-equations-solve',
+        'say': 'וכך זה נראה במחברת. מהו x?',
+        'question': {
+          'id': 'ep-notebook:1:e',
+          'text': 'פתרו את המשוואה. מהו x?',
+          'math': '3·x + 1 = 7',
+          'game': {
+            'kind': 'balance',
+            'numbers': [3, 1, 7],
+          },
+        },
+        'answers': ['1', '2', '3'],
+      },
+    ],
+  };
+
+  /// A day in the shop, as the server makes it: a customer who buys, and a question of the shop itself.
+  final shopDay = {
+    'id': 'shop-day',
+    'place': 'סטודיו ללק',
+    'products': [
+      {'emoji': '💄', 'name': 'שפתון'},
+      {'emoji': '💅', 'name': 'לק'},
+    ],
+    'customers': [
+      {
+        'kind': 'buy',
+        'asker': 'customer',
+        'face': '👩',
+        'says': 'אפשר 3 כאלה 💄? כל יחידה עולה 7 שקלים. כמה לשלם?',
+        'subtopicId': 'g3-times',
+        'question': {'id': 'shop-buy:1:e', 'text': 'חשבו.', 'math': '3·7', 'options': ['20', '21', '22']},
+        'product': {'emoji': '💄', 'name': 'שפתון'},
+        'carry': 3,
+        'paid': 21,
+        'thanks': 'תודה רבה! 💖',
+      },
+      {
+        'kind': 'shop-question',
+        'asker': 'helper',
+        'face': '🧑',
+        'says': 'בסטודיו: בקופה 10 שקלים. נכנסו 2 הזמנות של 3 שקלים. כמה בקופה עכשיו?',
+        'subtopicId': 'g5-natural-order',
+        'question': {'id': 'shop-q:2', 'text': 'חשבו.', 'math': '10 + 2·3'},
+        'product': {'emoji': '💅', 'name': 'לק'},
+        'carry': 0,
+        'paid': 0,
+        'thanks': 'מושלם, תודה!',
+      },
+    ],
+  };
+
+  /// How each request in the shop went: its sub-topic, and got it.
+  final shopResults = <(String, bool)>[];
+
+  /// When true, practice on the first sub-topic hands out three questions instead of one.
+  bool longSet = false;
+
+  /// The sub-topics that come back today for review.
+  List<String> review = [];
+
+  /// How each question of the search for where to start went, and what the search was last sent.
+  final probeResults = <bool>[];
 
   /// Whether the parent coaching side is switched on. The real server has it off.
   bool coaching = true;
@@ -61,6 +195,12 @@ class FakeServer {
     }
     if (!consented) {
       return _json(409, {'title': 'consent_required'});
+    }
+    if (path.endsWith('/supports') && request.method == 'PUT') {
+      supports = (body!['supports'] as List<dynamic>).cast<String>().toList();
+      final child = {...children.first, 'supports': supports};
+      children[0] = child;
+      return _json(200, child);
     }
     if (path == '/api/children' && request.method == 'GET') {
       return _json(200, children);
@@ -97,6 +237,19 @@ class FakeServer {
           'subject': 'mathematics',
         'grades': [
           {
+            'grade': 6,
+            'name': 'כיתה ו',
+            'topics': [
+              {
+                'title': 'כפל וחילוק',
+                'domain': 'number',
+                'subtopics': [
+                  {'id': 's0', 'title': 'לוח הכפל', 'generator': 'times-table'},
+                ],
+              },
+            ],
+          },
+          {
             'grade': 7,
             'name': 'כיתה ז',
             'topics': [
@@ -104,7 +257,7 @@ class FakeServer {
                 'title': 'פתרון משוואות ושאלות מילוליות',
                 'domain': 'algebra',
                 'subtopics': [
-                  {'id': 's1', 'title': 'פתרון משוואות', 'generator': 'linear-equation'},
+                  {'id': 's1', 'title': 'פתרון משוואות', 'generator': 'linear-equation', 'requires': ['s0']},
                   {'id': 's2', 'title': 'שאלות מילוליות', 'generator': null},
                   {'id': 's3', 'title': 'שברים שווים', 'generator': null, 'lesson': 'fractions-mixer-1'},
                 ],
@@ -150,6 +303,48 @@ class FakeServer {
       wordResults.add(body!['gotIt'] as bool);
       return _json(204, null);
     }
+    if (path.endsWith('/episode') && request.method == 'GET') {
+      return _json(200, episode);
+    }
+    if (path.endsWith('/episode/big-order/done')) {
+      built++;
+      return _json(200, {'built': built});
+    }
+    if (path.endsWith('/place')) {
+      return _json(200, {'built': built});
+    }
+    if (path.endsWith('/practice/g7-equations-solve/result') || path.endsWith('/practice/g6-data-mean/result')) {
+      episodeResults.add((path.split('/')[5], body!['gotIt'] as bool));
+      return _json(204, null);
+    }
+    if (path.endsWith('/shop') && request.method == 'GET') {
+      return _json(200, shopDay);
+    }
+    if (path.endsWith('/episode/shop-day/done')) {
+      built++;
+      return _json(200, {'built': built});
+    }
+    if (path.endsWith('/practice/g3-times/result') || path.endsWith('/practice/g5-natural-order/result')) {
+      shopResults.add((path.split('/')[5], body!['gotIt'] as bool));
+      return _json(204, null);
+    }
+    if (path == '/api/practice/check' && (body!['questionId'] as String).startsWith('shop-')) {
+      const right = {'shop-buy:1:e': '21', 'shop-q:2': '16'};
+      final answer = right[body['questionId']]!;
+      return _json(200, {
+        'same': body['answer'] == answer,
+        'answer': answer,
+        'steps': [
+          {'text': 'כופלים את מספר היחידות במחיר של כל אחת.', 'math': '3·7 = 21'},
+        ],
+        'hint': body['answer'] == '10' ? 'נראה שהמספרים חוברו. בכפל לוקחים 3 קבוצות, ובכל אחת 7.' : null,
+      });
+    }
+    if (path == '/api/practice/check' && (body!['questionId'] as String).startsWith('ep-')) {
+      const right = {'ep-balance:1:e': '4', 'ep-towers:1:e': '4', 'ep-notebook:1:e': '2'};
+      final answer = right[body['questionId']]!;
+      return _json(200, {'same': body['answer'] == answer, 'answer': answer, 'steps': <dynamic>[]});
+    }
     if (path == '/api/practice/check') {
       return _json(200, {
         // The mathematics question is answered by 3. The English one by its second choice, 'is'.
@@ -157,10 +352,13 @@ class FakeServer {
         'answer': '3',
         'steps': [
           {'text': 'מחסרים 1 משני האגפים.', 'math': '2·x = 6'},
+          if (twoSteps) {'text': 'מחלקים את שני האגפים ב-2.', 'math': 'x = 3'},
         ],
         'more': [
           {'text': 'אפשר גם לנסות מספרים.', 'math': '2·3 + 1 = 7'},
         ],
+        // 6 is 2·x, the answer before dividing: a known mistake, with its hint.
+        'hint': body['answer'] == '6' ? 'חצי מהדרך: זה 2·x. נשאר לחלק את שני האגפים ב-2.' : null,
       });
     }
     if (path.endsWith('/practice/e1')) {
@@ -173,7 +371,39 @@ class FakeServer {
     }
     if (path.endsWith('/practice/s1/result')) {
       practiceResults.add(body!['gotIt'] as bool);
+      // Practised today, so it waits for its next turn, as on the server.
+      review.remove('s1');
       return _json(204, null);
+    }
+    if (path.endsWith('/review')) {
+      return _json(200, [
+        for (final id in review) {'subtopicId': id, 'stage': 1, 'dueOn': '2026-10-05'},
+      ]);
+    }
+    if (path.endsWith('/practice/s0/result')) {
+      probeResults.add(body!['gotIt'] as bool);
+      return _json(204, null);
+    }
+    if (path.endsWith('/gap-probe')) {
+      // Two questions on the one requirement. If either was missed, it is on the path.
+      final answers = body!['answers'] as List<dynamic>;
+      if (answers.length < 2) {
+        return _json(200, {
+          'done': false,
+          'subtopic': 's0',
+          'question': {'id': 's0:${answers.length + 1}', 'text': 'חשבו.', 'math': '6·7'},
+          'path': <dynamic>[],
+          'held': <dynamic>[],
+          'asked': answers.length,
+        });
+      }
+      final missed = answers.any((a) => (a as Map<String, dynamic>)['gotIt'] == false);
+      return _json(200, {
+        'done': true,
+        'path': missed ? ['s0'] : <dynamic>[],
+        'held': missed ? <dynamic>[] : ['s0'],
+        'asked': answers.length,
+      });
     }
     if (path.endsWith('/practice-progress')) {
       return _json(200, [
@@ -192,10 +422,29 @@ class FakeServer {
     if (path.endsWith('/practice/s1')) {
       // An easy question is asked for after a miss. Its id carries the mark.
       final easy = request.url.queryParameters['easy'] == 'true';
+      if (!easy) {
+        setSizes.add(int.parse(request.url.queryParameters['count'] ?? '0'));
+      }
       return _json(200, [
         easy
             ? {'id': 's1:2:e', 'text': 'פתרו את המשוואה. מהו x?', 'math': 'x + 1 = 4'}
-            : {'id': 's1:1', 'text': 'פתרו את המשוואה. מהו x?', 'math': '2·x + 1 = 7'},
+            : {
+                'id': 's1:1',
+                'text': 'פתרו את המשוואה. מהו x?',
+                'math': '2·x + 1 = 7',
+                'options': ['2', '3', '4'],
+                'method': ['מחסרים את המספר שבלי x משני האגפים.', 'מחלקים את שני האגפים במקדם של x.'],
+                if (withGame)
+                  'game': {
+                    'kind': 'balance',
+                    'numbers': [2, 1, 7],
+                  },
+              },
+        if (!easy && longSet) ...[
+          {'id': 's1:3', 'text': 'פתרו את המשוואה. מהו x?', 'math': '3·x + 1 = 10'},
+          {'id': 's1:4', 'text': 'פתרו את המשוואה. מהו x?', 'math': '4·x + 1 = 13'},
+          {'id': 's1:5', 'text': 'פתרו את המשוואה. מהו x?', 'math': '5·x + 1 = 16'},
+        ],
       ]);
     }
     if (path.endsWith('/progress')) {
@@ -285,8 +534,11 @@ Future<FakeServer> pumpApp(
   bool ready = false,
   Duration? idleTimeout,
   bool coaching = true,
+  List<String> review = const [],
 }) async {
-  final server = FakeServer()..coaching = coaching;
+  final server = FakeServer()
+    ..coaching = coaching
+    ..review = [...review];
   final tokens = MemoryTokenStore();
   if (signedIn || ready) {
     await tokens.write(const Tokens(access: 'a', refresh: 'r'));
@@ -304,7 +556,11 @@ Future<FakeServer> pumpApp(
 
 void main() {
   // The drifting backdrop never ends, so a screen would never settle with it running.
-  setUpAll(() => Scene.animate = false);
+  setUpAll(() {
+    Scene.animate = false;
+    // No sounds or buzzes in tests.
+    Sfx.muted = true;
+  });
 
   testWidgets('the app is laid out right to left', (tester) async {
     await pumpApp(tester);
@@ -429,8 +685,8 @@ void main() {
     await pumpApp(tester, ready: true, coaching: false);
 
     expect(find.text(Strings.tabHome), findsOneWidget);
-    // The home page is in the learner's world: its name, and a greeting by name.
-    expect(find.textContaining('סטודיו ללק'), findsOneWidget);
+    // The home page is in the learner's world: its name, on the welcome and on the shop, and a greeting by name.
+    expect(find.textContaining('סטודיו ללק'), findsWidgets);
     expect(find.textContaining('נועה,'), findsOneWidget);
     expect(find.text(Strings.tabCoach), findsNothing);
     expect(find.text(Strings.tabLog), findsNothing);
@@ -504,6 +760,9 @@ void main() {
     await tester.enterText(find.byType(TextField), '3');
     await tester.tap(find.text(Strings.practiceCheck));
     await tester.pumpAndSettle();
+    // The question is still shown once it is answered.
+    expect(find.text('x + 1 = 4'), findsOneWidget);
+    expect(find.byKey(const ValueKey('cheer')), findsOneWidget);
     await tester.dragUntilVisible(find.text(Strings.practiceNextQuestion), find.byType(ListView), const Offset(0, -200));
     await tester.ensureVisible(find.text(Strings.practiceNextQuestion));
     await tester.pumpAndSettle();
@@ -525,10 +784,1173 @@ void main() {
     expect(find.text('פתרון משוואות'), findsOneWidget);
   });
 
+  testWidgets('on a computer every page that scrolls shows its scroll bar all the time', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1024, 620);
+    addTearDown(tester.view.reset);
+    // The override must be cleared before the test ends, even when an expectation fails.
+    try {
+      await pumpApp(tester, ready: true, coaching: false);
+
+      // The home page and the map beside it both scroll, and both show a bar that is always visible.
+      expect(find.byType(Scrollbar), findsWidgets);
+      final theme = Theme.of(tester.element(find.byKey(PracticeScreen.scrollKey)));
+      expect(theme.scrollbarTheme.thumbVisibility?.resolve({}), isTrue);
+
+      // So does a page of questions, which keeps the app's theme in the colours of the world.
+      final tree = find.byKey(PracticeScreen.scrollKey);
+      await tester.scrollUntilVisible(find.text(Strings.practiceGo), 200,
+          scrollable: find.descendant(of: tree, matching: find.byType(Scrollable)).first);
+      await tester.ensureVisible(find.text(Strings.practiceGo));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(Strings.practiceGo));
+      await tester.pumpAndSettle();
+      expect(Theme.of(tester.element(find.text('2·x + 1 = 7'))).scrollbarTheme.thumbVisibility?.resolve({}), isTrue);
+      expect(find.byType(Scrollbar), findsWidgets);
+      expect(tester.takeException(), isNull);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  /// Opens practice on the equations sub-topic from the home page.
+  Future<void> openEquations(WidgetTester tester) async {
+    final tree = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(find.text(Strings.practiceGo), 200, scrollable: tree);
+    await tester.ensureVisible(find.text(Strings.practiceGo));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.practiceGo));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('an episode: balance the pans, level the towers, write it as in class, and the place grows',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    final server = await pumpApp(tester, ready: true, coaching: false);
+    final episodeList = find.descendant(of: find.byKey(EpisodeScreen.listKey), matching: find.byType(Scrollable)).first;
+
+    // The way in is at the top of home, with the learner's place still empty.
+    expect(find.text(Strings.placeEmpty), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('episode-start')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('episode-start')));
+    await tester.pumpAndSettle();
+    expect(find.text('יש לנו הזמנה גדולה! עוזרים לי?'), findsOneWidget);
+    // The tabs stay, and the way back home is at the top.
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(TrailBar), findsOneWidget);
+    await tester.tap(find.text(Strings.episodeStart));
+    await tester.pumpAndSettle();
+
+    // The balance. Its single things are the world's thing, and a label says so.
+    expect(find.text('2·x + 3 = 11'), findsOneWidget);
+    expect(find.text(Strings.itemLegend('', 'לק').trim()), findsOneWidget);
+    // Three on the side with the boxes, eleven on the other, and one on the label of each of the two boxes.
+    expect(find.text('💅'), findsNWidgets(3 + 11 + 2 + 1));
+    // The answer can be given at any time, and a hand shows that the pans can be pressed.
+    expect(find.text(Strings.balanceAnswerAnyTime), findsOneWidget);
+    expect(find.text('👇'), findsOneWidget);
+    // Taking from one side only tips the pans, and says so without blame.
+    await tester.tap(find.byKey(const ValueKey('pan-left')));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.balanceTipped), findsOneWidget);
+    expect(find.text('2·x + 2 = 11'), findsOneWidget);
+    // Taking from the same side again does nothing while the pans are tipped.
+    await tester.tap(find.byKey(const ValueKey('pan-left')));
+    await tester.pumpAndSettle();
+    expect(find.text('2·x + 2 = 11'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('pan-right')));
+    await tester.pumpAndSettle();
+    expect(find.text('2·x + 2 = 10'), findsOneWidget);
+    expect(find.text(Strings.balanceRemove), findsOneWidget);
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byKey(const ValueKey('pan-right')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('pan-left')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('2·x = 8'), findsOneWidget);
+
+    // Dealing what is left into one group per box, a round at a time.
+    for (var i = 0; i < 4; i++) {
+      await tester.ensureVisible(find.byKey(const ValueKey('deal')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('deal')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.byKey(const ValueKey('deal')), findsNothing);
+    expect(find.text(Strings.balanceAsk), findsOneWidget);
+
+    // A number that does not fit is "not yet", and the one that fits solves it.
+    await tester.ensureVisible(find.text('5'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('5'));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.episodeNotYet), findsOneWidget);
+    await tester.tap(find.text('4'));
+    await tester.pumpAndSettle();
+    expect(find.text('x = 4'), findsOneWidget);
+    // The question stays where it was once it is answered, and the cheer comes in a bubble of its own.
+    expect(find.text('על המאזניים: 2 קופסאות זהות ועוד 3 יחידות, מול 11 יחידות.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('cheer')), findsOneWidget);
+    expect(server.episodeResults, [('g7-equations-solve', true)]);
+    await tester.ensureVisible(find.text(Strings.episodeNext));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.episodeNext));
+    await tester.pumpAndSettle();
+
+    // The towers: first what a mean is, in one sentence. Then lift one from the busy day, put it on the quiet one.
+    expect(find.text(Strings.towersIdea), findsOneWidget);
+    expect(find.text(Strings.towersNothingLost), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('tower-1')));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.towersDrop), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tower-0')));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.towersPick), findsOneWidget);
+    expect(find.text(Strings.towersNothingLost), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tower-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tower-0')));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.towersLevel(4)), findsOneWidget);
+    expect(server.episodeResults.last, ('g6-data-mean', true));
+    await tester.ensureVisible(find.text(Strings.episodeNext));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.episodeNext));
+    await tester.pumpAndSettle();
+
+    // The notebook. Asking to see it on the balance counts as being shown, which is recorded as such.
+    expect(find.text('3·x + 1 = 7'), findsOneWidget);
+    await tester.tap(find.text(Strings.notebookBalance));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('pan-left')), findsOneWidget);
+    await tester.scrollUntilVisible(find.text(Strings.practiceShowHow), 200, scrollable: episodeList);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.practiceShowHow));
+    await tester.pump();
+    // "Show me" plays the moves one at a time, naming each step. While it plays, the learner can stop it.
+    expect(find.text(Strings.balanceShowRemove(1)), findsOneWidget);
+    expect(find.text(Strings.demoStop), findsOneWidget);
+    expect(find.text('3·x + 1 = 7'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(milliseconds: 400));
+    // One move: one taken off the side with the boxes, so the pans tip, and the equation follows.
+    expect(find.text('3·x = 7'), findsOneWidget);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 700));
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('3·x = 6   →   x = 6 : 3'), findsOneWidget);
+    expect(find.text(Strings.balanceShowCount), findsOneWidget);
+    expect(find.text(Strings.demoStop), findsNothing);
+    // The answer is still the learner's to choose.
+    await tester.ensureVisible(find.text('2'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2'));
+    await tester.pumpAndSettle();
+    expect(server.episodeResults.last, ('g7-equations-solve', false));
+    await tester.ensureVisible(find.text(Strings.episodeNext));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.episodeNext));
+    await tester.pumpAndSettle();
+
+    // The end: thanks, something new in the place, and what was done, in words.
+    expect(find.text('ההזמנה יצאה בזמן! תודה על העזרה.'), findsOneWidget);
+    expect(server.built, 1);
+    expect(find.text(Strings.placeNew), findsOneWidget);
+    await tester.scrollUntilVisible(
+        find.text(Strings.episodeDid['towers']!), 200, scrollable: episodeList);
+    expect(find.text(Strings.episodeDid['balance']!), findsOneWidget);
+    expect(find.text(Strings.episodeDid['notebook']!), findsOneWidget);
+
+    // Back home, the place holds what was built.
+    await tester.scrollUntilVisible(find.text(Strings.episodeEnough), 200, scrollable: episodeList);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.episodeEnough));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.placeEmpty), findsNothing);
+  });
+
+  testWidgets('a tower never grows past the tallest one at the start, and putting a block back is fine',
+      (tester) async {
+    final checked = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: TowersGame(
+            heights: const [1, 3, 2],
+            onLevel: (answer) async {
+              checked.add(answer);
+              return answer == '2';
+            },
+          ),
+        ),
+      ),
+    ));
+
+    // Lifting from the tallest and putting it back changes nothing.
+    await tester.tap(find.byKey(const ValueKey('tower-1')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('tower-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('3'), findsOneWidget);
+
+    // A tower at the tallest height takes no more.
+    await tester.tap(find.byKey(const ValueKey('tower-2')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('tower-1')));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.towersDrop), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tower-0')));
+    await tester.pumpAndSettle();
+    // Now 2, 3, 1: not level, so nothing was checked.
+    expect(checked, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('tower-1')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('tower-2')));
+    await tester.pumpAndSettle();
+    expect(checked, ['2']);
+    expect(find.text(Strings.towersLevel(2)), findsOneWidget);
+  });
+
+  testWidgets('"show me" on the towers moves one block at a time from the tallest to the shortest', (tester) async {
+    final checked = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: TowersGame(
+            heights: const [1, 5, 3],
+            onLevel: (answer) async {
+              checked.add(answer);
+              return answer == '3';
+            },
+          ),
+        ),
+      ),
+    ));
+
+    List<String?> heights() =>
+        [for (var i = 0; i < 3; i++) tester.widget<Text>(find.byKey(ValueKey('height-$i'))).data];
+
+    await tester.tap(find.text(Strings.practiceShowHow));
+    await tester.pump();
+    expect(find.text(Strings.towersDemoMove), findsOneWidget);
+    // A block is lifted from the tallest tower and nothing else has moved yet.
+    await tester.pump(const Duration(milliseconds: 650));
+    expect(heights(), ['1', '4', '3']);
+    // Then put on the shortest.
+    await tester.pump(const Duration(milliseconds: 650));
+    expect(heights(), ['2', '4', '3']);
+    // Taps from the learner wait while it plays.
+    await tester.tap(find.byKey(const ValueKey('tower-2')));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 650));
+    }
+    await tester.pumpAndSettle();
+    expect(checked, ['3']);
+    expect(find.text(Strings.towersLevel(3)), findsOneWidget);
+  });
+
+  testWidgets('(x + 5)² is drawn as a square cut into x², two rectangles of 5x, and 25', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: Center(child: SolutionPicture(visual: SolutionVisual(kind: 'square', numbers: [5]), world: null)),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('x²'), findsOneWidget);
+    expect(find.text('5x'), findsNWidgets(2));
+    expect(find.text('25'), findsOneWidget);
+    expect(find.text(Strings.squareCaption(5)), findsOneWidget);
+
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: Center(child: SolutionPicture(visual: SolutionVisual(kind: 'rectangle', numbers: [3, 4]), world: null)),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('3x'), findsOneWidget);
+    expect(find.text('12'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a practice equation is also a balance, and a typed answer opens the boxes', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    final server = await pumpApp(tester, ready: true, coaching: false);
+    server.withGame = true;
+    await openEquations(tester);
+
+    // The balance sits above the answer box, with the same equation, and its pans can be pressed.
+    expect(find.byKey(const ValueKey('pan-left')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('pan-left')));
+    await tester.pumpAndSettle();
+    expect(find.text('2·x = 7'), findsOneWidget);
+
+    // Typing the answer below works as before, and the balance shows it: the boxes open with the number.
+    await tester.dragUntilVisible(find.byType(TextField), find.byType(ListView), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '3');
+    await tester.ensureVisible(find.text(Strings.practiceCheck));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.practiceCheck));
+    await tester.pumpAndSettle();
+    await tester.dragUntilVisible(find.text('x = 3'), find.byType(ListView), const Offset(0, 200));
+    expect(find.text('x = 3'), findsOneWidget);
+    await tester.dragUntilVisible(find.text(Strings.practiceNextQuestion), find.byType(ListView), const Offset(0, -200));
+    await tester.ensureVisible(find.text(Strings.practiceNextQuestion));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.practiceNextQuestion));
+    await tester.pumpAndSettle();
+    expect(server.practiceResults, [true]);
+  });
+
+  testWidgets('every picture of the foundations draws on a phone and ends with its caption', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    // Narrower than a phone's card in practice, so nothing may overflow there.
+    tester.view.physicalSize = const Size(300, 900);
+    addTearDown(tester.view.reset);
+
+    final pictures = <(SolutionVisual, String)>[
+      (const SolutionVisual(kind: 'rows', numbers: [4, 3]), Strings.rowsCaption(4, 3)),
+      (const SolutionVisual(kind: 'share', numbers: [12, 3]), Strings.shareCaption(12, 3)),
+      (const SolutionVisual(kind: 'groups', numbers: [15, 5, 2]), Strings.groupsCaption(2, 5, 3)),
+      (const SolutionVisual(kind: 'fraction-split', numbers: [3, 4, 2]), Strings.splitCaption(3, 4, 2)),
+      (const SolutionVisual(kind: 'fraction-compare', numbers: [2, 5, 2, 10]), Strings.compareCaption('2/5')),
+      (const SolutionVisual(kind: 'fraction-add', numbers: [4, 3, 5, 1]), Strings.addCaption(7, 5, true)),
+      (const SolutionVisual(kind: 'fraction-add', numbers: [8, 1, 10, 0]), Strings.addCaption(7, 10, false)),
+      (const SolutionVisual(kind: 'thermometer', numbers: [-7, 10]), Strings.thermometerCaption(-7, 10)),
+      (const SolutionVisual(kind: 'thermometer', numbers: [12, 15]), Strings.thermometerCaption(12, 15)),
+      (const SolutionVisual(kind: 'grid', numbers: [15, 12]), Strings.gridCaption(15, 12)),
+      (const SolutionVisual(kind: 'triangle', numbers: [16, 3]), Strings.triangleCaption(16, 3)),
+    ];
+    for (final (visual, caption) in pictures) {
+      await tester.pumpWidget(MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(body: SingleChildScrollView(child: Center(child: SolutionPicture(visual: visual, world: null)))),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text(caption), findsOneWidget, reason: visual.kind);
+      expect(tester.takeException(), isNull, reason: visual.kind);
+    }
+  });
+
+  testWidgets('how I like to learn: the helps are chosen from the top bar, saved, and change practice at once',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    addTearDown(() => Support.current.value = {});
+    final server = await pumpApp(tester, ready: true, coaching: false);
+
+    await tester.tap(find.byKey(const ValueKey('open-supports')));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.supportsTitle), findsWidgets);
+    final supportsList = find.descendant(of: find.byType(SupportsScreen), matching: find.byType(Scrollable)).first;
+    // The tabs stay while the helps are chosen.
+    expect(find.byType(NavigationBar), findsOneWidget);
+
+    // In the order they are listed. Each help says what it does; none names a difficulty.
+    for (final support in ['calm', 'short-sets', 'choose-answers']) {
+      await tester.scrollUntilVisible(find.byKey(ValueKey('support-$support')), 100, scrollable: supportsList);
+      await tester.pumpAndSettle();
+      expect(find.text(Strings.supports[support]!.$2), findsOneWidget);
+      await tester.tap(find.byKey(ValueKey('support-$support')));
+      await tester.pumpAndSettle();
+    }
+    expect(server.supports.toSet(), {'short-sets', 'choose-answers', 'calm'});
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    await openEquations(tester);
+    // A short set asks for three questions.
+    expect(server.setSizes.last, 3);
+    // On a calm screen nothing moves.
+    expect(MediaQuery.of(tester.element(find.text('2·x + 1 = 7'))).disableAnimations, isTrue);
+    // Choosing instead of typing: the answers are buttons, and there is no box to type in.
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('answer-4')));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.practiceNotYet), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('answer-3')));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.practiceSame), findsOneWidget);
+  });
+
+  testWidgets('with large text, home, a practice question with its balance, and an episode still fit a phone',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    addTearDown(() => Support.current.value = {});
+    final server = await pumpApp(tester, ready: true, coaching: false);
+    server.withGame = true;
+    Support.current.value = {'big-text'};
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await openEquations(tester);
+    expect(find.byKey(const ValueKey('pan-left')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const ValueKey('episode-start')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('episode-start')));
+    await tester.pumpAndSettle();
+    final list = find.descendant(of: find.byKey(EpisodeScreen.listKey), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.text(Strings.episodeStart), 200, scrollable: list);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.episodeStart));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('pan-right')), 200, scrollable: list);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('marking what is true about the learning switches on the helps that fit, and says which',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    addTearDown(() => Support.current.value = {});
+    final server = await pumpApp(tester, ready: true, coaching: false);
+
+    // The way in from the profile.
+    await tester.tap(find.text(Strings.tabProfile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('profile-supports')));
+    await tester.pumpAndSettle();
+
+    // "Typing takes a long time" switches on choosing instead of typing.
+    await tester.tap(find.byKey(const ValueKey('suggest-4')));
+    await tester.pumpAndSettle();
+    expect(server.supports, ['choose-answers']);
+    expect(find.text(Strings.suggestTurnedOn(Strings.supports['choose-answers']!.$2)), findsOneWidget);
+    // "Concentrating for long is hard" adds two more.
+    await tester.tap(find.byKey(const ValueKey('suggest-2')));
+    await tester.pumpAndSettle();
+    expect(server.supports.toSet(), {'choose-answers', 'short-sets', 'frequent-breaks'});
+    // The font is not offered until the app carries it.
+    expect(find.byKey(const ValueKey('support-readable-font')), findsNothing);
+  });
+
+  testWidgets('with small breaks chosen, a pause is offered after every three questions', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    addTearDown(() => Support.current.value = {});
+    final server = await pumpApp(tester, ready: true, coaching: false);
+    server.longSet = true;
+    Support.current.value = {'frequent-breaks'};
+    await openEquations(tester);
+
+    for (var i = 0; i < 3; i++) {
+      expect(find.text(Strings.breakNudgeTitle), findsNothing);
+      await tester.dragUntilVisible(find.byType(TextField), find.byType(ListView), const Offset(0, -200));
+      await tester.enterText(find.byType(TextField), '3');
+      await tester.ensureVisible(find.text(Strings.practiceCheck));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(Strings.practiceCheck));
+      await tester.pumpAndSettle();
+      await tester.dragUntilVisible(find.text(Strings.practiceNextQuestion), find.byType(ListView), const Offset(0, -200));
+      await tester.ensureVisible(find.text(Strings.practiceNextQuestion));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(Strings.practiceNextQuestion));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text(Strings.breakNudgeTitle), findsOneWidget);
+    expect(server.practiceResults, [true, true, true]);
+  });
+
+  testWidgets('something learned before comes back on home as two questions, and waits again once practised',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    final server = await pumpApp(tester, ready: true, coaching: false, review: ['s1', 'unknown']);
+
+    // Only what is in the curriculum is offered, by its name.
+    final card = find.byKey(const ValueKey('review'));
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    expect(find.text('🧠 ${Strings.reviewTitle}'), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.byType(FilledButton)), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('review-s1')));
+    await tester.pumpAndSettle();
+    expect(server.setSizes, [reviewQuestions]);
+    await tester.dragUntilVisible(find.byType(TextField), find.byType(ListView), const Offset(0, -200));
+    await tester.enterText(find.byType(TextField), '3');
+    await tester.ensureVisible(find.text(Strings.practiceCheck));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.practiceCheck));
+    await tester.pumpAndSettle();
+    await tester.dragUntilVisible(find.text(Strings.practiceNextQuestion), find.byType(ListView), const Offset(0, -200));
+    await tester.ensureVisible(find.text(Strings.practiceNextQuestion));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.practiceNextQuestion));
+    await tester.pumpAndSettle();
+    expect(server.practiceResults, [true]);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('review')), findsNothing);
+  });
+
+  testWidgets('an answer that a known mistake leads to gets a word about that step, and any other does not',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    await pumpApp(tester, ready: true, coaching: false);
+    await openEquations(tester);
+
+    Future<void> answer(String text) async {
+      await tester.dragUntilVisible(find.byType(TextField), find.byType(ListView), const Offset(0, -200));
+      await tester.enterText(find.byType(TextField), text);
+      await tester.ensureVisible(find.text(Strings.practiceCheck));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(Strings.practiceCheck));
+      await tester.pumpAndSettle();
+    }
+
+    await answer('6');
+    expect(find.text(Strings.practiceNotYet), findsOneWidget);
+    expect(find.byKey(const ValueKey('slip-hint')), findsOneWidget);
+    expect(find.text('חצי מהדרך: זה 2·x. נשאר לחלק את שני האגפים ב-2.'), findsOneWidget);
+    // Still no solution: the learner can try again.
+    expect(find.text(Strings.practiceTheAnswer('3')), findsNothing);
+
+    await answer('5');
+    expect(find.text(Strings.practiceNotYet), findsOneWidget);
+    expect(find.byKey(const ValueKey('slip-hint')), findsNothing);
+
+    await answer('3');
+    expect(find.byKey(const ValueKey('slip-hint')), findsNothing);
+    expect(find.byKey(const ValueKey('cheer')), findsOneWidget);
+  });
+
+  testWidgets('with the steps chosen, the method is a list to tick, and it leaves once the answer fits', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    addTearDown(() => Support.current.value = {});
+    final server = await pumpApp(tester, ready: true, coaching: false);
+    await openEquations(tester);
+    expect(find.byKey(const ValueKey('steps-checklist')), findsNothing);
+
+    Support.current.value = {'steps-checklist'};
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('steps-checklist')), findsOneWidget);
+    expect(find.text('1. מחסרים את המספר שבלי x משני האגפים.'), findsOneWidget);
+    // The first step is the one to do; ticking it moves the mark to the second.
+    expect(tester.widget<CheckboxListTile>(find.byKey(const ValueKey('checklist-0'))).selected, isTrue);
+    await tester.ensureVisible(find.byKey(const ValueKey('checklist-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('checklist-0')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(find.byKey(const ValueKey('checklist-0'))).value, isTrue);
+    expect(tester.widget<CheckboxListTile>(find.byKey(const ValueKey('checklist-1'))).selected, isTrue);
+    await tester.ensureVisible(find.byKey(const ValueKey('checklist-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('checklist-1')));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.checklistAllDone), findsOneWidget);
+
+    await tester.dragUntilVisible(find.byType(TextField), find.byType(ListView), const Offset(0, -200));
+    await tester.enterText(find.byType(TextField), '3');
+    await tester.ensureVisible(find.text(Strings.practiceCheck));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.practiceCheck));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('steps-checklist')), findsNothing);
+    // Ticks are the learner's own; nothing about them reached the server.
+    expect(server.practiceResults, isEmpty);
+  });
+
+  testWidgets('the parent sees what helps, chooses the lines, and copies a summary for the school', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    addTearDown(() => Support.current.value = {});
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String;
+      }
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    final server = await pumpApp(tester, ready: true, coaching: false);
+    server.profileItems.addAll([
+      {'id': 'p1', 'section': 'WhatHasWorked', 'text': 'הסבר עם ציור לפני המספרים', 'status': 'Confirmed'},
+      {'id': 'p2', 'section': 'WhatHasWorked', 'text': 'עוד לא אושר', 'status': 'Suggested'},
+      {'id': 'p3', 'section': 'LearningPicture', 'text': 'קשה לקרוא', 'status': 'Confirmed'},
+    ]);
+    Support.current.value = {'read-aloud', 'tools'};
+    await tester.tap(find.text(Strings.tabParent));
+    await tester.pumpAndSettle();
+
+    // The supports that are on start chosen; what worked, from the profile, starts not chosen.
+    // Only confirmed items of "what worked" are offered, never the learning picture.
+    expect(find.byKey(const ValueKey('helps')), findsOneWidget);
+    expect(tester.widget<CheckboxListTile>(find.byKey(const ValueKey('help-s:read-aloud'))).value, isTrue);
+    expect(tester.widget<CheckboxListTile>(find.byKey(const ValueKey('help-s:tools'))).value, isTrue);
+    expect(tester.widget<CheckboxListTile>(find.byKey(const ValueKey('help-p:p1'))).value, isFalse);
+    expect(find.text('עוד לא אושר'), findsNothing);
+    expect(find.text('קשה לקרוא'), findsNothing);
+
+    // The family takes one support out and puts the profile line in.
+    await tester.tap(find.byKey(const ValueKey('help-s:tools')));
+    await tester.ensureVisible(find.byKey(const ValueKey('help-p:p1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('help-p:p1')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('helps-copy')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('helps-copy')));
+    await tester.pumpAndSettle();
+
+    expect(
+      copied,
+      HelpsCard.summary('נועה', [Strings.supportsForSchool['read-aloud']!, 'הסבר עם ציור לפני המספרים']),
+    );
+    expect(copied, startsWith(Strings.helpsSummaryTitle('נועה')));
+    expect(find.text(Strings.helpsCopied), findsOneWidget);
+  });
+
+  testWidgets('a day in the shop: customers ask, the till fills, help is a conversation, and the place grows',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    final server = await pumpApp(tester, ready: true, coaching: false);
+
+    // The shop is the first way in on home, under the welcome.
+    await tester.ensureVisible(find.byKey(const ValueKey('shop-open')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('shop-open')));
+    await tester.pumpAndSettle();
+    final list = find.descendant(of: find.byKey(ShopScreen.listKey), matching: find.byType(Scrollable)).first;
+    expect(find.byKey(const ValueKey('shop-stage')), findsOneWidget);
+    expect(find.text('אפשר 3 כאלה 💄? כל יחידה עולה 7 שקלים. כמה לשלם?'), findsOneWidget);
+    expect(find.text('₪ 0'), findsOneWidget);
+    // The tabs stay, and the way home is at the top.
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(TrailBar), findsOneWidget);
+
+    Future<void> give(String answer) async {
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('shop-answer')), 100, scrollable: list);
+      await tester.enterText(find.byKey(const ValueKey('shop-answer')), answer);
+      await tester.ensureVisible(find.byKey(const ValueKey('shop-give')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('shop-give')));
+      await tester.pumpAndSettle();
+    }
+
+    // A known mistake: the customer waits, and a word about that step is given. Nothing goes in the till.
+    await give('10');
+    expect(find.text(Strings.shopNotYet), findsOneWidget);
+    expect(find.byKey(const ValueKey('slip-hint')), findsOneWidget);
+    expect(find.text('₪ 0'), findsOneWidget);
+    expect(server.shopResults, isEmpty);
+
+    // Worked out: the customer thanks, the coins go in the till, and it is recorded as got alone.
+    await give('21');
+    expect(find.text('תודה רבה! 💖'), findsOneWidget);
+    expect(find.textContaining(Strings.shopPaid(21)), findsOneWidget);
+    expect(find.text('₪ 21'), findsOneWidget);
+    expect(server.shopResults, [('g3-times', true)]);
+
+    // Next: someone of the shop asks a question of the shop. Help is asked for, and talked through.
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('shop-next')), 100, scrollable: list);
+    await tester.tap(find.byKey(const ValueKey('shop-next')));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.shopFromStaff('מיכל')), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('shop-how')), 100, scrollable: list);
+    await tester.tap(find.byKey(const ValueKey('shop-how')));
+    await tester.pumpAndSettle();
+    expect(find.text('3·7 = 21'), findsOneWidget);
+    await give('16');
+    // Shown how, so it counts as not yet got alone. The till takes nothing for a question of the shop.
+    expect(server.shopResults, [('g3-times', true), ('g5-natural-order', false)]);
+    expect(find.textContaining(Strings.shopHelped), findsOneWidget);
+
+    // The last one closes the day: what came in, who left happy, and the place grows.
+    await tester.scrollUntilVisible(find.text(Strings.shopClose), 100, scrollable: list);
+    await tester.tap(find.text(Strings.shopClose));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.shopDayEnd), findsOneWidget);
+    expect(find.text(Strings.shopDayTill(21)), findsOneWidget);
+    expect(find.text(Strings.shopDayHappy(2)), findsOneWidget);
+    expect(server.built, 1);
+    expect(find.text(Strings.placeGrew), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('choosing instead of typing works at the counter too', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    addTearDown(() => Support.current.value = {});
+    final server = await pumpApp(tester, ready: true, coaching: false);
+    Support.current.value = {'choose-answers'};
+    await tester.ensureVisible(find.byKey(const ValueKey('shop-open')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('shop-open')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('shop-answer')), findsNothing);
+    await tester.ensureVisible(find.byKey(const ValueKey('shop-option-21')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('shop-option-21')));
+    await tester.pumpAndSettle();
+    expect(find.text('₪ 21'), findsOneWidget);
+    expect(server.shopResults, [('g3-times', true)]);
+  });
+
+  testWidgets('tools to count with open beside a question, when chosen, and record nothing', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    addTearDown(() => Support.current.value = {});
+    final server = await pumpApp(tester, ready: true, coaching: false);
+    await openEquations(tester);
+    expect(find.byKey(const ValueKey('open-tools')), findsNothing);
+
+    Support.current.value = {'tools'};
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('open-tools')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('open-tools')));
+    await tester.pumpAndSettle();
+
+    // Counters: a tap puts one down, "+1" adds one more; the count reads as tens and ones.
+    await tester.tap(find.byKey(const ValueKey('counter-0')));
+    await tester.tap(find.byKey(const ValueKey('counters-plus')));
+    await tester.pump();
+    expect(find.text(Strings.toolCount(2, 0, 2)), findsOneWidget);
+
+    // The number line: two hops to the right from 0.
+    await tester.tap(find.byKey(const ValueKey('tool-line')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('line-right')));
+    await tester.tap(find.byKey(const ValueKey('line-right')));
+    await tester.pump();
+    expect(find.text(Strings.toolLineAt(2)), findsOneWidget);
+
+    // The fraction bar: four parts, one coloured.
+    await tester.tap(find.byKey(const ValueKey('tool-bar')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('bar-part-1')));
+    await tester.pump();
+    expect(find.text('1/4'), findsOneWidget);
+
+    expect(server.practiceResults, isEmpty);
+  });
+
+  test('words of school mathematics are found with the letters joined to their front, and not their punctuation', () {
+    String words(String text) => glossaryIn(text).map((w) => '${text.substring(w.$1, w.$2)}=${w.$3.term}').join(' | ');
+    expect(words('פתרו את המשוואה. מהו x?'), 'המשוואה=משוואה');
+    expect(words('מחסרים 1 משני האגפים.'), 'האגפים=אגף');
+    expect(words('כדי שיהיה מכנה משותף, מרחיבים את 1/2'), 'מכנה משותף=מכנה משותף | מרחיבים=מרחיבים');
+    expect(words('ובשבר הזה'), 'ובשבר=שבר');
+    expect(words('שלום לכולם'), '');
+  });
+
+  testWidgets('a marked word opens its meaning, and the word being read aloud lights up', (tester) async {
+    const line = 'פותחים סוגריים. מהו המקדם של x?';
+    await tester.pumpWidget(const MaterialApp(
+      home: Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: Center(child: ReadingText(line)))),
+    ));
+    expect(find.text(line), findsOneWidget);
+
+    await tester.tapOnText(find.textRange.ofSubstring('המקדם'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('meaning-term')), findsOneWidget);
+    expect(find.text('מקדם'), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+
+    // The voice reports the word it says; that word, and only that word, lights up.
+    readingNow.value = wordAt(line, line.indexOf('מהו'));
+    await tester.pump();
+    final spans = (tester.widget<Text>(find.text(line)).textSpan! as TextSpan).children!.cast<TextSpan>();
+    final lit = spans.where((s) => s.style?.backgroundColor != null).map((s) => s.text).join();
+    expect(lit, 'מהו');
+    readingNow.value = null;
+  });
+
+  test('the readable font, once the app carries it, is used by every text style, at the same sizes', () {
+    final base = ThemeData();
+    final themed = readingTheme(base, spaced: false, font: readableFontFamily);
+    expect(themed.textTheme.bodyLarge!.fontFamily, readableFontFamily);
+    expect(themed.textTheme.titleLarge!.fontFamily, readableFontFamily);
+    expect(themed.primaryTextTheme.bodyMedium!.fontFamily, readableFontFamily);
+    expect(themed.textTheme.bodyLarge!.fontSize, base.textTheme.bodyLarge!.fontSize);
+    // Spacing alone keeps the font, and both together give both.
+    expect(readingTheme(base, spaced: true).textTheme.bodyLarge!.fontFamily, base.textTheme.bodyLarge!.fontFamily);
+    final both = readingTheme(base, spaced: true, font: readableFontFamily).textTheme.bodyLarge!;
+    expect((both.fontFamily, both.height), (readableFontFamily, 1.7));
+  });
+
+  test('"3·x" is read the way a teacher says it', () {
+    expect(spokenMath('3·x + 2 = 11'), '3 איקס ועוד 2 שווה 11');
+    expect(spokenMath('x = 6 : 3'), 'איקס שווה 6 חלקי 3');
+  });
+
+  testWidgets('a solution is shown one step at a time, and the answer comes after the last step', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    final server = await pumpApp(tester, ready: true, coaching: false);
+    server.twoSteps = true;
+    await openEquations(tester);
+
+    await tester.tap(find.text(Strings.practiceShowHow));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.practiceStepNumber(1, 2)), findsOneWidget);
+    expect(find.text('2·x = 6'), findsOneWidget);
+    expect(find.text('x = 3'), findsNothing);
+    expect(find.text(Strings.practiceTheAnswer('3')), findsNothing);
+
+    await tester.dragUntilVisible(find.text(Strings.practiceNextStep), find.byType(ListView), const Offset(0, -200));
+    await tester.ensureVisible(find.text(Strings.practiceNextStep));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.practiceNextStep));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.practiceStepNumber(2, 2)), findsOneWidget);
+    expect(find.text('x = 3'), findsOneWidget);
+    expect(find.text(Strings.practiceNextStep), findsNothing);
+    expect(find.text(Strings.practiceTheAnswer('3')), findsOneWidget);
+    // It is told as a conversation: someone asks how to start and what comes next, and is glad at the end.
+    expect(find.text(Strings.explainAskFirst), findsOneWidget);
+    expect(find.text(Strings.explainAskMore[0]), findsOneWidget);
+    expect(find.text(Strings.explainClear), findsOneWidget);
+  });
+
+  testWidgets('the mean can be answered at once, and the right number levels the days to show why', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: TowersGame(
+            heights: const [1, 5, 3],
+            answers: const ['2', '3', '4'],
+            onLevel: (answer) async => answer == '3',
+          ),
+        ),
+      ),
+    ));
+    List<String?> heights() =>
+        [for (var i = 0; i < 3; i++) tester.widget<Text>(find.byKey(ValueKey('height-$i'))).data];
+
+    expect(find.text(Strings.towersAnswerAnyTime), findsOneWidget);
+    // A number that is not the mean is "not yet", with a pointer to the days, and nothing moves.
+    await tester.tap(find.byKey(const ValueKey('answer-4')));
+    await tester.pumpAndSettle();
+    expect(find.text('${Strings.episodeNotYet} ${Strings.towersUseDays}'), findsOneWidget);
+    expect(heights(), ['1', '5', '3']);
+
+    await tester.tap(find.byKey(const ValueKey('answer-3')));
+    await tester.pumpAndSettle();
+    expect(heights(), ['3', '3', '3']);
+    expect(find.text(Strings.towersLevel(3)), findsOneWidget);
+    expect(find.byKey(const ValueKey('answer-3')), findsNothing);
+  });
+
+  testWidgets('on a wide window the mouse wheel scrolls the home page from anywhere on it, not only over the column',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 618);
+    addTearDown(tester.view.reset);
+    await pumpApp(tester, ready: true, coaching: false);
+
+    final list = find.byKey(PracticeScreen.scrollKey);
+    double offset() => tester.state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable)).first)
+        .position.pixels;
+    expect(offset(), 0);
+
+    // The wheel, over the empty side of the page, well outside the column of content.
+    final side = Offset(60, tester.view.physicalSize.height / 2);
+    final wheel = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(wheel.hover(side));
+    await tester.sendEventToBinding(wheel.scroll(const Offset(0, 300)));
+    await tester.pump();
+    expect(offset(), greaterThan(0), reason: 'the wheel over the side of the page did nothing');
+
+    // And over the column.
+    final before = offset();
+    final middle = Offset(tester.view.physicalSize.width / 2, tester.view.physicalSize.height / 2);
+    await tester.sendEventToBinding(wheel.hover(middle));
+    await tester.sendEventToBinding(wheel.scroll(const Offset(0, 200)));
+    await tester.pump();
+    expect(offset(), greaterThan(before));
+  });
+
+  testWidgets('the tabs stay on a page opened from home, and its trail leads back to the place in the tree',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    await pumpApp(tester, ready: true, coaching: false);
+    await openEquations(tester);
+
+    // On the questions: the tabs are still there, and the trail says where this is.
+    expect(find.text('2·x + 1 = 7'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    final way = find.byType(TrailBar);
+    expect(find.descendant(of: way, matching: find.text(Strings.tabHome)), findsOneWidget);
+    expect(find.descendant(of: way, matching: find.text('${Strings.subjectMath} · כיתה ז')), findsOneWidget);
+    expect(find.descendant(of: way, matching: find.text('פתרון משוואות ושאלות מילוליות')), findsOneWidget);
+
+    // A place in the trail goes back to it on the home page, and the bar there says where that is.
+    // On a phone the trail opens at its end, so the place is slid into view first.
+    final trail = find.byType(TrailBar);
+    final grade = find.descendant(of: trail, matching: find.text('${Strings.subjectMath} · כיתה ז'));
+    await tester.ensureVisible(grade);
+    await tester.pumpAndSettle();
+    await tester.tap(grade);
+    await tester.pumpAndSettle();
+    expect(find.text('2·x + 1 = 7'), findsNothing);
+    expect(find.byType(TrailBar), findsNothing);
+    expect(find.textContaining('${Strings.subjectMath} · כיתה ז'), findsOneWidget);
+
+    // Choosing the home tab while on a page opened from it goes back home too.
+    await openEquations(tester);
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(Strings.tabHome)));
+    await tester.pumpAndSettle();
+    expect(find.text('2·x + 1 = 7'), findsNothing);
+
+    // So does the phone's back button, which closes the page and stays in the app.
+    await openEquations(tester);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('2·x + 1 = 7'), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
+  });
+
+  testWidgets('help and the pause open over the whole app, tabs included', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    await pumpApp(tester, ready: true, coaching: false);
+    await openEquations(tester);
+
+    await tester.tap(find.text(Strings.crisisButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(CrisisScreen), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('calm-break')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text(Strings.breakIntro), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    // Help is reachable from the pause as well.
+    expect(find.text(Strings.crisisButton), findsOneWidget);
+  });
+
+  testWidgets('on a phone the map opens from the top of home, changes the class, and goes to a topic',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    await pumpApp(tester, ready: true, coaching: false);
+
+    // The bar says where the learner is, and opens the map.
+    expect(find.text('${Strings.subjectMath} · כיתה ז'), findsOneWidget);
+    await tester.tap(find.text(Strings.mapOpen));
+    await tester.pumpAndSettle();
+    final sheet = find.byType(BottomSheet);
+    expect(find.descendant(of: sheet, matching: find.text(Strings.mapTitle)), findsOneWidget);
+    expect(find.descendant(of: sheet, matching: find.text('פתרון משוואות ושאלות מילוליות')), findsOneWidget);
+
+    // Another class on the map shows its topics there.
+    await tester.tap(find.descendant(of: sheet, matching: find.text('כיתה ו')));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: sheet, matching: find.text('פתרון משוואות ושאלות מילוליות')), findsNothing);
+
+    // Choosing a topic closes the map and goes to it.
+    await tester.tap(find.descendant(of: sheet, matching: find.text('כפל וחילוק')));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('${Strings.subjectMath} · כיתה ו · כפל וחילוק'), findsOneWidget);
+    expect(find.text('לוח הכפל'), findsOneWidget);
+  });
+
+  testWidgets('on a computer the map sits beside home and marks the topic in view', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 800);
+    addTearDown(tester.view.reset);
+    await pumpApp(tester, ready: true, coaching: false);
+
+    // The class and the subject are chosen on the map, so the page does not repeat them.
+    expect(find.text(Strings.mapTitle), findsOneWidget);
+    expect(find.text(Strings.treeGrade), findsNothing);
+
+    await tester.tap(find.text('כיתה ו'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('map-0/0/0')));
+    await tester.pumpAndSettle();
+    expect(find.text('לוח הכפל'), findsOneWidget);
+    expect(tester.widget<ListTile>(find.byKey(const ValueKey('map-0/0/0'))).selected, isTrue);
+  });
+
+  testWidgets('"not clear to me yet" sets a question aside without a guess or a solution, and an easier one follows',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    final server = await pumpApp(tester, ready: true, coaching: false);
+    await openEquations(tester);
+    expect(find.text('2·x + 1 = 7'), findsOneWidget);
+
+    await tester.tap(find.text(Strings.practiceNotSure));
+    await tester.pumpAndSettle();
+
+    // Recorded as not got on its own; the solution was never shown; the next question is easier and says why.
+    expect(server.practiceResults, [false]);
+    expect(find.text('x + 1 = 4'), findsOneWidget);
+    expect(find.textContaining(Strings.practiceNotSureReply), findsOneWidget);
+    expect(find.text(Strings.practiceTheAnswer('3')), findsNothing);
+  });
+
+  testWidgets('after two questions that did not come easily a pause is offered once, and nothing is lost',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    final server = await pumpApp(tester, ready: true, coaching: false);
+    server.longSet = true;
+    await openEquations(tester);
+
+    await tester.tap(find.text(Strings.practiceNotSure));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.breakNudgeTitle), findsNothing);
+
+    // The second one in a row, with more questions still to come.
+    await tester.tap(find.text(Strings.practiceNotSure));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.breakNudgeTitle), findsOneWidget);
+
+    // Carrying on keeps the place and the records.
+    await tester.tap(find.text(Strings.breakNudgeGo));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.breakNudgeTitle), findsNothing);
+    expect(find.text('3·x + 1 = 10'), findsOneWidget);
+    expect(server.practiceResults, [false, false]);
+
+    // It is not offered a second time in the same set.
+    await tester.tap(find.text(Strings.practiceNotSure));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.breakNudgeTitle), findsNothing);
+  });
+
+  testWidgets('the learner can take a short pause at any time and come back to the same question', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    await pumpApp(tester, ready: true, coaching: false);
+    await openEquations(tester);
+
+    await tester.tap(find.byKey(const ValueKey('calm-break')));
+    // The circle keeps moving, so the screen never settles: step through time instead.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text(Strings.breakIntro), findsOneWidget);
+    expect(find.byKey(const ValueKey('breath-circle')), findsOneWidget);
+    expect(find.text(Strings.breakIn), findsOneWidget);
+
+    await tester.tap(find.text(Strings.breakBack));
+    await tester.pumpAndSettle();
+    expect(find.text('2·x + 1 = 7'), findsOneWidget);
+  });
+
+  testWidgets('with reduced motion the breathing circle stays still and the words still say when to breathe',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      const MediaQuery(
+        data: MediaQueryData(disableAnimations: true),
+        child: MaterialApp(home: CalmBreakScreen()),
+      ),
+    );
+    // Nothing is animating, so the screen settles at once.
+    await tester.pumpAndSettle();
+    expect(find.textContaining(Strings.breakIn), findsOneWidget);
+    expect(find.textContaining(Strings.breakOut), findsOneWidget);
+  });
+
+  testWidgets('where to start: a few questions with no verdict, then a path from the earliest skill and what is held',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    final server = await pumpApp(tester, ready: true, coaching: false);
+
+    final tree = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(find.text(Strings.startLink), 200, scrollable: tree);
+    await tester.ensureVisible(find.text(Strings.startLink));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.startLink));
+    await tester.pumpAndSettle();
+
+    // It starts by saying it is not a test.
+    expect(find.text(Strings.startIntro), findsOneWidget);
+    await tester.tap(find.text(Strings.startBegin));
+    await tester.pumpAndSettle();
+    expect(find.text('6·7'), findsOneWidget);
+
+    // An honest "not clear yet" on both questions. Nothing tells the learner how a question went.
+    await tester.tap(find.text(Strings.practiceNotSure));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.practiceNotYet), findsNothing);
+    await tester.tap(find.text(Strings.practiceNotSure));
+    await tester.pumpAndSettle();
+
+    // Two in a row: a pause is offered, and carrying on goes to the result.
+    expect(find.text(Strings.breakNudgeTitle), findsOneWidget);
+    await tester.tap(find.text(Strings.breakNudgeGo));
+    await tester.pumpAndSettle();
+
+    expect(server.probeResults, [false, false]);
+    expect(find.text(Strings.startPathTitle), findsOneWidget);
+    expect(find.text('לוח הכפל'), findsOneWidget);
+    expect(find.text(Strings.startFirst), findsOneWidget);
+    expect(find.text(Strings.startPractise), findsOneWidget);
+  });
+
+  test('a line of mathematics is spoken in words, and a picture alone has nothing to say', () {
+    expect(spokenMath('3·4 = 12'), '3 כפול 4 שווה 12');
+    expect(spokenMath('7 − 2 + 1'), '7 פחות 2 ועוד 1');
+    expect(spokenMath('3/8'), '3 חלקי 8');
+
+    // A Hebrew sentence is said in Hebrew; an English sentence in English, with its gap named.
+    expect(spokenLine('חשבו.', '6·7', english: false), [const SpokenLine('חשבו.', 'he-IL'), const SpokenLine('6 כפול 7', 'he-IL')]);
+    expect(spokenLine('בחרו.', 'She ___ happy.', english: true).last, const SpokenLine('She blank happy.', 'en-US'));
+    expect(spokenLine('איך אומרים?', '💄', english: true), [const SpokenLine('איך אומרים?', 'he-IL')]);
+    expect(
+      spokenQuestion('בחרו.', 'She ___ happy.', ['am', 'is'], english: true).map((l) => l.language),
+      ['he-IL', 'en-US', 'en-US', 'en-US'],
+    );
+  });
+
   testWidgets('english is a subject of its own, and its questions are answered by choosing a word', (tester) async {
     tester.view.devicePixelRatio = 1;
     // Tall enough for the welcome, the words of the world, and the grammar topics under them.
-    tester.view.physicalSize = const Size(412, 2400);
+    tester.view.physicalSize = const Size(412, 2800);
     addTearDown(tester.view.reset);
     await pumpApp(tester, ready: true, coaching: false);
 
@@ -539,6 +1961,8 @@ void main() {
     expect(find.text('פתרון משוואות ושאלות מילוליות'), findsNothing);
     expect(find.text('am, is, are'), findsOneWidget);
 
+    await tester.ensureVisible(find.text(Strings.practiceGo));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(Strings.practiceGo));
     await tester.pumpAndSettle();
     expect(find.text('She ___ happy.'), findsOneWidget);
@@ -556,7 +1980,7 @@ void main() {
   testWidgets('someone from the world greets with a word of the day, and its words open in widening circles',
       (tester) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(412, 2200);
+    tester.view.physicalSize = const Size(412, 2600);
     addTearDown(tester.view.reset);
     // The first day of the count: the first person greets, and the first word is shown.
     WelcomeHeader.today = () => DateTime.utc(1970, 1, 1);
@@ -576,8 +2000,9 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('words-1')));
     await tester.pumpAndSettle();
-    // A person of the world asks, by name.
-    expect(find.text(Strings.personCaption('מיכל', 'לקוחה קבועה')), findsOneWidget);
+    // A person of the world asks, by name. A word question is not a situation in the shop, so no role is said.
+    expect(find.text('מיכל'), findsOneWidget);
+    expect(find.text(Strings.personCaption('מיכל', 'לקוחה קבועה')), findsNothing);
     expect(find.text('איך אומרים את זה באנגלית?'), findsOneWidget);
 
     await tester.tap(find.text('lipstick'));

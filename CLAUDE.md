@@ -12,6 +12,10 @@ The project began as a coaching app for families of children with anxiety. That 
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Stack, components, data model, LLM integration |
 | [docs/AGENTS.md](docs/AGENTS.md) | The five agents and the safety guard: roles, data access, limits, how they are built and improved |
 | [docs/TUTOR_LESSONS.md](docs/TUTOR_LESSONS.md) | The first learning path and the prototype lesson for the Tutor |
+| [docs/TEACH_BACK.md](docs/TEACH_BACK.md) | Design for the learner finding a slip in a person's solution, and for practice with a parent. Not built |
+| [docs/LEARNING_NEEDS.md](docs/LEARNING_NEEDS.md) | How the tutor fits learners with learning difficulties: the rule (name the help, never the label), the supports built, and the next levels |
+| [docs/SHOP_NEXT.md](docs/SHOP_NEXT.md) | The learner's shop: where it lives, its rules, and the next three steps to build (surprises in the day, decorating the shop, a mini-game). Plan, not built |
+| [docs/WELLBEING.md](docs/WELLBEING.md) | Design for emotional skills inside the tutor, as social-emotional learning, with its rules and three example activities. Not built; needs a child psychologist's review first |
 | [docs/SAFETY.md](docs/SAFETY.md) | Clinical safety rules. These override feature requests |
 | [docs/PRIVACY.md](docs/PRIVACY.md) | Consent, visibility rules, data handling |
 | [docs/STATUS.md](docs/STATUS.md) | Current phase, what is done, what is next, open questions |

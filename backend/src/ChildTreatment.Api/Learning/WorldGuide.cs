@@ -18,6 +18,14 @@ public sealed record WorldGuide(IReadOnlyList<GuidePerson> People, IReadOnlyList
     public const int Circles = 3;
     public const int WordsPerCircle = 6;
 
+    /// <summary>
+    /// The people to show in a world. The built-in people live in the built-in paint workshop; in any other
+    /// world they would greet as "the workshop's painter" in a beauty studio, so none are shown and the world's
+    /// own figure greets and asks instead.
+    /// </summary>
+    public static IReadOnlyList<GuidePerson> PeopleFor(WorldGuide guide, LessonWorld world) =>
+        ReferenceEquals(guide, Default) && world.World != LessonWorld.Default.World ? [] : guide.People;
+
     /// <summary>Written by people. Used when the learner has no interests on file, or the model's guide cannot be used.</summary>
     public static readonly WorldGuide Default = new(
         [new("נועם", "הצייר של הסדנה", "🧑‍🎨"), new("רותי", "לקוחה קבועה", "👩"), new("יואב", "השליח", "🧑")],

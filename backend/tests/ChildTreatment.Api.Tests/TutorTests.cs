@@ -293,6 +293,18 @@ public class TutorTests
     }
 
     [Fact]
+    public void The_built_in_people_are_shown_only_in_the_built_in_world()
+    {
+        var beauty = LessonWorld.Default with { World = "סטודיו היופי" };
+        Assert.Empty(WorldGuide.PeopleFor(WorldGuide.Default, beauty));
+        Assert.Equal(WorldGuide.Default.People, WorldGuide.PeopleFor(WorldGuide.Default, LessonWorld.Default));
+
+        // People the model wrote for the learner's world are always shown.
+        var written = WorldGuide.Default with { People = [new("מיכל", "לקוחה קבועה", "👩")] };
+        Assert.Single(WorldGuide.PeopleFor(written, beauty));
+    }
+
+    [Fact]
     public void The_built_in_guide_passes_the_same_checks_as_the_models()
     {
         Assert.Null(WorldGuideAgent.Validate(WorldGuide.Default));

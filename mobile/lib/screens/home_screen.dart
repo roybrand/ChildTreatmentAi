@@ -16,6 +16,8 @@ import 'practice_screen.dart';
 import 'log_screen.dart';
 import 'profile_screen.dart';
 import 'summary_screen.dart';
+import 'supports_screen.dart';
+import '../widgets/supports.dart';
 
 enum _MenuAction { signOut, delete }
 
@@ -34,7 +36,17 @@ class _HomeScreenState extends State<HomeScreen> {
   final _tabsKey = GlobalKey();
   int _tab = 0;
 
-  void _selectTab(int index) => setState(() => _tab = index);
+  // In the tutor, each tab has its own navigator, so a page opened from a tab keeps the tabs in view.
+  final _navigators = List.generate(3, (_) => GlobalKey<NavigatorState>());
+
+  void _selectTab(int index) {
+    if (index == _tab) {
+      // Choosing the tab already open goes back to its first page.
+      _navigators[index].currentState?.popUntil((route) => route.isFirst);
+      return;
+    }
+    setState(() => _tab = index);
+  }
 
   // The learner's world, shared by the welcome page and the topic map. Null while it is being prepared.
   LessonWorld? _world;
@@ -45,6 +57,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    // What helps this learner applies from the first screen on.
+    Support.current.value = widget.state.child!.supports;
     if (!widget.state.features.familyCoaching) {
       _loadWorld();
     }
@@ -146,38 +160,63 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final wide = isWide(context);
 
-    // Each tab keeps its state while the user moves between them.
+    final appBar = AppBar(
+      title: Text(child.nickname),
+      actions: [
+        // With the coaching tabs on, the lesson opens from here, on its own screen.
+        if (features.familyCoaching)
+          IconButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => LessonScreen(api: api, child: child)),
+            ),
+            tooltip: Strings.lessonOpen,
+            icon: const Icon(Icons.school_outlined),
+          ),
+        // How I like to learn: opened inside the current tab, so the tabs stay in view.
+        if (!features.familyCoaching)
+          IconButton(
+            key: const ValueKey('open-supports'),
+            tooltip: Strings.supportsOpen,
+            icon: const Icon(Icons.accessibility_new),
+            onPressed: () => _navigators[_tab].currentState?.push(
+              MaterialPageRoute<void>(builder: (_) => SupportsScreen(api: api, child: child)),
+            ),
+          ),
+        const CrisisButton(),
+        PopupMenuButton<_MenuAction>(
+          onSelected: _onMenu,
+          itemBuilder: (context) => const [
+            PopupMenuItem(value: _MenuAction.signOut, child: Text(Strings.menuSignOut)),
+            PopupMenuItem(value: _MenuAction.delete, child: Text(Strings.menuDelete)),
+          ],
+        ),
+      ],
+    );
+
+    // Each tab keeps its state while the user moves between them. In the tutor every tab is a navigator of
+    // its own: its first page carries the app's bar, and every page opened from it carries its own bar with
+    // the way back, while the tabs stay in view.
     final stack = IndexedStack(
       key: _tabsKey,
       index: _tab,
-      children: [for (final tab in tabs) tab.$3],
+      children: [
+        for (var i = 0; i < tabs.length; i++)
+          features.familyCoaching
+              ? tabs[i].$3
+              : _TabNavigator(
+                  navigatorKey: _navigators[i],
+                  active: i == _tab,
+                  firstPage: Scaffold(appBar: appBar, body: tabs[i].$3),
+                ),
+      ],
     );
     // The tutor's pages fill the window with the learner's world; the coaching pages stay in a column.
-    final Widget body = features.familyCoaching ? ContentWidth(child: stack) : stack;
+    // Larger text and a still screen, when chosen, apply to every page of every tab.
+    final Widget body = features.familyCoaching ? ContentWidth(child: stack) : SupportsScope(child: stack);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(child.nickname),
-        actions: [
-          // With the coaching tabs on, the lesson opens from here, on its own screen.
-          if (features.familyCoaching)
-            IconButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => LessonScreen(api: api, child: child)),
-              ),
-              tooltip: Strings.lessonOpen,
-              icon: const Icon(Icons.school_outlined),
-            ),
-          const CrisisButton(),
-          PopupMenuButton<_MenuAction>(
-            onSelected: _onMenu,
-            itemBuilder: (context) => const [
-              PopupMenuItem(value: _MenuAction.signOut, child: Text(Strings.menuSignOut)),
-              PopupMenuItem(value: _MenuAction.delete, child: Text(Strings.menuDelete)),
-            ],
-          ),
-        ],
-      ),
+      // In the tutor the bar belongs to each tab's first page, so a page opened from a tab has one bar, its own.
+      appBar: features.familyCoaching ? appBar : null,
       // A phone has the tabs along the bottom. A tablet or a computer has them down the side.
       body: wide
           ? Row(
@@ -204,6 +243,34 @@ class _HomeScreenState extends State<HomeScreen> {
                 for (final tab in tabs) NavigationDestination(icon: Icon(tab.$1), label: tab.$2),
               ],
             ),
+    );
+  }
+}
+
+/// One tab with its own pages. A page opened from the tab opens inside it, so the tabs stay in view, and the
+/// back button of the phone closes that page before anything else.
+class _TabNavigator extends StatelessWidget {
+  const _TabNavigator({required this.navigatorKey, required this.active, required this.firstPage});
+
+  final GlobalKey<NavigatorState> navigatorKey;
+
+  /// Only the tab in view answers the back button.
+  final bool active;
+
+  /// The tab's own page. It is given again on every build, so it always shows the latest state.
+  final Widget firstPage;
+
+  @override
+  Widget build(BuildContext context) {
+    return NavigatorPopHandler<Object?>(
+      enabled: active,
+      onPopWithResult: (_) => navigatorKey.currentState?.maybePop(),
+      child: Navigator(
+        key: navigatorKey,
+        pages: [MaterialPage<void>(key: const ValueKey('first'), child: firstPage)],
+        // The first page is never removed; the pages opened over it are closed by the navigator itself.
+        onDidRemovePage: (_) {},
+      ),
     );
   }
 }

@@ -68,6 +68,12 @@ class ApiClient {
 
   Future<List<Child>> children() async => _list(await _send('GET', '/api/children'), Child.fromJson);
 
+  /// Saves the ways the app fits how a learner learns.
+  Future<Child> setSupports(String childId, Set<String> supports) async {
+    final json = await _send('PUT', '/api/children/$childId/supports', body: {'supports': supports.toList()});
+    return Child.fromJson(json as Map<String, dynamic>);
+  }
+
   Future<Child> addChild(String nickname, int birthYear) async {
     final json = await _send('POST', '/api/children', body: {'nickname': nickname, 'birthYear': birthYear});
     return Child.fromJson(json as Map<String, dynamic>);
@@ -197,8 +203,44 @@ class ApiClient {
     await _send('POST', '/api/children/$childId/practice/$subtopicId/result', body: {'gotIt': gotIt});
   }
 
+  // ---- Episodes and the learner's place ----
+
+  /// A new episode in the learner's world. Made by code on the server, with no model call.
+  Future<Episode> episode(String childId) async =>
+      Episode.fromJson(await _send('GET', '/api/children/$childId/episode') as Map<String, dynamic>);
+
+  /// A day in the learner's shop. Made by code on the server, with no model call.
+  Future<ShopDay> shop(String childId) async =>
+      ShopDay.fromJson(await _send('GET', '/api/children/$childId/shop') as Map<String, dynamic>);
+
+  /// Marks an episode finished, and returns how many things the learner's place now holds.
+  Future<int> episodeDone(String childId, String episodeId) async {
+    final json = await _send('POST', '/api/children/$childId/episode/$episodeId/done');
+    return (json as Map<String, dynamic>)['built'] as int;
+  }
+
+  /// How many things the learner's place holds: one for each episode finished.
+  Future<int> place(String childId) async =>
+      ((await _send('GET', '/api/children/$childId/place')) as Map<String, dynamic>)['built'] as int;
+
+  /// One step of finding where to start on a sub-topic. [answers] are the answers so far, as
+  /// (sub-topic id, got it on their own). The server remembers nothing between calls.
+  Future<GapProbeStep> gapProbe(String childId, String target, List<(String, bool)> answers) async {
+    final json = await _send('POST', '/api/children/$childId/gap-probe', body: {
+      'target': target,
+      'answers': [
+        for (final (id, gotIt) in answers) {'subtopicId': id, 'gotIt': gotIt},
+      ],
+    });
+    return GapProbeStep.fromJson(json as Map<String, dynamic>);
+  }
+
   Future<List<SubtopicProgress>> practiceProgress(String childId) async =>
       _list(await _send('GET', '/api/children/$childId/practice-progress'), SubtopicProgress.fromJson);
+
+  /// The sub-topics learned before that come back today, at most three, most overdue first.
+  Future<List<String>> review(String childId) async =>
+      _list(await _send('GET', '/api/children/$childId/review'), (json) => json['subtopicId'] as String);
 
   Future<PracticeCheck> checkAnswer(String questionId, String answer) async {
     final json = await _send('POST', '/api/practice/check', body: {'questionId': questionId, 'answer': answer});

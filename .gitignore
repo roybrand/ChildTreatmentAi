@@ -12,3 +12,6 @@ eval-results/
 
 # Local settings with the development encryption key
 appsettings.Development.json
+
+# Pictures made by mobile/test/look, for looking at only
+mobile/test/look/goldens/

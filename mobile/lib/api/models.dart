@@ -2,18 +2,28 @@
 library;
 
 class Child {
-  const Child({required this.id, required this.nickname, required this.age, required this.isTeen});
+  const Child({
+    required this.id,
+    required this.nickname,
+    required this.age,
+    required this.isTeen,
+    this.supports = const {},
+  });
 
   final String id;
   final String nickname;
   final int age;
   final bool isTeen;
 
+  /// The ways the app fits how this learner learns, by the server's names. See widgets/supports.dart.
+  final Set<String> supports;
+
   factory Child.fromJson(Map<String, dynamic> json) => Child(
         id: json['id'] as String,
         nickname: json['nickname'] as String,
         age: json['age'] as int,
         isTeen: json['mode'] == 'Teen',
+        supports: ((json['supports'] as List<dynamic>?) ?? const []).cast<String>().toSet(),
       );
 }
 
@@ -289,7 +299,13 @@ class Features {
 }
 
 class Subtopic {
-  const Subtopic({required this.id, required this.title, required this.hasQuestions, this.lessonId});
+  const Subtopic({
+    required this.id,
+    required this.title,
+    required this.hasQuestions,
+    this.lessonId,
+    this.requires = const [],
+  });
 
   /// The hand-built lesson that teaches this sub-topic, when there is one.
   final String? lessonId;
@@ -300,11 +316,49 @@ class Subtopic {
   /// False when no questions are built for this sub-topic yet.
   final bool hasQuestions;
 
+  /// The sub-topics this one builds on, by id. When there are some, the learner can ask where to start.
+  final List<String> requires;
+
   factory Subtopic.fromJson(Map<String, dynamic> json) => Subtopic(
         id: json['id'] as String,
         title: json['title'] as String,
         hasQuestions: json['generator'] != null,
         lessonId: json['lesson'] as String?,
+        requires: ((json['requires'] as List<dynamic>?) ?? const []).cast<String>(),
+      );
+}
+
+/// Where the search for a starting point stands: the next question to ask, or the way to go.
+class GapProbeStep {
+  const GapProbeStep({
+    required this.done,
+    required this.path,
+    required this.held,
+    required this.asked,
+    this.subtopicId,
+    this.question,
+  });
+
+  final bool done;
+
+  /// The sub-topic the next question is on, and the question. Null when the search is done.
+  final String? subtopicId;
+  final PracticeQuestion? question;
+
+  /// When done: the sub-topics to learn on the way, earliest first.
+  final List<String> path;
+
+  /// When done: the sub-topics the learner already has.
+  final List<String> held;
+  final int asked;
+
+  factory GapProbeStep.fromJson(Map<String, dynamic> json) => GapProbeStep(
+        done: json['done'] as bool,
+        subtopicId: json['subtopic'] as String?,
+        question: json['question'] == null ? null : PracticeQuestion.fromJson(json['question'] as Map<String, dynamic>),
+        path: ((json['path'] as List<dynamic>?) ?? const []).cast<String>(),
+        held: ((json['held'] as List<dynamic>?) ?? const []).cast<String>(),
+        asked: json['asked'] as int? ?? 0,
       );
 }
 
@@ -367,7 +421,25 @@ class MathLine {
 }
 
 class PracticeQuestion {
-  const PracticeQuestion({required this.id, required this.ask, this.choices = const []});
+  const PracticeQuestion({
+    required this.id,
+    required this.ask,
+    this.choices = const [],
+    this.game,
+    this.story = false,
+    this.options = const [],
+    this.method = const [],
+  });
+
+  /// The steps of the method, with no numbers of the question, to tick while working. Empty for one step.
+  final List<String> method;
+
+  /// Numbers to choose the answer from instead of typing it, the right one among them. Sent like a typed answer.
+  final List<String> options;
+
+  /// True when the question is told as a situation in the learner's world. Only then does the person who
+  /// asks it say what they do there.
+  final bool story;
 
   final String id;
   final MathLine ask;
@@ -375,11 +447,166 @@ class PracticeQuestion {
   /// When not empty, the learner picks one of these, and its place in the list is the answer.
   final List<String> choices;
 
+  /// The numbers of a hands-on game that asks the same question, when there is one.
+  final SolutionVisual? game;
+
   factory PracticeQuestion.fromJson(Map<String, dynamic> json) => PracticeQuestion(
         id: json['id'] as String,
         ask: MathLine.fromJson(json),
         choices: ((json['choices'] as List<dynamic>?) ?? const []).cast<String>(),
+        game: json['game'] == null ? null : SolutionVisual.fromJson(json['game'] as Map<String, dynamic>),
+        story: json['story'] as bool? ?? false,
+        options: ((json['options'] as List<dynamic>?) ?? const []).cast<String>(),
+        method: ((json['method'] as List<dynamic>?) ?? const []).cast<String>(),
       );
+}
+
+/// One step of an episode: a game in the learner's world, and the question it answers.
+class EpisodeStep {
+  const EpisodeStep({
+    required this.kind,
+    required this.subtopicId,
+    required this.say,
+    required this.question,
+    this.answers = const [],
+  });
+
+  /// balance, towers, or notebook.
+  final String kind;
+
+  /// Where the answer is recorded, like any practice question.
+  final String subtopicId;
+
+  /// What the person of the world says.
+  final String say;
+  final PracticeQuestion question;
+
+  /// Numbers to choose the answer from, when the step ends with a choice.
+  final List<String> answers;
+
+  factory EpisodeStep.fromJson(Map<String, dynamic> json) => EpisodeStep(
+        kind: json['kind'] as String,
+        subtopicId: json['subtopicId'] as String,
+        say: json['say'] as String,
+        question: PracticeQuestion.fromJson(json['question'] as Map<String, dynamic>),
+        answers: ((json['answers'] as List<dynamic>?) ?? const []).cast<String>(),
+      );
+}
+
+/// A thing on the shelves of the learner's shop: its picture, and its name when the world gives one.
+class ShopProduct {
+  const ShopProduct({required this.emoji, this.name = ''});
+
+  final String emoji;
+  final String name;
+
+  factory ShopProduct.fromJson(Map<String, dynamic> json) =>
+      ShopProduct(emoji: json['emoji'] as String, name: json['name'] as String? ?? '');
+}
+
+/// Someone at the counter of the shop, and what they need worked out. Every number is the server's.
+class ShopCustomer {
+  const ShopCustomer({
+    required this.kind,
+    required this.asker,
+    required this.face,
+    required this.says,
+    required this.subtopicId,
+    required this.question,
+    required this.product,
+    this.carry = 0,
+    this.paid = 0,
+    this.thanks = '',
+  });
+
+  final String kind;
+
+  /// customer, or helper: a question of the shop itself, asked by someone who works there.
+  final String asker;
+  final String face;
+  final String says;
+  final String subtopicId;
+  final PracticeQuestion question;
+  final ShopProduct product;
+
+  /// How many of the thing go into the bag, for the picture.
+  final int carry;
+
+  /// Shekels that go into the till once it is worked out.
+  final int paid;
+  final String thanks;
+
+  bool get byHelper => asker == 'helper';
+
+  factory ShopCustomer.fromJson(Map<String, dynamic> json) => ShopCustomer(
+        kind: json['kind'] as String,
+        asker: json['asker'] as String? ?? 'customer',
+        face: json['face'] as String? ?? '🙂',
+        says: json['says'] as String,
+        subtopicId: json['subtopicId'] as String,
+        question: PracticeQuestion.fromJson(json['question'] as Map<String, dynamic>),
+        product: ShopProduct.fromJson(json['product'] as Map<String, dynamic>),
+        carry: json['carry'] as int? ?? 0,
+        paid: json['paid'] as int? ?? 0,
+        thanks: json['thanks'] as String? ?? '',
+      );
+}
+
+/// A day in the learner's shop: what is on the shelves, and the customers who come, one after another.
+class ShopDay {
+  const ShopDay({required this.id, required this.place, required this.products, required this.customers});
+
+  final String id;
+  final String place;
+  final List<ShopProduct> products;
+  final List<ShopCustomer> customers;
+
+  factory ShopDay.fromJson(Map<String, dynamic> json) => ShopDay(
+        id: json['id'] as String,
+        place: json['place'] as String,
+        products: [for (final p in json['products'] as List<dynamic>) ShopProduct.fromJson(p as Map<String, dynamic>)],
+        customers: [
+          for (final c in json['customers'] as List<dynamic>) ShopCustomer.fromJson(c as Map<String, dynamic>),
+        ],
+      );
+}
+
+/// A short story in the learner's world, told as hands-on games, with a clear end.
+class Episode {
+  const Episode({
+    required this.id,
+    required this.title,
+    required this.intro,
+    required this.steps,
+    required this.outro,
+    this.itemEmoji = '⭐',
+    this.itemName = 'מוצר',
+  });
+
+  final String id;
+  final String title;
+  final String intro;
+  final List<EpisodeStep> steps;
+  final String outro;
+
+  /// The thing the episode is about: the games draw every single thing as this picture.
+  final String itemEmoji;
+
+  /// Its Hebrew name, singular.
+  final String itemName;
+
+  factory Episode.fromJson(Map<String, dynamic> json) {
+    final item = json['item'] as Map<String, dynamic>?;
+    return Episode(
+      id: json['id'] as String,
+      title: json['title'] as String,
+      intro: json['intro'] as String,
+      steps: (json['steps'] as List<dynamic>).map((s) => EpisodeStep.fromJson(s as Map<String, dynamic>)).toList(),
+      outro: json['outro'] as String,
+      itemEmoji: item?['emoji'] as String? ?? '⭐',
+      itemName: item?['name'] as String? ?? 'מוצר',
+    );
+  }
 }
 
 /// What the server says about an answer. It is checked by code, with exact arithmetic.
@@ -390,7 +617,11 @@ class PracticeCheck {
     required this.steps,
     this.visual,
     this.more = const [],
+    this.hint,
   });
+
+  /// When the answer is one a known mistake leads to, a hint about that mistake. Never a mark.
+  final String? hint;
 
   /// A second explanation, told another way, for when the first one did not land. Empty when there is none.
   final List<MathLine> more;
@@ -410,6 +641,7 @@ class PracticeCheck {
         more: ((json['more'] as List<dynamic>?) ?? const [])
             .map((s) => MathLine.fromJson(s as Map<String, dynamic>))
             .toList(),
+        hint: json['hint'] as String?,
       );
 }
 

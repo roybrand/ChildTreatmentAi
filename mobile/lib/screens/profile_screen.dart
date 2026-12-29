@@ -7,6 +7,7 @@ import '../widgets/chat.dart';
 import '../widgets/crisis_button.dart';
 import '../widgets/errors.dart';
 import '../widgets/responsive.dart';
+import 'supports_screen.dart';
 
 /// What the app knows about the child. The parent adds, accepts, and removes items here.
 class ProfileScreen extends StatefulWidget {
@@ -119,6 +120,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
         children: [
+          // What helps in learning is part of who the learner is: the way to the supports starts here too.
+          Card(
+            color: theme.colorScheme.secondaryContainer,
+            child: ListTile(
+              key: const ValueKey('profile-supports'),
+              leading: const Icon(Icons.accessibility_new),
+              title: const Text(Strings.supportsTitle),
+              subtitle: const Text(Strings.supportsFromProfile),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => SupportsScreen(api: widget.api, child: widget.child)),
+              ),
+            ),
+          ),
           if (_items.isEmpty)
             Padding(
               padding: const EdgeInsets.all(20),
@@ -379,36 +394,46 @@ class _InterviewScreenState extends State<InterviewScreen> {
       appBar: AppBar(title: const Text(Strings.profileInterview), actions: const [CrisisButton()]),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ContentWidth(
-              child: Column(
-                children: [
-                  Expanded(
-                    child: ListView.builder(
-                      controller: _scroll,
-                      padding: const EdgeInsets.all(12),
-                      itemCount: _entries.length,
-                      itemBuilder: (context, index) => switch (_entries[index]) {
-                        final CoachMessage message => MessageBubble(message),
-                        final ProfileItem item =>
-                          PendingItemCard(item: item, onDecide: (confirmed) => _decide(item, confirmed)),
-                        _ => const SizedBox.shrink(),
-                      },
-                    ),
+          : Column(
+              children: [
+                Expanded(
+                  // The list is as wide as the page, so the wheel scrolls it from anywhere on the page.
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final side = box.maxWidth > ContentWidth.reading ? (box.maxWidth - ContentWidth.reading) / 2 : 0.0;
+                      return ListView.builder(
+                        controller: _scroll,
+                        padding: EdgeInsets.fromLTRB(12 + side, 12, 12 + side, 12),
+                        itemCount: _entries.length,
+                        itemBuilder: (context, index) => switch (_entries[index]) {
+                          final CoachMessage message => MessageBubble(message),
+                          final ProfileItem item =>
+                            PendingItemCard(item: item, onDecide: (confirmed) => _decide(item, confirmed)),
+                          _ => const SizedBox.shrink(),
+                        },
+                      );
+                    },
                   ),
-                  if (_complete && !_sending)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      child: Text(Strings.interviewComplete, style: Theme.of(context).textTheme.bodySmall),
-                    ),
-                  if (_sending) const WaitingForReply(Strings.interviewThinking),
-                  MessageComposer(
-                    controller: _input,
-                    hint: Strings.interviewHint,
-                    sending: _sending,
-                    onSend: _send,
+                ),
+                ContentWidth(
+                  child: Column(
+                    children: [
+                      if (_complete && !_sending)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          child: Text(Strings.interviewComplete, style: Theme.of(context).textTheme.bodySmall),
+                        ),
+                      if (_sending) const WaitingForReply(Strings.interviewThinking),
+                      MessageComposer(
+                        controller: _input,
+                        hint: Strings.interviewHint,
+                        sending: _sending,
+                        onSend: _send,
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
     );
   }

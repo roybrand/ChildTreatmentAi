@@ -38,6 +38,10 @@ public class ChildProfile : IFamilyOwned
     public int BirthYear { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 
+    /// <summary>The ways the app fits how this learner learns, by name, separated by commas. Each names a help,
+    /// never a difficulty. See Learning/Supports.cs.</summary>
+    public string Supports { get; set; } = "";
+
     public int AgeIn(int year) => year - BirthYear;
     public ChildMode ModeIn(int year) => AgeIn(year) >= TeenModeFromAge ? ChildMode.Teen : ChildMode.Child;
 }
@@ -183,6 +187,19 @@ public class PracticeRecord : IFamilyOwned
     public string SubtopicId { get; set; } = "";
     /// <summary>True when the answer fitted and the solution had not been shown.</summary>
     public bool GotIt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>
+/// An episode a learner finished. Each one adds something to the learner's own place in their world, and
+/// nothing is ever taken away: there is no streak, no count of days, and nothing to lose by staying away.
+/// </summary>
+public class EpisodeCompletion : IFamilyOwned
+{
+    public Guid Id { get; set; }
+    public Guid FamilyId { get; set; }
+    public Guid ChildId { get; set; }
+    public string EpisodeId { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
 }
 

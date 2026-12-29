@@ -14,6 +14,11 @@ public sealed record UpdateProfileItemRequest(ProfileItemStatus Status, string? 
 public sealed record LessonProgressRequest(int Step, bool Completed);
 public sealed record PracticeAnswer(string? QuestionId, string? Answer);
 public sealed record PracticeOutcome(bool GotIt);
+public sealed record PlaceResponse(int Built);
+public sealed record GapProbeRequest(string? Target, List<GapProbeAnswer>? Answers);
+public sealed record GapProbeAnswer(string? SubtopicId, bool GotIt);
+public sealed record GapProbeResponse(
+    bool Done, string? Subtopic, PracticeQuestion? Question, IReadOnlyList<string> Path, IReadOnlyList<string> Held, int Asked);
 
 /// <summary>The Profile Agent's interview and the Planner's weekly summary.</summary>
 public static class AgentEndpoints
@@ -130,10 +135,16 @@ public static class AgentEndpoints
         child.MapGet("/world-guide", async (Guid childId, LessonService lessons, CancellationToken ct) =>
         {
             var guide = await lessons.GuideAsync(childId, ct);
-            if (guide is null)
+            var world = await lessons.WorldAsync(childId, ct);
+            if (guide is null || world is null)
                 return Results.NotFound();
             var open = await lessons.OpenCircleAsync(childId, ct);
-            return Results.Ok(new { guide.People, Words = guide.Words.Where(w => w.Circle <= open), OpenCircle = open });
+            return Results.Ok(new
+            {
+                People = WorldGuide.PeopleFor(guide, world),
+                Words = guide.Words.Where(w => w.Circle <= open),
+                OpenCircle = open,
+            });
         });
 
         child.MapGet("/words/{circle:int}", async (
@@ -179,6 +190,109 @@ public static class AgentEndpoints
                 .ToListAsync();
             return PracticeProgress.Of(records, time.GetUtcNow());
         });
+
+        // What comes back today: sub-topics learned before, a day, three days, a week, and longer later.
+        // The app asks a short set of each, recorded like any practice. No model is involved.
+        child.MapGet("/review", async (Guid childId, Curriculum curriculum, AppDbContext db, TimeProvider time) =>
+        {
+            if (!await db.Children.AnyAsync(c => c.Id == childId))
+                return Results.NotFound();
+            var records = await db.PracticeRecords
+                .Where(p => p.ChildId == childId)
+                .OrderByDescending(p => p.CreatedAt)
+                .Take(3000)
+                .ToListAsync();
+            return Results.Ok(Review.Due(records, time.GetUtcNow(), curriculum.HasQuestions));
+        });
+
+        // Where to start on a sub-topic that is hard: a few questions on what it builds on, going further
+        // back only where an answer did not hold. The app sends the answers so far and gets the next question,
+        // or the path when there is nothing more to ask. No model is involved, and nothing is stored here:
+        // the app records each answer like any other practice.
+        child.MapPost("/gap-probe", async (
+            Guid childId, GapProbeRequest request, Curriculum curriculum, AppDbContext db, TimeProvider time) =>
+        {
+            var target = request.Target ?? "";
+            if (curriculum.Find(target) is null)
+                return Results.NotFound();
+            var sent = request.Answers ?? [];
+            if (sent.Count > GapProbe.MaxQuestions * 2 || sent.Any(a => a.SubtopicId is null || !curriculum.HasQuestions(a.SubtopicId)))
+                return Results.Problem("The answers are not valid.", statusCode: 400);
+            if (!await db.Children.AnyAsync(c => c.Id == childId))
+                return Results.NotFound();
+
+            var records = await db.PracticeRecords
+                .Where(p => p.ChildId == childId)
+                .OrderByDescending(p => p.CreatedAt)
+                .Take(3000)
+                .ToListAsync();
+            // What was practised steadily before is not asked again.
+            var steady = PracticeProgress.Of(records, time.GetUtcNow())
+                .Where(p => p.Tried >= 3 && !p.ComeBack)
+                .Select(p => p.SubtopicId)
+                .ToHashSet();
+
+            var step = GapProbe.Next(curriculum, target, steady, [.. sent.Select(a => new ProbeAnswer(a.SubtopicId!, a.GotIt))]);
+            PracticeQuestion? question = null;
+            if (step.Ask is not null)
+                question = curriculum.Questions(step.Ask, 1, Random.Shared)![0];
+            return Results.Ok(new GapProbeResponse(step.Done, step.Ask, question, step.Path, step.Held, step.Asked));
+        });
+
+        // An episode: a short story in the learner's world, told as hands-on games. Made by code from the
+        // question generators and the world already written; no model is called. Each answer is checked
+        // through /api/practice/check and recorded like any practice question.
+        child.MapGet("/episode", async (Guid childId, LessonService lessons, Curriculum curriculum, CancellationToken ct) =>
+        {
+            var world = await lessons.WorldAsync(childId, ct);
+            if (world is null)
+                return Results.NotFound();
+            // The thing the episode is about comes from the guide already written. None is written here.
+            var stored = await lessons.StoredGuideAsync(childId, ct);
+            var fits = stored is { FromTutor: true } || (stored is not null && world.World == LessonWorld.Default.World);
+            var item = Episodes.ItemFor(stored?.Guide, fits, world, Random.Shared);
+            return Results.Ok(Episodes.Make(curriculum, Story.From(world.World, world.Items), Random.Shared, item));
+        });
+
+        // A day in the learner's own shop, in their world: customers come with requests that are questions of
+        // their grade. Made by code from the question generators and the world already written; no model is
+        // called. Each answer is checked through /api/practice/check and recorded like any practice question.
+        child.MapGet("/shop", async (
+            Guid childId, LessonService lessons, Curriculum curriculum, AppDbContext db, TimeProvider time, CancellationToken ct) =>
+        {
+            var profile = await db.Children.FirstOrDefaultAsync(c => c.Id == childId, ct);
+            var world = await lessons.WorldAsync(childId, ct);
+            if (profile is null || world is null)
+                return Results.NotFound();
+            var stored = await lessons.StoredGuideAsync(childId, ct);
+            var fits = stored is { FromTutor: true } || (stored is not null && world.World == LessonWorld.Default.World);
+            var products = Shop.ProductsFor(stored?.Guide, fits, world);
+            var grade = Shop.GradeFor(profile.AgeIn(time.GetUtcNow().Year));
+            return Results.Ok(Shop.Make(curriculum, world, products, grade, Random.Shared));
+        });
+
+        // An episode was finished: the learner's place gains something. Nothing is ever taken away.
+        child.MapPost("/episode/{episodeId}/done", async (
+            Guid childId, string episodeId, AppDbContext db, TimeProvider time) =>
+        {
+            if (!Episodes.Known.Contains(episodeId) || !await db.Children.AnyAsync(c => c.Id == childId))
+                return Results.NotFound();
+            db.EpisodeCompletions.Add(new EpisodeCompletion
+            {
+                Id = Guid.NewGuid(),
+                ChildId = childId,
+                EpisodeId = episodeId,
+                CreatedAt = time.GetUtcNow(),
+            });
+            await db.SaveChangesAsync();
+            return Results.Ok(new PlaceResponse(await db.EpisodeCompletions.CountAsync(e => e.ChildId == childId)));
+        });
+
+        // The learner's own place: how many things it holds, one for each episode finished.
+        child.MapGet("/place", async (Guid childId, AppDbContext db) =>
+            await db.Children.AnyAsync(c => c.Id == childId)
+                ? Results.Ok(new PlaceResponse(await db.EpisodeCompletions.CountAsync(e => e.ChildId == childId)))
+                : Results.NotFound());
 
         // Opening a lesson for the first time asks the Tutor to set it in the child's world.
         child.MapGet("/lessons/{lessonId}", async (

@@ -2,6 +2,88 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2026-12-28: The learner runs a shop in their world, and its requests are curriculum questions
+
+The first way into the app is now the learner's own shop: a beauty world is a cosmetics studio, a paint world a paint shop. Customers walk in with requests that need working out. Each request is a question of a curriculum sub-topic at the learner's grade, made by the practice generators, and only told as a scene at the counter.
+
+**Why:** the founder found the app did not pull a child in. Running a shop gives every sum a reason inside the child's own world, which is what the lesson method in [AGENTS.md](AGENTS.md) asks for. Building on the generators keeps every number made and checked by code, and the hints, records, review, and the parent's page all work without anything new.
+
+**Rules chosen:** the money in the till belongs to the story of one day; it is not kept, totalled over days, or compared, so it never becomes a score. A customer who gets a wrong number waits; nothing is marked wrong and nothing is timed. Customers' lines use forms that fit anyone, and things are named as "כאלה" with their picture, so no word has to agree with a noun the model wrote.
+
+**What we chose not to do:** a shop economy (buying stock, prices that change, a balance that grows), which would bring money and streaks into the centre. A day ends, and adds a thing to the learner's place, as an episode does.
+
+## 2026-12-28: The summary for the school is copied by the family, never sent by the app
+
+The parent's page lists what helps in learning and copies a short summary of the lines the family chooses. The app has no way to send it to a school.
+
+**Why:** what a child needs at school is the family's to share, with whom and when. A copy keeps the app out of that exchange, and needs no school account, no address book, and no new data. The summary says what helps, in a teacher's words, and nothing about practice, scores, or the app, so it does not reveal more than the family means to. Lines from the profile start unchosen because the family wrote them for the app, not for a teacher. Decided by Claude; the founder can overrule it.
+
+## 2026-12-28: Known mistakes are recognised by code, and only when the answer can mean one mistake
+
+Each kind of question that has them lists its common mistakes, worked out from its own numbers: adding the denominators, forgetting to divide, dropping a minus sign. A matching answer gets one line about that step. When two mistakes would give the same number, neither hint is given.
+
+**Why:** a hint about the wrong mistake is worse than none: it tells a learner who already struggles that they did something they did not. Code, not a model, so it is free, the same every time, and testable. The hints speak of the step ("the denominators were added too") and never to the learner, which in Hebrew also keeps them free of gender.
+
+**What we chose not to do:** asking a model what went wrong, and storing the mistakes. Storing them would make a record of what a child gets wrong, which is not needed to give the hint.
+
+## 2026-12-28: Review is spaced by days with a success, and is offered to every learner
+
+Something got without help comes back after 1, 3, 7, 14, and then 30 days. The stage is the number of different days on which it was got, so one long sitting counts once. The wait counts from the last practice, so a review that did not go well simply waits again, without going back a stage. At most three come back at once, as an offer on home. It is for every learner, not a support: spaced retrieval helps everyone, and those with a weak working memory most.
+
+**Why:** these are the usual expanding intervals from research on spaced retrieval; the exact days matter less than spreading them. Counting days and not answers stops a sitting of right answers from pushing review weeks away. Not dropping a stage after a miss keeps review from feeling like a test that can be failed. Decided by Claude; the founder can overrule it.
+
+**What we chose not to do:** a per-question memory model (such as the ones flashcard apps use). It needs far more answers per sub-topic than a learner gives here.
+
+## 2026-12-28: Learning needs are met by supports named for the help, never for the difficulty
+
+The founder asked to take the app much further for learners with every kind of learning difficulty. The app offers supports the learner or a parent turns on: read aloud, large and spaced text, a calm screen, short sets, choosing instead of typing, and frequent breaks. Each is named for what it does. The app never asks for or stores a diagnosis, and no support is named for a condition. The plan for the next levels is in [LEARNING_NEEDS.md](LEARNING_NEEDS.md).
+
+**Why:** needs overlap and change, and two learners with the same label need different things. Naming the help keeps to the rules in [SAFETY.md](SAFETY.md) and [PRIVACY.md](PRIVACY.md): a list of helps is not health information. The supports are stored on the server so they follow the learner to another device.
+
+**What we chose not to do:** a questionnaire that works out a condition, or settings presets such as "dyslexia mode".
+
+## 2026-12-28: Emotional skills are designed as social-emotional learning, not on Jung or Crone, and nothing is built before a clinician reviews it
+
+The founder wants to help learners with the emotional difficulties that come with struggling at school, without claiming to be therapy, and proposed the thinking of Carl Jung and Peter Crone. The design in [WELLBEING.md](WELLBEING.md) keeps the goal and one idea from each: stories and characters, and "a thought is not a fact". It rests them on approaches built and studied for children and teenagers: social-emotional learning, acceptance and commitment approaches for young people, the "not yet" language, and self-compassion for teens.
+
+**Why:** Jung's method is deep analysis of adults with a trained analyst, and interpreting a child's inner world is ruled out by [SAFETY.md](SAFETY.md). Crone coaches adults and is not a clinician; his idea can be heard by a struggling child as "it is all in your head". SEL is a framework for teaching skills, already used in Israeli schools, which keeps the product a learning product.
+
+**Rules chosen:** fixed content written by people, no free text from the learner, feelings belong to the characters and the learner is never asked about their own, nothing about feelings stored in the first version, and no streaks or scores.
+
+**Not decided:** whether to build it at all. That waits for a child psychologist to review the design.
+
+## 2026-12-28: Math is played as episodes of hands-on games, and the learner's place grows
+
+The main way into the app is an episode: a short story in the learner's world, a few minutes long, told as games played with the hands. Each game asks one practice question by doing: a balance for equations, towers to level for the mean. It ends with the same idea written as in class. Finishing an episode adds a thing to the learner's own place in their world. The typed practice questions stay, under the tree.
+
+**Why:** founder's request. Typed questions on a dark stage did not pull a learner away from their phone. Doing something and seeing it happen is what the lesson method in [AGENTS.md](AGENTS.md) asks for: play, discover, name it, bridge to school. It was only true of the mixer lesson before.
+
+**What stays:** code makes and checks every number, nothing is marked wrong, and nothing is timed. A move that does not keep the balance tips the pans and does nothing worse. "Show me" plays the moves, and the step is recorded as shown.
+
+**What we chose not to do:** points, stars, streaks, or anything that can be lost. The place only grows, and it shows no count. Sound is never made for a miss.
+
+**Cost of this choice:** each game is hand-built work, about a day or two each. The look is limited by art drawn in code until an illustrator or generated images are chosen.
+
+## 2026-12-27: The tutor is built to lower anxiety by design, and it starts where school was lost
+
+The founder's aim is learners in primary and middle school who find school hard, whether from anxiety, stress, social difficulty, or a slow pace of learning. The product stays a tutor. These parts of it are decided:
+
+1. **Foundations first.** The skill map gains grades 3 and 4, and every sub-topic can name the sub-topics it builds on (`requires`). A learner who struggles in grade 7 usually has a gap from grades 3 to 5, and the app should find it and rebuild from there.
+2. **Where to start.** A learner can ask "where do I start?" on any sub-topic that builds on others. A short game of questions, never marked, goes back along the requirements only where an answer did not hold, and ends in a path with what the learner already has beside it. It is code only: no model, nothing stored beyond the usual practice records.
+3. **An honest "not clear to me yet".** A button that sets a question aside with no guess and no solution. It counts like any question not got on its own, and an easier question follows.
+4. **A pause the learner owns.** A breathing screen reachable from every question, with no timer and no count, and still when the device asks for less motion. After two questions in a row that did not come easily, one gentle offer of a pause, of carrying on, or of stopping for today, once per set.
+5. **Read aloud.** Built for the browser now. The phone app needs a text-to-speech plugin that could not be added in this session (no network to the package site).
+
+**No timing and no hesitation data are kept.** The app does not measure how long a learner takes or how long they hover over an answer, and the offer of a pause uses only questions in the current set. A child who fears being watched should not be watched. This keeps the rule of no timers and the privacy rule of collecting the minimum. If a clinician later wants more signal, that is a new decision.
+
+**The app never names anxiety, and never says why it offers a pause.** The offer is the same for every learner, in the same words. It diagnoses nothing and infers nothing that is stored.
+
+**What the app does not call it.** No product text uses a score of ability. Learners who need more time are served by smaller steps, pictures, read-aloud, and repetition, and the app never says "low", "weak", or a number.
+
+**Designed, not built:** the learner teaching a confused character (see [TEACH_BACK.md](TEACH_BACK.md)), co-play with a parent, and a parent view tied to the school calendar. Free chat between children stays out until the safety and privacy design in [PRODUCT.md](PRODUCT.md) exists.
+
+**Cost of this choice:** grades 3 and 4 and every `requires` link are the builders' own judgement and have not been read by a mathematics teacher. Hebrew wording of the new questions was written by Claude and has not been read by a teacher.
+
 ## 2026-10-05: English starts from the learner's world and widens in circles, and the world has named people
 
 A learner's first English words come from the world they love, in three circles: the heart of the world, what is around it, and everyday life. A wider circle opens when the one before it has settled, and never closes again. The world also gets three named people, who take turns asking questions in every subject and greet the learner on the home page, a different one each day, with a word of the day. The model writes the people and the words once per learner; code makes and checks every question about them.

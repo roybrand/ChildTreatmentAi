@@ -5,7 +5,10 @@ namespace ChildTreatment.Api.Learning;
 public sealed record CurriculumSource(string Title, string Publisher, string Url, string ReadOn);
 
 /// <param name="Lesson">A hand-built lesson that teaches this sub-topic, when there is one.</param>
-public sealed record Subtopic(string Id, string Title, string TitleEn, string? Generator, string? Lesson = null);
+/// <param name="Requires">The sub-topics this one builds on, by id. They are in this grade or an earlier one.
+/// The gap finder walks back along them to find where a learner's understanding stopped.</param>
+public sealed record Subtopic(
+    string Id, string Title, string TitleEn, string? Generator, string? Lesson = null, IReadOnlyList<string>? Requires = null);
 
 public sealed record Topic(
     string Id, string Domain, int Round, int Hours, string Title, string TitleEn, IReadOnlyList<Subtopic> Subtopics);
@@ -16,10 +19,19 @@ public sealed record CurriculumFile(string Subject, string Country, CurriculumSo
 
 /// <summary>A practice question as the app receives it. The id is enough to rebuild the question and check an answer.</summary>
 /// <param name="Choices">When given, the learner picks one of these and sends back its place in the list, from 0.</param>
-public sealed record PracticeQuestion(string Id, string Text, string? Math, IReadOnlyList<string>? Choices = null);
+/// <param name="Game">The numbers of a hands-on game that asks the same question, when there is one.</param>
+/// <param name="Options">A few numbers to choose the answer from, the right one among them, for a learner who chooses
+/// instead of typing. Sent back like a typed answer.</param>
+/// <param name="Story">True when the question is told as a situation in the learner's world. Only then does the
+/// person of the world who asks it say who they are: a shop role asking a bare equation would be beside the point.</param>
+/// <param name="Method">The steps of the method, with no numbers, to tick while working. Null for one-step questions.</param>
+public sealed record PracticeQuestion(
+    string Id, string Text, string? Math, IReadOnlyList<string>? Choices = null, Visual? Game = null, bool Story = false,
+    IReadOnlyList<string>? Options = null, IReadOnlyList<string>? Method = null);
 
+/// <param name="Hint">When the answer is one a known mistake leads to, a hint about that mistake. Never a mark.</param>
 public sealed record PracticeCheck(
-    bool Same, string Answer, IReadOnlyList<Line> Steps, Visual? Visual, IReadOnlyList<Line>? More);
+    bool Same, string Answer, IReadOnlyList<Line> Steps, Visual? Visual, IReadOnlyList<Line>? More, string? Hint = null);
 
 /// <summary>
 /// The skill map: the curriculum by grade, topic, and sub-topic, read from curriculum/math-il.json.
@@ -31,6 +43,7 @@ public sealed class Curriculum
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
     private readonly Dictionary<string, Subtopic> _subtopics;
+    private readonly Dictionary<string, int> _grades;
 
     /// <summary>One file per subject, mathematics first.</summary>
     public IReadOnlyList<CurriculumFile> Files { get; }
@@ -48,7 +61,19 @@ public sealed class Curriculum
             .ToList();
         _subtopics = Files.SelectMany(f => f.Grades).SelectMany(g => g.Topics).SelectMany(t => t.Subtopics)
             .ToDictionary(s => s.Id);
+        _grades = Files
+            .SelectMany(f => f.Grades.SelectMany(g => g.Topics.SelectMany(t => t.Subtopics.Select(s => (s.Id, g.Grade)))))
+            .ToDictionary(x => x.Id, x => x.Grade);
     }
+
+    /// <returns>Null when there is no such sub-topic.</returns>
+    public Subtopic? Find(string subtopicId) => _subtopics.GetValueOrDefault(subtopicId);
+
+    /// <returns>The grade a sub-topic belongs to, or null when there is no such sub-topic.</returns>
+    public int? GradeOf(string subtopicId) => _grades.TryGetValue(subtopicId, out var grade) ? grade : null;
+
+    /// <summary>The sub-topics a sub-topic builds on, in the order the curriculum file lists them.</summary>
+    public IReadOnlyList<string> Requires(string subtopicId) => Find(subtopicId)?.Requires ?? [];
 
     /// <summary>The curriculum files shipped with the application.</summary>
     public static Curriculum Load() => new(Path.Combine(AppContext.BaseDirectory, "curriculum"));
@@ -69,10 +94,28 @@ public sealed class Curriculum
             var question = QuestionBank.Make(subtopic.Generator, seed, story, easy);
             // An easy question says so in its id, so it is rebuilt as an easy one when its answer is checked.
             if (seen.Add(question.Ask.Text + question.Ask.Math))
-                questions.Add(new PracticeQuestion($"{subtopicId}:{seed}{(easy ? ":e" : "")}", question.Ask.Text, question.Ask.Math, question.Choices));
+                questions.Add(Handed(subtopicId, subtopic.Generator, seed, easy, question, Told(subtopic, story)));
         }
         return questions;
     }
+
+    /// <summary>One question made from a chosen seed, both as the app receives it and as code made it.</summary>
+    /// <returns>Null when the sub-topic does not exist or has no questions yet.</returns>
+    public (PracticeQuestion Handed, Question Made)? Make(string subtopicId, int seed, Story? story = null, bool easy = false)
+    {
+        if (!_subtopics.TryGetValue(subtopicId, out var subtopic) || subtopic.Generator is null)
+            return null;
+        var question = QuestionBank.Make(subtopic.Generator, seed, story, easy);
+        return (Handed(subtopicId, subtopic.Generator, seed, easy, question, Told(subtopic, story)), question);
+    }
+
+    // An easy question says so in its id, so it is rebuilt as an easy one when its answer is checked.
+    private static PracticeQuestion Handed(string subtopicId, string generator, int seed, bool easy, Question question, bool story) =>
+        new($"{subtopicId}:{seed}{(easy ? ":e" : "")}", question.Ask.Text, question.Ask.Math, question.Choices, question.Game, story,
+            question.Choices is null ? AnswerOptions.Around(question.Answer, seed) : null, MethodBank.For(generator));
+
+    private static bool Told(Subtopic subtopic, Story? story) =>
+        story is not null && QuestionBank.WithStory.Contains(subtopic.Generator!);
 
     public bool HasQuestions(string subtopicId) =>
         _subtopics.TryGetValue(subtopicId, out var subtopic) && subtopic.Generator is not null;
@@ -88,7 +131,10 @@ public sealed class Curriculum
             return null;
 
         var question = QuestionBank.Make(subtopic.Generator, seed, easy: easy);
-        var same = Rational.TryParse(answer, out var given) && given == question.Answer;
-        return new PracticeCheck(same, question.Answer.ToString(), question.Steps, question.Visual, question.More);
+        var read = Rational.TryParse(answer, out var given);
+        var same = read && given == question.Answer;
+        // A wrong answer that one known mistake leads to gets a hint about that mistake. Any other gets none.
+        var hint = read && !same ? question.Slips?.FirstOrDefault(s => s.Wrong == given)?.Hint : null;
+        return new PracticeCheck(same, question.Answer.ToString(), question.Steps, question.Visual, question.More, hint);
     }
 }

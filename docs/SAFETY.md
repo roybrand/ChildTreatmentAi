@@ -10,6 +10,14 @@ A tutor. It is not therapy, not a medical device, and not a substitute for a tea
 
 ## Rules for the tutor
 
+Added on 2026-12-27, for learners who find school hard because of worry, strain, or pace:
+
+- A pause is the learner's: it is reachable from every question, it has no timer, no count, and no score, and taking it loses nothing. The offer of a pause after two hard questions in a row is made once per set, in the same words to every learner, and never says why.
+- "Not clear to me yet" is an honest answer. It is never shown as wrong and never asks for an explanation.
+- The app keeps no timing and no measure of hesitation. A child is not watched while they think.
+- The search for where to start is not a test. It shows no verdict on a single question, no count of questions, and no grade. Its result names where to start and what the learner already has, never a gap in the learner.
+- No text a learner reads names anxiety, stress, a condition, or a level of ability.
+
 1. Code checks every number and every answer. A model never decides whether an answer is right.
 2. A model writes only the world around a hand-built game, and that text passes code checks and the safety review before a learner sees it. When either fails, a built-in world is used.
 3. Nothing is marked wrong, timed, or ranked. No streaks and no rewards that punish a bad day.

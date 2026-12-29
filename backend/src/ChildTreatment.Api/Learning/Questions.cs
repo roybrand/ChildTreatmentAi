@@ -83,16 +83,39 @@ public sealed record Story(string Place, IReadOnlyList<string> Things)
 /// <summary>One question. Every number in it, its answer, and its explanation are made by code.</summary>
 /// <param name="More">A second explanation, told another way, for a learner the first one did not reach.</param>
 /// <param name="Choices">When given, the learner picks one of these, and the answer is its place in the list, from 0.</param>
+/// <param name="Game">The numbers of a hands-on game that asks the same question, for the app to play:
+/// balance: Numbers[0]·x + Numbers[1] = Numbers[2], as boxes and single things on two pans.
+/// towers: one tower of blocks per number, levelled until all are the same height, which is the mean.</param>
+/// <param name="Slips">Common wrong answers to this question, each worked out by code from the same numbers the
+/// way the mistake would make it, with a hint about that one mistake.</param>
 public sealed record Question(
     Line Ask, Rational Answer, IReadOnlyList<Line> Steps, Visual? Visual = null, IReadOnlyList<Line>? More = null,
-    IReadOnlyList<string>? Choices = null);
+    IReadOnlyList<string>? Choices = null, Visual? Game = null, IReadOnlyList<Slip>? Slips = null);
+
+/// <summary>
+/// A known mistake: the wrong answer it leads to, and a hint about that step. The hint points to the step and
+/// does not give the answer. It speaks of the mistake, never of the learner, and fits a boy and a girl.
+/// </summary>
+public sealed record Slip(Rational Wrong, string Hint);
 
 /// <summary>
 /// A picture of the solution, as numbers for the app to draw. The drawing is the app's; what it shows
 /// is decided here, by code, from the same numbers as the answer.
 /// </summary>
 /// <param name="Kind">shelves: two shelves holding Numbers[0] and Numbers[1] groups of Numbers[2] things each.
-/// percent: Numbers[0] percent of Numbers[1] is Numbers[2].</param>
+/// percent: Numbers[0] percent of Numbers[1] is Numbers[2].
+/// square: (x + Numbers[0])² as a square cut into x², two rectangles of x by Numbers[0], and Numbers[0]².
+/// rectangle: Numbers[0]·(x + Numbers[1]) as a rectangle cut into Numbers[0] by x and Numbers[0] by Numbers[1].
+/// rows: Numbers[0] rows of Numbers[1] things, a times table.
+/// share: Numbers[0] things dealt out in rounds into Numbers[1] equal groups.
+/// groups: Numbers[0] things in Numbers[1] equal groups, of which the first Numbers[2] are lit.
+/// fraction-split: a bar in Numbers[1] parts, Numbers[0] filled, each part then cut into Numbers[2].
+/// fraction-compare: two bars, Numbers[0]/Numbers[1] and Numbers[2]/Numbers[3], in the order of the choices.
+/// fraction-add: a bar in Numbers[2] parts: Numbers[0] filled, then Numbers[1] more added, or taken away
+/// when Numbers[3] is 0.
+/// thermometer: from Numbers[0], Numbers[1] steps up.
+/// grid: a rectangle of Numbers[0] by Numbers[1] unit squares.
+/// triangle: a triangle with base Numbers[0] and height Numbers[1], as half of the rectangle around it.</param>
 /// <param name="Labels">Names for the parts of the picture, when it has named parts: the two sides of a share.</param>
 public sealed record Visual(string Kind, IReadOnlyList<int> Numbers, IReadOnlyList<string>? Labels = null);
 
@@ -144,15 +167,196 @@ public static class QuestionBank
     private static Question Q(string ask, string? math, Rational answer, params Line[] steps) =>
         new(new Line(ask, math), answer, steps);
 
+    /// <summary>
+    /// The slips of a question. A slip that would land on the right answer is dropped, and so are two slips
+    /// that land on the same wrong answer: a hint is given only when the answer can mean that one mistake.
+    /// </summary>
+    private static List<Slip> Slips(Rational answer, params (Rational? Wrong, string Hint)[] slips) =>
+        slips
+            .Where(s => s.Wrong is { } w && w != answer)
+            .Select(s => new Slip(s.Wrong!.Value, s.Hint))
+            .GroupBy(s => s.Wrong)
+            .Where(g => g.Count() == 1)
+            .Select(g => g.First())
+            .ToList();
+
+    /// <summary>A fraction, or nothing when its denominator would not be a positive number.</summary>
+    private static Rational? Frac(int numerator, int denominator) =>
+        denominator > 0 ? new Rational(numerator, denominator) : null;
+
+    /// <summary>A whole-number quotient, or nothing when it does not divide.</summary>
+    private static Rational? Whole(int numerator, int denominator) =>
+        denominator != 0 && numerator % denominator == 0 ? numerator / denominator : null;
+
     private static readonly Dictionary<string, Func<Random, Story?, Question>> Makers = new()
     {
+        // ---- Grades 3 and 4: the foundations that later grades stand on ----
+        ["add-subtract"] = (r, w) =>
+        {
+            var add = r.Next(2) == 0;
+            int a = R(r, 200, 780), b = R(r, 45, 199);
+            if (b % 10 == 0)
+                b++;
+            var tens = b - b % 10;
+            var ones = b % 10;
+            var sign = add ? "+" : M;
+            var middle = add ? a + tens : a - tens;
+            var end = add ? middle + ones : middle - ones;
+            return Q("חשבו.", $"{a} {sign} {b}", end,
+                new Line($"מפרקים את {b} ל-{tens} ול-{ones}. קודם {(add ? "מוסיפים" : "מחסרים")} {tens}.", $"{a} {sign} {tens} = {middle}"),
+                new Line($"ועכשיו {(add ? "מוסיפים" : "מחסרים")} {ones}.", $"{middle} {sign} {ones} = {end}"));
+        },
+        ["times-table"] = (r, w) =>
+        {
+            int a = R(r, 3, 10), b = R(r, 3, 10);
+            return Q("חשבו.", $"{a}·{b}", a * b,
+                new Line($"אפשר להתחיל ממכפלה שכבר מכירים: {a} פעמים {b - 1}.", $"{a}·{b - 1} = {a * (b - 1)}"),
+                new Line($"ועוד קבוצה אחת של {a}.", $"{a * (b - 1)} + {a} = {a * b}")) with
+            {
+                Visual = new Visual("rows", [b, a]),
+                Slips = Slips(a * b,
+                    (a + b, $"נראה שהמספרים חוברו. בכפל לוקחים {b} קבוצות, ובכל אחת {a}."),
+                    (a * (b - 1), $"קרוב מאוד: חסרה עוד קבוצה אחת של {a}."),
+                    (a * (b + 1), $"קרוב מאוד: יש כאן קבוצה אחת של {a} יותר מדי."),
+                    (b * (a - 1), $"קרוב מאוד: חסרה עוד קבוצה אחת של {b}."),
+                    (b * (a + 1), $"קרוב מאוד: יש כאן קבוצה אחת של {b} יותר מדי.")),
+            };
+        },
+        ["division-facts"] = (r, w) =>
+        {
+            int a = R(r, 2, 9), b = R(r, 2, 10);
+            return Q("חשבו.", $"{a * b} : {a}", b,
+                new Line($"חילוק הוא ההפך של כפל. שואלים: במה מכפילים את {a} כדי לקבל {a * b}?"),
+                new Line("מוצאים בלוח הכפל.", $"{a}·{b} = {a * b}"),
+                new Line("ולכן:", $"{a * b} : {a} = {b}")) with { Visual = new Visual("share", [a * b, a]) };
+        },
+        ["multiply-digits"] = (r, w) =>
+        {
+            int a = R(r, 12, 49), b = R(r, 2, 9);
+            if (a % 10 == 0)
+                a++;
+            var tens = a - a % 10;
+            var ones = a % 10;
+            return Q("חשבו.", $"{a}·{b}", a * b,
+                new Line($"מפרקים את {a} לעשרות ולאחדות.", $"{a} = {tens} + {ones}"),
+                new Line("מכפילים כל חלק בנפרד.", $"{tens}·{b} = {tens * b}"),
+                new Line("ועוד חלק אחד.", $"{ones}·{b} = {ones * b}"),
+                new Line("מחברים את שני החלקים.", $"{tens * b} + {ones * b} = {a * b}")) with
+            {
+                Slips = Slips(a * b,
+                    (tens * b + ones, $"נראה שהאחדות, {ones}, לא הוכפלו ב-{b}. מכפילים כל חלק, ואז מחברים."),
+                    (tens * b, $"חסר החלק של האחדות: גם {ones}·{b} נכנס לסכום."),
+                    (tens / 10 * b + ones * b, $"הספרה {tens / 10} עומדת במקום העשרות, אז היא {tens}. מכפילים את {tens} ב-{b}.")),
+            };
+        },
+        ["fraction-of-amount"] = (r, w) =>
+        {
+            int b = R(r, 2, 8), a = R(r, 1, b - 1), k = R(r, 2, 9);
+            var n = b * k;
+            // The number of groups that went is given after a colon, so no word has to agree with it.
+            return Q($"בכיתה {n} ילדים. מחלקים אותם ל-{b} קבוצות שוות. מספר הקבוצות שיצאו לטיול: {a}. כמה ילדים יצאו לטיול?", null, a * k,
+                new Line($"קודם מחלקים את {n} ל-{b} קבוצות שוות.", $"{n} : {b} = {k}"),
+                new Line("זה מספר הילדים בכל קבוצה. עכשיו מכפילים במספר הקבוצות שיצאו.", $"{a}·{k} = {a * k}")) with { Visual = new Visual("groups", [n, b, a]) };
+        },
+        ["compare-fractions"] = (r, w) =>
+        {
+            string first, second, why;
+            bool firstBigger;
+            if (r.Next(2) == 0)
+            {
+                // The same denominator: the parts are the same size, so more parts is more.
+                int d = R(r, 3, 12), x = R(r, 1, d - 1), y = R(r, 1, d - 1);
+                if (x == y)
+                    y = x == d - 1 ? x - 1 : x + 1;
+                first = $"{x}/{d}";
+                second = $"{y}/{d}";
+                firstBigger = x > y;
+                var (big, small) = firstBigger ? (x, y) : (y, x);
+                why = $"{big}/{d} > {small}/{d}";
+            }
+            else
+            {
+                // The same numerator: the more pieces the whole is cut into, the smaller each piece.
+                int n = R(r, 1, 3), d = R(r, 4, 10), e = R(r, 4, 10);
+                if (d == e)
+                    e = d + 1;
+                first = $"{n}/{d}";
+                second = $"{n}/{e}";
+                firstBigger = d < e;
+                var (big, small) = firstBigger ? (d, e) : (e, d);
+                why = $"{n}/{big} > {n}/{small}";
+            }
+            // The two choices are shown in a random order; the answer is the place of the bigger one.
+            var swap = r.Next(2) == 0;
+            List<string> choices = swap ? [second, first] : [first, second];
+            var answer = choices.IndexOf(firstBigger ? first : second);
+            var sameDenominator = first.Split('/')[1] == second.Split('/')[1];
+            return new Question(
+                new Line("איזה שבר גדול יותר?"), answer,
+                [
+                    new Line(sameDenominator
+                        ? "במכנה אותו מספר, כלומר החלקים באותו גודל. כשיש יותר חלקים, יש יותר."
+                        : "במונה אותו מספר. כשמחלקים לחלקים רבים יותר, כל חלק קטן יותר, ולכן השבר קטן יותר.", why),
+                ],
+                Choices: choices,
+                Visual: new Visual("fraction-compare", [.. choices.SelectMany(c => c.Split('/').Select(int.Parse))]));
+        },
+        ["fraction-add-subtract"] = (r, w) =>
+        {
+            int d = R(r, 2, 6), k = R(r, 1, 3);
+            var common = d * k;
+            var add = r.Next(2) == 0;
+            (int Num, int Den) x = (R(r, 1, d - 1), d), y = (R(r, 1, common - 1), common);
+            // A subtraction takes the smaller from the larger, so nothing falls below zero.
+            var cross = x.Num * y.Den - y.Num * x.Den;
+            if (!add && cross < 0)
+                (x, y) = (y, x);
+            if (!add && cross == 0)
+                add = true;
+
+            var sign = add ? "+" : M;
+            int xn = x.Num * (common / x.Den), yn = y.Num * (common / y.Den);
+            var total = add ? xn + yn : xn - yn;
+            var answer = new Rational(total, common);
+
+            var steps = new List<Line>();
+            foreach (var (num, den, expanded) in new[] { (x.Num, x.Den, xn), (y.Num, y.Den, yn) })
+            {
+                if (den != common)
+                    steps.Add(new Line($"כדי שיהיה מכנה משותף, מרחיבים את {num}/{den} כך שהמכנה יהיה {common}.",
+                        $"{num}/{den} = {expanded}/{common}"));
+            }
+            steps.Add(new Line(
+                add ? "המכנים שווים, אז מחברים את המונים. המכנה נשאר." : "המכנים שווים, אז מחסרים את המונים. המכנה נשאר.",
+                $"{xn}/{common} {sign} {yn}/{common} = {total}/{common}"));
+            if (answer.Numerator != total || answer.Denominator != common)
+                steps.Add(new Line("אם אפשר, מצמצמים.", $"{total}/{common} = {answer}"));
+            var verb = add ? "מחברים" : "מחסרים";
+            return Q("חשבו. אפשר לכתוב את התשובה כשבר.", $"{x.Num}/{x.Den} {sign} {y.Num}/{y.Den}", answer, [.. steps])
+                with
+                {
+                    Visual = new Visual("fraction-add", [xn, yn, common, add ? 1 : 0]),
+                    Slips = Slips(answer,
+                        (Frac(add ? x.Num + y.Num : x.Num - y.Num, add ? x.Den + y.Den : x.Den - y.Den),
+                            $"נראה ש{(add ? "חוברו" : "חוסרו")} גם המכנים. המכנה אומר לכמה חלקים חתכו את השלם, והוא נשאר. מביאים למכנה משותף, ו{verb} רק את המונים."),
+                        (Frac(add ? x.Num + y.Num : x.Num - y.Num, common),
+                            "המכנה המשותף נכון. כשמרחיבים שבר, כופלים גם את המונה באותו מספר שבו כפלו את המכנה.")),
+                };
+        },
+
         // ---- Grades 5 and 6 ----
         ["equivalent-fraction"] = (r, w) =>
         {
             int b = R(r, 2, 8), a = R(r, 1, b - 1), k = R(r, 2, 6);
             return Q("השלימו כך שיתקבלו שברים שווים. מהו x?", $"{a}/{b} = x/{b * k}", a * k,
                 new Line($"המכנה הוכפל ב-{k}.", $"{b}·{k} = {b * k}"),
-                new Line("כדי שהשבר יישאר שווה, מכפילים גם את המונה באותו מספר.", $"x = {a}·{k} = {a * k}"));
+                new Line("כדי שהשבר יישאר שווה, מכפילים גם את המונה באותו מספר.", $"x = {a}·{k} = {a * k}")) with
+            {
+                Visual = new Visual("fraction-split", [a, b, k]),
+                Slips = Slips(a * k,
+                    (a + (b * k - b), $"המכנה לא גדל בחיבור אלא בכפל: הוא הוכפל ב-{k}. את המונה כופלים באותו מספר."),
+                    (a, "המכנה השתנה, ולכן גם המונה משתנה, באותו כפל.")),
+            };
         },
 
         // ---- Grade 7 ----
@@ -208,7 +412,13 @@ public static class QuestionBank
                     ? $"מלבן שאורכו {a} ס\"מ ורוחבו {b} ס\"מ. מהו שטחו בסמ\"ר?"
                     : $"מכינים שלט מלבני ל{w.Place}: אורכו {a} ס\"מ ורוחבו {b} ס\"מ. מהו שטח השלט בסמ\"ר?",
                 null, a * b,
-                new Line("שטח מלבן הוא אורך כפול רוחב.", $"{a}·{b} = {a * b}"));
+                new Line("שטח מלבן הוא אורך כפול רוחב.", $"{a}·{b} = {a * b}")) with
+            {
+                Visual = new Visual("grid", [a, b]),
+                Slips = Slips(a * b,
+                    (2 * (a + b), "זה ההיקף, הדרך מסביב למלבן. השטח הוא כמה ריבועים של סנטימטר על סנטימטר ממלאים אותו: אורך כפול רוחב."),
+                    (a + b, "נראה שהאורך והרוחב חוברו. בשטח כופלים אותם.")),
+            };
         },
         ["box-volume"] = (r, w) =>
         {
@@ -238,16 +448,38 @@ public static class QuestionBank
                     : $"ב{w.Place} אורזים {w.Thing(a)} למשלוח: {a} קופסאות מלאות, ועוד {b} מחוץ לקופסאות, יחד {a * x + b}. כמה יש בכל קופסה? במשוואה, x הוא המספר בכל קופסה.",
                 $"{a}·x + {b} = {a * x + b}", x,
                 new Line($"מחסרים {b} משני האגפים.", $"{a}·x = {a * x}"),
-                new Line($"מחלקים את שני האגפים ב-{a}.", $"x = {x}"));
+                new Line($"מחלקים את שני האגפים ב-{a}.", $"x = {x}")) with
+            {
+                Game = new Visual("balance", [a, b, a * x + b]),
+                Slips = Slips(x,
+                    (a * x, $"חצי מהדרך: זה {a}·x. נשאר לחלק את שני האגפים ב-{a}."),
+                    (Whole(a * x + 2 * b, a), $"כדי לבטל את ה-{b}, מחסרים {b} משני האגפים, ולא מוסיפים."),
+                    // Dividing first, and only the right side: c : a, then taking b away.
+                    ((a * x + b) % a == 0 ? (a * x + b) / a - b : null,
+                        $"הסדר חשוב: קודם מחסרים {b} משני האגפים, ורק אחר כך מחלקים ב-{a}.")),
+            };
         },
         ["signed-add"] = (r, w) =>
         {
             int a = R(r, 2, 15), b = R(r, 2, 15);
             return Pick(r, 0, 1) == 0
                 ? Q("חשבו.", $"({M}{a}) + {b}", b - a,
-                    new Line($"על ציר המספרים: מתחילים ב-{M}{a} וזזים {b} צעדים ימינה.", $"({M}{a}) + {b} = {N(b - a)}"))
+                    new Line($"על ציר המספרים: מתחילים ב-{M}{a} וזזים {b} צעדים ימינה.", $"({M}{a}) + {b} = {N(b - a)}")) with
+                {
+                    Visual = new Visual("thermometer", [-a, b]),
+                    Slips = Slips(b - a,
+                        (a + b, $"נראה שהמינוס של {M}{a} נשמט. מתחילים מתחת לאפס, ב-{M}{a}."),
+                        (a - b, $"המספר נכון, והסימן לא. מתחילים ב-{M}{a}, זזים {b} צעדים ימינה, ובודקים אם עברו את האפס."),
+                        (-(a + b), $"כשמוסיפים {b}, זזים ימינה, לכיוון האפס, ולא שמאלה.")),
+                }
                 : Q("חשבו.", $"{a} {M} ({M}{b})", a + b,
-                    new Line("לחסר מספר שלילי זה כמו לחבר את המספר הנגדי לו.", $"{a} {M} ({M}{b}) = {a} + {b} = {a + b}"));
+                    new Line("לחסר מספר שלילי זה כמו לחבר את המספר הנגדי לו.", $"{a} {M} ({M}{b}) = {a} + {b} = {a + b}")) with
+                {
+                    Visual = new Visual("thermometer", [a, b]),
+                    Slips = Slips(a + b,
+                        (a - b, "לחסר מספר שלילי זה כמו להוסיף את המספר הנגדי לו: שני המינוסים יחד הם פלוס."),
+                        (-(a + b), $"המספר נכון, והסימן לא. לחסר מספר שלילי מוסיף, אז התוצאה גדולה מ-{a}.")),
+                };
         },
         ["signed-multiply"] = (r, w) =>
         {
@@ -262,7 +494,13 @@ public static class QuestionBank
         {
             int b = 2 * R(r, 2, 8), h = R(r, 3, 12);
             return Q($"במשולש, אורך צלע הוא {b} ס\"מ והגובה לצלע זו הוא {h} ס\"מ. מהו שטח המשולש בסמ\"ר?", null, b * h / 2,
-                new Line("שטח משולש הוא צלע כפול הגובה אליה, חלקי שתיים.", $"{b}·{h} : 2 = {b * h} : 2 = {b * h / 2}"));
+                new Line("שטח משולש הוא צלע כפול הגובה אליה, חלקי שתיים.", $"{b}·{h} : 2 = {b * h} : 2 = {b * h / 2}")) with
+            {
+                Visual = new Visual("triangle", [b, h]),
+                Slips = Slips(b * h / 2,
+                    (b * h, "זה השטח של המלבן שמסביב למשולש. המשולש הוא בדיוק חצי ממנו."),
+                    (b + h, "נראה שהצלע והגובה חוברו. בשטח כופלים אותם, ואז מחלקים בשתיים.")),
+            };
         },
         ["adjacent-angle"] = (r, w) =>
         {
@@ -377,8 +615,11 @@ public static class QuestionBank
         ["expand-brackets"] = (r, w) =>
         {
             int a = R(r, 2, 9), b = R(r, 2, 9);
+            // Told as the area of a rectangle, so "opening brackets" is something that can be seen.
             return Q("פותחים סוגריים. מהו המספר החופשי, זה שבלי x, בביטוי שמתקבל?", $"{a}·(x + {b})", a * b,
-                new Line("חוק הפילוג: מכפילים כל איבר שבסוגריים.", $"{a}·x + {a}·{b} = {a}·x + {a * b}"));
+                new Line($"{a}·(x + {b}) הוא שטח של מלבן: רוחבו {a}, ואורכו x + {b}.", $"{a}·(x + {b})"),
+                new Line($"חותכים את המלבן לשני חלקים: {a} על x, ו-{a} על {b}. זה חוק הפילוג.", $"{a}·x + {a}·{b}"),
+                new Line("החלק שבלי x הוא המספר החופשי.", $"{a}·{b} = {a * b}")) with { Visual = new Visual("rectangle", [a, b]) };
         },
         ["percent-of"] = (r, w) =>
         {
@@ -388,7 +629,15 @@ public static class QuestionBank
                     ? $"כמה הם {p}% מתוך {n}?"
                     : $"ב{w.Place} יש {n} {w.Thing(n / 20)}, ו-{p}% כבר נמכרו. כמה נמכרו?",
                 null, n * p / 100,
-                new Line("אחוז הוא חלק ממאה: מכפילים באחוז ומחלקים ב-100.", $"{n}·{p} : 100 = {n * p / 100}")) with { Visual = new Visual("percent", [p, n, n * p / 100]) };
+                new Line("אחוז הוא חלק ממאה: מכפילים באחוז ומחלקים ב-100.", $"{n}·{p} : 100 = {n * p / 100}")) with
+            {
+                Visual = new Visual("percent", [p, n, n * p / 100]),
+                Slips = Slips(n * p / 100,
+                    (n - n * p / 100, $"זה החלק שנשאר, {100 - p}%. השאלה שואלת על ה-{p}% עצמם."),
+                    (n * p, "עוד צעד אחד: מחלקים ב-100, כי אחוז הוא חלק ממאה."),
+                    (Whole(n, p), "כאן לא מחלקים באחוז. מכפילים באחוז, ואז מחלקים ב-100."),
+                    (p, $"{p} הוא האחוז עצמו. מחפשים כמה זה מתוך {n}.")),
+            };
         },
         ["percent-change"] = (r, w) =>
         {
@@ -422,7 +671,14 @@ public static class QuestionBank
                     : $"ב{w.Place} רשמו כמה {w.Thing(mean)} נמכרו בכל יום: {string.Join(", ", numbers)}. מה הממוצע ליום?",
                 null, mean,
                 new Line("מחברים את כל המספרים.", $"{string.Join(" + ", numbers)} = {numbers.Sum()}"),
-                new Line($"מחלקים במספר המספרים, {count}.", $"{numbers.Sum()} : {count} = {mean}"));
+                new Line($"מחלקים במספר המספרים, {count}.", $"{numbers.Sum()} : {count} = {mean}")) with
+            {
+                Game = new Visual("towers", numbers),
+                Slips = Slips(mean,
+                    (numbers.Sum(), $"זה הסכום של כל המספרים. הממוצע הוא הסכום מחולק במספר המספרים, {count}."),
+                    (Whole(numbers.Sum(), count - 1), "מחלקים במספר כל המספרים. כדאי לספור אותם שוב."),
+                    (Whole(numbers.Sum(), count + 1), "מחלקים במספר כל המספרים. כדאי לספור אותם שוב.")),
+            };
         },
         ["simple-probability"] = (r, w) =>
         {
@@ -487,9 +743,20 @@ public static class QuestionBank
         ["square-of-sum"] = (r, w) =>
         {
             int a = R(r, 1, 12);
+            // Told as the area of a square cut into four, so the formula is seen and not only remembered.
             return Q("פותחים סוגריים לפי נוסחת הכפל המקוצר. מהו המקדם של x?", $"(x + {a}){Sup(2)}", 2 * a,
-                new Line("ריבוע של סכום: ריבוע הראשון, ועוד פעמיים המכפלה, ועוד ריבוע השני.", $"(x + {a}){Sup(2)} = x{Sup(2)} + 2·{a}·x + {a}{Sup(2)}"),
-                new Line("המקדם של x:", $"2·{a} = {2 * a}"));
+                new Line($"(x + {a}){Sup(2)} הוא שטח של ריבוע שהצלע שלו x + {a}.", $"(x + {a}){Sup(2)} = (x + {a})·(x + {a})"),
+                new Line($"חותכים את הריבוע לארבעה חלקים: ריבוע x על x, שני מלבנים של x על {a}, וריבוע קטן {a} על {a}.",
+                    $"x{Sup(2)} + {a}·x + {a}·x + {a * a}"),
+                new Line("שני המלבנים שווים, ויחד הם פעמיים המכפלה.", $"{a}·x + {a}·x = {2 * a}·x"),
+                new Line("המקדם של x:", $"2·{a} = {2 * a}")) with
+            {
+                Visual = new Visual("square", [a]),
+                Slips = Slips(2 * a,
+                    (a, $"יש שני מלבנים של x על {a}, ושניהם נכנסים למקדם."),
+                    (a * a, "זה הריבוע הקטן, המספר שבלי x. מחפשים את המספר שליד x."),
+                    (0, $"נראה שהמלבנים שבאמצע נשכחו: (x + {a}){Sup(2)} הוא לא רק x{Sup(2)} + {a * a}.")),
+            };
         },
         ["parabola-vertex"] = (r, w) =>
         {

@@ -35,7 +35,14 @@ A child's difficulty has many possible causes. The app does not ask which, and h
 | Practice | First English words from the learner's world, in three circles that widen as the learner grows comfortable | Built |
 | Home | Named people of the learner's world who greet and ask, and a word of the day | Built |
 | Practice | English reading, and grammar set in the learner's world | Next |
-| Practice | Grades 1 to 4 and 10 to 12 | Later |
+| Practice | Foundations of grades 3 and 4: adding and subtracting to 1000, the times table, division facts, two-digit times one-digit, comparing fractions, a fraction of an amount. Adding and subtracting fractions in grade 5 | Built, our own grade placement, not read by a teacher |
+| Start | "Where do I start?" on any sub-topic that builds on others: a few unmarked questions that go back only where an answer did not hold, ending in a path and what the learner already has | Built |
+| Calm | A learner-started breathing pause with no timer, an honest "not clear to me yet" answer, and one gentle offer of a pause after two hard questions in a row | Built |
+| Reading | A question and its solution read aloud | Built for the browser. The phone app needs a plugin |
+| Practice | Grades 1, 2, and 10 to 12 | Later |
+| Practice | The learner finds the slip in a solution a person of their world made | Designed. See [TEACH_BACK.md](TEACH_BACK.md) |
+| Episodes | A few minutes of story in the learner's world, played as games with the hands: a balance for equations, towers for the mean, then the notebook form. Each one adds to the learner's own place, which only grows | One episode built |
+| Episodes | More games: a hundred grid for percent, shelves for ratio, rows for times tables, tiles for area, an elevator for negative numbers | Next |
 | Lessons | More game templates: a balance for equations, a hundred bar for percentages | Next |
 | Lessons | Hints and step-by-step explanations when a learner is stuck | Next |
 | Learner | The learner's own sign-in | Next |
@@ -59,6 +66,8 @@ The first lesson and the learning path are in [TUTOR_LESSONS.md](TUTOR_LESSONS.m
 
 AI tutors are a crowded field. This one is built from the experience of a child who did not fit school:
 
+- It finds where school was lost and rebuilds from there. A learner failing in grade 7 is walked back, without a label, to the skill that is missing in grade 3 to 5.
+- Calm is in the design: an honest "not clear to me yet", a pause the learner owns, one gentle offer of a break, and no measurement of how long a learner thinks.
 - Nothing is marked wrong, nothing is timed, nothing is ranked.
 - The lesson is in the learner's world, with a real link between that world and the idea, not a theme pasted on.
 - The mathematics is checked by code, so it is never wrong.

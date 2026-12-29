@@ -68,6 +68,7 @@ public static class FamilyEndpoints
                 weeklySummaries = await db.WeeklySummaries.OrderBy(s => s.CreatedAt).ToListAsync(),
                 lessons = await db.ChildLessons.OrderBy(l => l.CreatedAt).ToListAsync(),
                 practice = await db.PracticeRecords.OrderBy(p => p.CreatedAt).ToListAsync(),
+                episodes = await db.EpisodeCompletions.OrderBy(e => e.CreatedAt).ToListAsync(),
                 safetyEvents = await db.SafetyEvents.ToListAsync(),
             });
         });

@@ -12,7 +12,9 @@ class CrisisButton extends StatelessWidget {
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 8),
       child: TextButton.icon(
-        onPressed: () => Navigator.of(context).push(CrisisScreen.route()),
+        // Over the whole app, tabs included, so nothing else is in view and the automatic sign-out,
+        // which works on the app's own navigator, leaves it open.
+        onPressed: () => Navigator.of(context, rootNavigator: true).push(CrisisScreen.route()),
         icon: const Icon(Icons.support),
         label: const Text(Strings.crisisButton),
       ),

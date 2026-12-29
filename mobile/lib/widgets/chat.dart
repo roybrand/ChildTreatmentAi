@@ -41,7 +41,7 @@ class MessageBubble extends StatelessWidget {
               if (isCrisis) ...[
                 const SizedBox(height: 12),
                 FilledButton.icon(
-                  onPressed: () => Navigator.of(context).push(CrisisScreen.route()),
+                  onPressed: () => Navigator.of(context, rootNavigator: true).push(CrisisScreen.route()),
                   icon: const Icon(Icons.support),
                   label: const Text(Strings.crisisOpenScreen),
                 ),

@@ -45,6 +45,12 @@ Not yet covered: the browser's own history and password manager, and a parent wh
 - A teen's private notes are never sent to the LLM for parent-facing output.
 - The LLM provider must not retain or train on the data. Confirm the provider's terms before launch.
 
+## Reading aloud
+
+- Reading aloud uses the voices of the device or the browser. A voice on the device is used when there is one for the language.
+- Some browsers, such as Edge, also offer voices that run on the browser maker's servers. When the only Hebrew voice is one of those, the text being read is sent to that service. What is read is the text of a question, a step, or a line from a person of the learner's world. It holds no name of the learner and nothing from the profile.
+- To check before launch: whether this needs a line in the consent text.
+
 ## Storage and access
 
 - Encryption in transit and at rest, plus field-level encryption for sensitive free text.

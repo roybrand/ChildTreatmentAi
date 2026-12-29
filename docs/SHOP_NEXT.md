@@ -1,0 +1,103 @@
+# The shop: what to build next
+
+Status: plan, not built. Written 2026-12-28 for the next Claude session, after the first version of the learner's shop was built. Read this together with [STATUS.md](STATUS.md) (section "The learner's own shop") and [DECISIONS.md](DECISIONS.md) (entry "The learner runs a shop in their world").
+
+The founder's request, in their words: "if its beauty world i want to see a cosmetics store and the kid manages the customer sells, with problems relate to the kids world, more vibes animations that blow the mind, games that attract the child to open the app". The first version answers the core of this. The three steps below are what was recommended next, in order. Build them one at a time, and show the founder after each.
+
+## Rules that hold for everything here
+
+These come from [SAFETY.md](SAFETY.md), [LEARNING_NEEDS.md](LEARNING_NEEDS.md), and earlier decisions. Do not break them to make something more exciting.
+
+- **Code checks all mathematics.** Every number and every answer comes from the question generators in `backend/src/ChildTreatment.Api/Learning/Questions.cs`, through `Curriculum.Make`, and is checked with `POST /api/practice/check`. A shop scene only tells a question's own numbers as a story. Never compute an answer on the client.
+- **No model calls** without the founder's approval. The testing budget is $10 a month, $15 at most. Everything below is code only.
+- **Nothing is marked wrong, nothing is timed, no points, no streaks.** The till is the story's money for one day: it starts at 0 each day and is never kept, totalled over days, or compared. A customer who gets a wrong number waits.
+- **Hebrew that fits anyone.** Customers and staff speak in forms with no gender: "רוצה", "אפשר", "יש לי", past first person ("שילמתי"). Things from the world are "כאלה" with their emoji, because the model wrote their names and their gender is not known. `ShopTests.Customers_speak_in_forms_that_fit_anyone` checks this; extend its list when you add lines.
+- **Name the help, never the label.** The supports in `mobile/lib/widgets/supports.dart` must keep working in every new screen: read-aloud (`Support.readAloud`), choosing instead of typing (`question.options`), tools, a calm screen (`MediaQuery.disableAnimations`), and short sets.
+- **Motion respects a still screen.** Every animation must land at once when `MediaQuery.of(context).disableAnimations` is true, and repeating loops must stop when `Scene.animate` is false (tests set it to false).
+- **The repository is public.** Never put anything from `private/` into a committed file.
+- Update [STATUS.md](STATUS.md) and [DECISIONS.md](DECISIONS.md) after each step, as [CLAUDE.md](../CLAUDE.md) asks.
+
+## Where the shop lives now
+
+| Piece | File |
+| --- | --- |
+| A day: products, customers, request kinds by grade | `backend/src/ChildTreatment.Api/Learning/Shop.cs` (`Shop.Make`, `Shop.ProductsFor`, the `Requests` table) |
+| Endpoint | `GET /api/children/{id}/shop` in `Endpoints/AgentEndpoints.cs`; a finished day is `POST /episode/shop-day/done` (`Episodes.Known`) |
+| Backend tests | `backend/tests/ChildTreatment.Api.Tests/ShopTests.cs`: what a customer says gives exactly the checked answer, grades, till, wording |
+| Drawing | `mobile/lib/games/shop_stage.dart`: `ShopStage` (shutter, awning, lights, shelves, door with queue, counter, till, walking people, flights) and `ShopDoorCard` (the card on home) |
+| Screen | `mobile/lib/screens/shop_screen.dart`: the day, answers, hints, help conversation, end of day |
+| Models and API | `ShopDay`, `ShopCustomer`, `ShopProduct` in `mobile/lib/api/models.dart`; `ApiClient.shop` |
+| App tests | `mobile/test/widget_test.dart`: "a day in the shop…" and "choosing instead of typing works at the counter too"; the fake server's `shopDay` |
+| Pictures to look at | `mobile/test/look/shop_look_test.dart` |
+
+Animation building blocks are in `mobile/lib/games/motion.dart` (`Flight`, `FlightLayer`, `ArriveAfter`, `Flash`, `WriteOnText`, `CheerBanner`) and `mobile/lib/widgets/scene.dart` (`Scene`, `Bob`, `Character`, `Burst`). Figures are drawn in `mobile/lib/widgets/cartoon.dart` (`Cartoon`, `figureOf`). Sounds are `Sfx` in `mobile/lib/widgets/sfx.dart`.
+
+## Step 1: surprises in the day
+
+Each day should feel different. Add one surprise to some days, chosen by code on the server, so a child wants to see what today brings.
+
+- **A VIP customer.** A special guest (a figure with a crown or sunglasses drawn in `cartoon.dart`, a red carpet that rolls out over the floor of the stage, a spotlight) whose request is a two-step question. Use generators with two steps that fit a shop: `percent-change`, `linear-equation`, `ratio-share`.
+- **A party order.** A big order told over two or three customers in a row who come together: the first asks how many are needed, the next what it costs, the last how to pack it. Each is its own question and record. The bag on the counter grows into a big box.
+- **A delivery.** A courier brings a carton. Unpacking it onto the shelves is a division question (`division-facts`, `fraction-of-amount`). Products fly from the box onto the shelves with `Flight`.
+
+How to build it:
+
+1. Server: add an optional `Surprise` record to `ShopDay` (`Kind`: vip, party, delivery; `Says`: the opening line; the customers that belong to it, marked by index). In `Shop.Make`, pick at most one surprise per day by `random`, never on a learner's first day, and keep the grade rules. Write each line in forms that fit anyone.
+2. Tests in `ShopTests`: for every grade and many seeds, a surprise's questions are at or below the grade, what is said gives the checked answer (extend `FromSays` for any new kind), and the wording test covers the new lines.
+3. App: a short entrance when the surprise begins (the red carpet, the courier's cart), drawn in `ShopStage`. Land it at once on a still screen. Add the new strings to `mobile/lib/strings.dart`.
+4. App test: a fake day with each surprise, played to the end.
+
+## Step 2: decorate the shop with what it builds
+
+Today each finished day or episode adds a thing to the learner's place (`EpisodeCompletions`; `MyPlace` in `mobile/lib/widgets/my_place.dart`), and up to six stand on the counter. Let the learner choose where things go, so the shop becomes theirs.
+
+- After a day, the new thing appears with a choice of where to put it: the window, a shelf, the counter, beside the door. Things can be moved later, from a "לסדר את החנות" mode.
+- **No money is spent.** Things come only from finished days and episodes, as now. Never let the till buy anything: that would turn it into a score.
+- Store the arrangement on the server, per learner: a new entity (for example `ShopPlacement`: `ChildId`, `Thing` index, `Spot`), `IFamilyOwned`, with a migration (`dotnet ef migrations add ShopPlacements -o Data/Migrations --project backend/src/ChildTreatment.Api --no-build` after a build), and include it in the family export in `FamilyEndpoints.cs`.
+- Draw the placed things in `ShopStage` at their spots. The shelves keep room for the products the customers ask for.
+- Tests: the endpoint keeps only spots that exist and things the learner has; another family cannot read or write it (follow the family isolation tests that already exist).
+
+## Step 3: a mini-game for the last order of the day
+
+The day ends with a hands-on game, like the balance and towers in episodes (`mobile/lib/games/balance_game.dart`, `towers_game.dart`).
+
+- **Wrapping a gift box.** The learner measures a box on a grid and works out how much paper it needs: the rectangle area (`rectangle-area`) for young learners, the box's surface (`box-surface`) for grade 7. Dragging the paper to cover the faces shows the area being covered; the answer is still typed or chosen, and checked by the server.
+- Use the question's own numbers from `Question.Visual` or `Question.Ask.Math`, as `Shop.cs` does now, and add the game's numbers to the request like `Game` on balance questions.
+- Keep "show me" in the game, and count using it as being shown (`gotIt: false`), as the balance does.
+- App test: the game draws on a 412-pixel-wide phone with no overflow, with large text on (`Support.bigText`).
+
+## How to check each step
+
+```powershell
+# Backend: stop the API first, or the build cannot replace its file.
+Get-Process ChildTreatment.Api -ErrorAction SilentlyContinue | Stop-Process -Force
+dotnet test --nologo -v q
+
+# App: pub.dev may be unreachable from the work computer, so never fetch packages.
+cd mobile
+dart analyze lib test
+flutter test --no-pub
+flutter build web --no-pub          # catches errors only the web compiler sees, in *_web.dart files
+```
+
+Look at the result. `mobile/test/look/shop_look_test.dart` draws the shop with the computer's Hebrew and emoji fonts. Add a picture for each new state, then run:
+
+```powershell
+$env:LOOK = 1; flutter test --no-pub test/look --update-goldens
+```
+
+Open the pictures in `mobile/test/look/goldens/` (not committed) and check them before saying a step is done. Material icons show as squares in these pictures; that is the test font, not the app.
+
+Then run the app for the founder: the API with `dotnet run --project backend/src/ChildTreatment.Api` (the database container is `childtreatmentai-db-1`; start it with `docker start childtreatmentai-db-1` if the API cannot connect), and the app with `flutter run -d edge --no-pub`. Edge has Hebrew voices for read-aloud.
+
+## Line endings
+
+The edit tool sometimes writes CRLF into Dart files. Before replacing text with PowerShell, normalise:
+
+```powershell
+Get-ChildItem lib, test -Recurse -Filter *.dart | ForEach-Object { $c=[IO.File]::ReadAllText($_.FullName); if ($c.Contains("`r`n")) { [IO.File]::WriteAllText($_.FullName, $c.Replace("`r`n","`n"), [Text.UTF8Encoding]::new($false)) } }
+```
+
+## Report honestly
+
+Say what was seen (the pictures) and what was not (a phone, a child). No teacher or clinician has reviewed the shop's wording or difficulty yet; say so.

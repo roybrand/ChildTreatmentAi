@@ -14,8 +14,8 @@ public class CurriculumTests
     [Fact]
     public void Each_grade_adds_up_to_the_hours_the_ministry_gives_it()
     {
-        Assert.Equal([5, 6, 7, 8, 9], Curriculum.File.Grades.Select(g => g.Grade));
-        // Grades 7 to 9 were read from the Ministry's document with their hours. Grades 5 and 6 hold topic names only.
+        Assert.Equal([3, 4, 5, 6, 7, 8, 9], Curriculum.File.Grades.Select(g => g.Grade));
+        // Grades 7 to 9 were read from the Ministry's document with their hours. Grades 3 to 6 are foundations: no hours.
         foreach (var grade in Curriculum.File.Grades.Where(g => g.Grade >= 7))
         {
             Assert.Equal(150, grade.Hours);
@@ -192,6 +192,62 @@ public class CurriculumTests
             Assert.Contains(share.More!, l => l.Math is not null && l.Math.EndsWith($"= {share.Answer}"));
             Assert.Equal(2, share.Visual.Labels!.Count);
 
+            // A square cut into four: its pieces add up to the expanded square, and two rectangles make the answer.
+            var square = QuestionBank.Make("square-of-sum", seed);
+            var a = square.Visual!.Numbers[0];
+            Assert.Equal("square", square.Visual.Kind);
+            Assert.Equal(square.Answer, (Rational)(a + a));
+            Assert.Contains($"(x + {a})", square.Ask.Math);
+
+            // A rectangle cut into two: the piece with no x is the free number.
+            var rectangle = QuestionBank.Make("expand-brackets", seed);
+            var r = rectangle.Visual!.Numbers;
+            Assert.Equal("rectangle", rectangle.Visual.Kind);
+            Assert.Equal(rectangle.Answer, (Rational)(r[0] * r[1]));
+            Assert.Equal($"{r[0]}·(x + {r[1]})", rectangle.Ask.Math);
+
+            // Rows: the rows times the things in each are the product asked about.
+            var rows = QuestionBank.Make("times-table", seed);
+            Assert.Equal(rows.Answer, (Rational)(rows.Visual!.Numbers[0] * rows.Visual.Numbers[1]));
+
+            // Sharing: the things share out evenly, and each group holds the answer.
+            var dealt = QuestionBank.Make("division-facts", seed).Visual!.Numbers;
+            Assert.Equal(0, dealt[0] % dealt[1]);
+            Assert.Equal(QuestionBank.Make("division-facts", seed).Answer, (Rational)(dealt[0] / dealt[1]));
+
+            // Groups: the lit groups hold the answer.
+            var groups = QuestionBank.Make("fraction-of-amount", seed);
+            var g = groups.Visual!.Numbers;
+            Assert.Equal(0, g[0] % g[1]);
+            Assert.Equal(groups.Answer, (Rational)(g[2] * (g[0] / g[1])));
+
+            // Splitting the parts: the filled share is the same before and after, and gives the answer.
+            var split = QuestionBank.Make("equivalent-fraction", seed);
+            var f = split.Visual!.Numbers;
+            Assert.Equal(new Rational(f[0], f[1]), new Rational(f[0] * f[2], f[1] * f[2]));
+            Assert.Equal(split.Answer, (Rational)(f[0] * f[2]));
+
+            // Comparing: the bar of the chosen answer is the bigger one.
+            var compare = QuestionBank.Make("compare-fractions", seed);
+            var c = compare.Visual!.Numbers;
+            var bigger = c[0] * c[3] > c[2] * c[1] ? 0 : 1;
+            Assert.Equal((Rational)bigger, compare.Answer);
+
+            // Adding or taking away on one bar: what is filled at the end is the answer.
+            var add = QuestionBank.Make("fraction-add-subtract", seed);
+            var bar = add.Visual!.Numbers;
+            Assert.Equal(add.Answer, new Rational(bar[3] == 1 ? bar[0] + bar[1] : bar[0] - bar[1], bar[2]));
+
+            // The thermometer ends at the answer.
+            var thermometer = QuestionBank.Make("signed-add", seed);
+            Assert.Equal(thermometer.Answer, (Rational)(thermometer.Visual!.Numbers[0] + thermometer.Visual.Numbers[1]));
+
+            // Areas: a grid of unit squares, and a triangle as half the rectangle around it.
+            var grid = QuestionBank.Make("rectangle-area", seed);
+            Assert.Equal(grid.Answer, (Rational)(grid.Visual!.Numbers[0] * grid.Visual.Numbers[1]));
+            var triangle = QuestionBank.Make("triangle-area", seed);
+            Assert.Equal(triangle.Answer, (Rational)(triangle.Visual!.Numbers[0] * triangle.Visual.Numbers[1] / 2));
+
             // Percent: the part drawn is the percent of the whole.
             var percent = QuestionBank.Make("percent-of", seed);
             var p = percent.Visual!.Numbers;
@@ -257,6 +313,16 @@ public class CurriculumTests
         Assert.False(progress["got-better"].ComeBack);
         Assert.True(progress["got-worse"].ComeBack);
         Assert.Equal((5, 3), (progress["got-worse"].Tried, progress["got-worse"].GotIt));
+    }
+
+    [Fact]
+    public void A_question_says_whether_it_is_told_as_a_story_from_the_world()
+    {
+        var story = Story.From("סטודיו יופי", "בקבוקי לק, שמפו");
+        Assert.All(Curriculum.Questions("g8-percent-of", 3, new Random(1), story)!, q => Assert.True(q.Story));
+        Assert.All(Curriculum.Questions("g8-percent-of", 3, new Random(1))!, q => Assert.False(q.Story));
+        // A bare expression is never a story, even in a world.
+        Assert.All(Curriculum.Questions("g9-technique-product", 3, new Random(1), story)!, q => Assert.False(q.Story));
     }
 
     [Fact]

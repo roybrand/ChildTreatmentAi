@@ -1,0 +1,167 @@
+// Pictures of the shop, to look at, not to compare. They use the fonts of the Windows computer they run on,
+// so they are not part of the usual test run. To make them:
+//
+//     $env:LOOK = 1; flutter test --no-pub test/look --update-goldens
+//
+// The pictures are written to test/look/goldens/ and are not committed.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:child_treatment/api/api_client.dart';
+import 'package:child_treatment/api/models.dart';
+import 'package:child_treatment/api/token_store.dart';
+import 'package:child_treatment/games/shop_stage.dart';
+import 'package:child_treatment/screens/shop_screen.dart';
+import 'package:child_treatment/widgets/scene.dart';
+import 'package:child_treatment/widgets/sfx.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+final _look = Platform.environment.containsKey('LOOK');
+
+Future<void> _font(String family, List<String> files) async {
+  final loader = FontLoader(family);
+  for (final file in files) {
+    loader.addFont(File(file).readAsBytes().then((b) => ByteData.view(b.buffer)));
+  }
+  await loader.load();
+}
+
+final _world = LessonWorld.fromJson({
+  'world': 'סטודיו ללק',
+  'scene': '',
+  'request': '',
+  'ingredientA': {'name': 'ורוד', 'color': '#E85D9A'},
+  'ingredientB': {'name': 'לבן', 'color': '#FFFFFF'},
+  'smallLabel': '',
+  'bigLabel': '',
+  'resultWord': '',
+  'whyNeeded': '',
+  'emoji': '💅',
+  'decor': '💅💄✨🌸',
+});
+
+final _guide = WorldGuide.fromJson({
+  'people': [
+    {'name': 'מיכל', 'role': 'מנהלת הסטודיו', 'emoji': '👩'},
+  ],
+  'words': <dynamic>[],
+  'openCircle': 1,
+});
+
+final _day = {
+  'id': 'shop-day',
+  'place': 'סטודיו ללק',
+  'products': [
+    {'emoji': '💄', 'name': 'שפתון'},
+    {'emoji': '💅', 'name': 'לק'},
+    {'emoji': '🧴', 'name': 'קרם'},
+    {'emoji': '🪞', 'name': 'מראה'},
+  ],
+  'customers': [
+    for (final (i, face) in ['👩', '🧑', '👧', '👨', '👵'].indexed)
+      {
+        'kind': 'buy',
+        'asker': 'customer',
+        'face': face,
+        'says': 'אפשר 3 כאלה 💄? כל יחידה עולה 7 שקלים. כמה לשלם?',
+        'subtopicId': 'g3-times',
+        'question': {'id': 'shop-buy:$i:e', 'text': 'חשבו.', 'math': '3·7', 'options': ['20', '21', '22']},
+        'product': {'emoji': '💄', 'name': 'שפתון'},
+        'carry': 3,
+        'paid': 21,
+        'thanks': 'תודה רבה! 💖',
+      },
+  ],
+};
+
+ApiClient _api() {
+  final client = MockClient((request) async {
+    final path = request.url.path;
+    Object? body;
+    if (path.endsWith('/shop')) {
+      body = _day;
+    } else if (path.endsWith('/place')) {
+      body = {'built': 3};
+    } else if (path.endsWith('/done')) {
+      body = {'built': 4};
+    } else if (path.endsWith('/practice/check')) {
+      final answer = (jsonDecode(request.body) as Map<String, dynamic>)['answer'];
+      body = {
+        'same': answer == '21',
+        'answer': '21',
+        'steps': [
+          {'text': 'כופלים את מספר היחידות במחיר של כל אחת.', 'math': '3·7 = 21'},
+        ],
+        'hint': answer == '10' ? 'נראה שהמספרים חוברו. בכפל לוקחים 3 קבוצות, ובכל אחת 7.' : null,
+      };
+    } else {
+      return http.Response('', 204);
+    }
+    return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json; charset=utf-8'});
+  });
+  final tokens = MemoryTokenStore();
+  tokens.write(const Tokens(access: 'a', refresh: 'r'));
+  return ApiClient(baseUrl: 'http://test', tokens: tokens, httpClient: client);
+}
+
+Widget _app(Widget home) => MaterialApp(
+      debugShowCheckedModeBanner: false,
+      locale: const Locale('he'),
+      supportedLocales: const [Locale('he')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF3F7D7B)),
+        fontFamily: 'Look',
+        fontFamilyFallback: const ['LookEmoji'],
+      ),
+      home: home,
+    );
+
+void main() {
+  setUpAll(() async {
+    Scene.animate = false;
+    Sfx.muted = true;
+    await _font('Look', ['C:/Windows/Fonts/arial.ttf', 'C:/Windows/Fonts/arialbd.ttf']);
+    await _font('LookEmoji', ['C:/Windows/Fonts/seguiemj.ttf']);
+  });
+
+  testWidgets('the shop, as it looks', (tester) async {
+    tester.view.devicePixelRatio = 1.5;
+    tester.view.physicalSize = const Size(412 * 1.5, 1250 * 1.5);
+    addTearDown(tester.view.reset);
+    final child = Child.fromJson({'id': 'c1', 'nickname': 'נועה', 'birthYear': 2016, 'age': 10, 'mode': 'Child'});
+    await tester.pumpWidget(_app(ShopScreen(api: _api(), child: child, world: _world, guide: _guide)));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/shop_1_customer.png'));
+
+    await tester.enterText(find.byKey(const ValueKey('shop-answer')), '10');
+    await tester.tap(find.byKey(const ValueKey('shop-give')));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/shop_2_hint.png'));
+
+    await tester.enterText(find.byKey(const ValueKey('shop-answer')), '21');
+    await tester.tap(find.byKey(const ValueKey('shop-give')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 420));
+    await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/shop_3_flying.png'));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/shop_4_served.png'));
+  }, skip: !_look);
+
+  testWidgets('the way in, on home', (tester) async {
+    tester.view.devicePixelRatio = 1.5;
+    tester.view.physicalSize = const Size(412 * 1.5, 320 * 1.5);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(Scaffold(body: Padding(
+      padding: const EdgeInsets.all(12),
+      child: ShopDoorCard(world: _world, onOpen: () {}),
+    ))));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(ShopDoorCard), matchesGoldenFile('goldens/home_card.png'));
+  }, skip: !_look);
+}

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../api/models.dart';
 import 'cartoon.dart';
+import 'reading_text.dart';
 
 /// The learner's world as a backdrop: its two colours as a soft gradient, and the things that
 /// belong to it drifting slowly behind the content.
@@ -28,10 +29,15 @@ class _SceneState extends State<Scene> with SingleTickerProviderStateMixin {
   late final _drift = AnimationController(vsync: this, duration: const Duration(seconds: 24));
 
   @override
-  void initState() {
-    super.initState();
-    if (Scene.animate) {
-      _drift.repeat();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // A calm screen, or a device that asks for less motion, keeps the backdrop still.
+    if (Scene.animate && !MediaQuery.of(context).disableAnimations) {
+      if (!_drift.isAnimating) {
+        _drift.repeat();
+      }
+    } else {
+      _drift.stop();
     }
   }
 
@@ -139,10 +145,15 @@ class _BobState extends State<Bob> with SingleTickerProviderStateMixin {
   late final _bob = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
 
   @override
-  void initState() {
-    super.initState();
-    if (Scene.animate) {
-      _bob.repeat(reverse: true);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (Scene.animate && !MediaQuery.of(context).disableAnimations) {
+      if (!_bob.isAnimating) {
+        _bob.repeat(reverse: true);
+      }
+    } else {
+      _bob.stop();
+      _bob.value = 0;
     }
   }
 
@@ -236,7 +247,8 @@ class Character extends StatelessWidget {
               borderRadius: BorderRadius.circular(22),
               boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 14, offset: Offset(0, 4))],
             ),
-            child: Text(
+            // The word being read aloud lights up, and words of mathematics can be tapped for their meaning.
+            child: ReadingText(
               says,
               style: theme.textTheme.titleLarge?.copyWith(height: 1.5),
               textAlign: TextAlign.center,
@@ -280,7 +292,8 @@ class _BurstState extends State<Burst> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final symbols = widget.symbols.characters.toList();
-    if (symbols.isEmpty) {
+    // On a calm screen nothing bursts.
+    if (symbols.isEmpty || MediaQuery.of(context).disableAnimations) {
       return const SizedBox.shrink();
     }
     return IgnorePointer(

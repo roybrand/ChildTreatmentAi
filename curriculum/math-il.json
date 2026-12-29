@@ -1,5 +1,5 @@
 {
-  "_about": "The Israeli mathematics curriculum for grades 7 to 9, as a skill map. Topics, their order (rounds), and teaching hours are taken from the Ministry of Education's curriculum document. Sub-topics follow the document's own sub-headings where it has them; where a heading covers several skills we split it and named the parts ourselves, so a sub-topic title is not always the Ministry's wording. 'generator' names the code that makes questions for a sub-topic; null means no questions are built yet. English titles are our translation.",
+  "_about": "The Israeli mathematics curriculum for grades 7 to 9, as a skill map, with the foundations of grades 3 to 6 beneath it. Topics, their order (rounds), and teaching hours are taken from the Ministry of Education's curriculum document. Sub-topics follow the document's own sub-headings where it has them; where a heading covers several skills we split it and named the parts ourselves, so a sub-topic title is not always the Ministry's wording. 'generator' names the code that makes questions for a sub-topic; null means no questions are built yet. English titles are our translation. 'requires' lists the sub-topics a sub-topic builds on, in this grade or an earlier one; the gap finder walks back along them. Every 'requires' link is our judgement of what a learner needs first, and has not been read by a mathematics teacher.",
   "subject": "mathematics",
   "country": "IL",
   "source": {
@@ -13,9 +13,50 @@
     "publisher": "משרד החינוך",
     "url": "https://pop.education.gov.il/tchumey_daat/matmatika/yesodi/oraat-math/tohnit-limudim/",
     "read_on": "2026-10-04",
-    "note": "Grades 5 and 6 hold topic names only, from the Ministry's overview page. Their teaching hours and sub-topics were not read from the Ministry's per-grade documents, so hours are 0 and every sub-topic title is ours."
+    "note": "Grades 3 and 4 hold only the foundation skills that later grades stand on, written by us and not read from the Ministry's documents. Grades 5 and 6 hold topic names only, from the Ministry's overview page. Their teaching hours and sub-topics were not read from the Ministry's per-grade documents, so hours are 0 and every sub-topic title is ours."
   },
   "grades": [
+    {
+      "grade": 3,
+      "name": "כיתה ג",
+      "hours": 0,
+      "topics": [
+        {
+          "id": "g3-numbers", "domain": "number", "round": 1, "hours": 0,
+          "title": "חשבון בסיסי",
+          "title_en": "Basic arithmetic",
+          "subtopics": [
+            { "id": "g3-add-subtract", "title": "חיבור וחיסור עד 1000", "title_en": "Adding and subtracting up to 1000", "generator": "add-subtract" },
+            { "id": "g3-times", "title": "לוח הכפל", "title_en": "The times table", "generator": "times-table" },
+            { "id": "g3-division", "title": "חילוק כהפך של כפל", "title_en": "Division as the opposite of multiplication", "generator": "division-facts", "requires": ["g3-times"] }
+          ]
+        }
+      ]
+    },
+    {
+      "grade": 4,
+      "name": "כיתה ד",
+      "hours": 0,
+      "topics": [
+        {
+          "id": "g4-numbers", "domain": "number", "round": 1, "hours": 0,
+          "title": "כפל וחילוק",
+          "title_en": "Multiplication and division",
+          "subtopics": [
+            { "id": "g4-multiply", "title": "כפל מספר דו-ספרתי במספר חד-ספרתי", "title_en": "Two-digit times one-digit", "generator": "multiply-digits", "requires": ["g3-times"] }
+          ]
+        },
+        {
+          "id": "g4-fractions", "domain": "number", "round": 1, "hours": 0,
+          "title": "שברים",
+          "title_en": "Fractions",
+          "subtopics": [
+            { "id": "g4-fraction-compare", "title": "השוואת שברים", "title_en": "Comparing fractions", "generator": "compare-fractions" },
+            { "id": "g4-fraction-of-amount", "title": "שבר של כמות", "title_en": "A fraction of an amount", "generator": "fraction-of-amount", "requires": ["g3-division", "g3-times"] }
+          ]
+        }
+      ]
+    },
     {
       "grade": 5,
       "name": "כיתה ה",
@@ -26,7 +67,7 @@
           "title": "פעולות במספרים טבעיים",
           "title_en": "Operations with natural numbers",
           "subtopics": [
-            { "id": "g5-natural-order", "title": "סדר פעולות החשבון", "title_en": "Order of operations", "generator": "order-of-operations" }
+            { "id": "g5-natural-order", "title": "סדר פעולות החשבון", "title_en": "Order of operations", "generator": "order-of-operations", "requires": ["g3-add-subtract", "g3-times"] }
           ]
         },
         {
@@ -34,8 +75,8 @@
           "title": "שברים פשוטים ועשרוניים",
           "title_en": "Simple fractions and decimals",
           "subtopics": [
-            { "id": "g5-fractions-equal", "title": "שברים שווים: הרחבה וצמצום", "title_en": "Equal fractions: expanding and reducing", "generator": "equivalent-fraction", "lesson": "fractions-mixer-1" },
-            { "id": "g5-fractions-operations", "title": "חיבור וחיסור שברים", "title_en": "Adding and subtracting fractions", "generator": null },
+            { "id": "g5-fractions-equal", "title": "שברים שווים: הרחבה וצמצום", "title_en": "Equal fractions: expanding and reducing", "generator": "equivalent-fraction", "lesson": "fractions-mixer-1", "requires": ["g4-fraction-compare", "g3-times", "g3-division"] },
+            { "id": "g5-fractions-operations", "title": "חיבור וחיסור שברים", "title_en": "Adding and subtracting fractions", "generator": "fraction-add-subtract", "requires": ["g5-fractions-equal"] },
             { "id": "g5-decimals", "title": "שברים עשרוניים", "title_en": "Decimals", "generator": null }
           ]
         },
@@ -44,7 +85,7 @@
           "title": "חקר נתונים",
           "title_en": "Data investigation",
           "subtopics": [
-            { "id": "g5-data-mean", "title": "ממוצע", "title_en": "The mean", "generator": "mean" }
+            { "id": "g5-data-mean", "title": "ממוצע", "title_en": "The mean", "generator": "mean", "requires": ["g3-add-subtract", "g3-division"] }
           ]
         },
         {
@@ -52,8 +93,8 @@
           "title": "גאומטריה ומדידות",
           "title_en": "Geometry and measurement",
           "subtopics": [
-            { "id": "g5-geometry-rectangle", "title": "היקף ושטח מלבן", "title_en": "Perimeter and area of a rectangle", "generator": "rectangle-area" },
-            { "id": "g5-geometry-box", "title": "נפח תיבה", "title_en": "Volume of a box", "generator": "box-volume" }
+            { "id": "g5-geometry-rectangle", "title": "היקף ושטח מלבן", "title_en": "Perimeter and area of a rectangle", "generator": "rectangle-area", "requires": ["g3-add-subtract", "g4-multiply"] },
+            { "id": "g5-geometry-box", "title": "נפח תיבה", "title_en": "Volume of a box", "generator": "box-volume", "requires": ["g5-geometry-rectangle"] }
           ]
         }
       ]
@@ -68,7 +109,7 @@
           "title": "שברים פשוטים ועשרוניים",
           "title_en": "Simple fractions and decimals",
           "subtopics": [
-            { "id": "g6-fractions-equal", "title": "שברים שווים: הרחבה וצמצום", "title_en": "Equal fractions: expanding and reducing", "generator": "equivalent-fraction", "lesson": "fractions-mixer-1" },
+            { "id": "g6-fractions-equal", "title": "שברים שווים: הרחבה וצמצום", "title_en": "Equal fractions: expanding and reducing", "generator": "equivalent-fraction", "lesson": "fractions-mixer-1", "requires": ["g5-fractions-equal"] },
             { "id": "g6-fractions-operations", "title": "כפל וחילוק שברים", "title_en": "Multiplying and dividing fractions", "generator": null }
           ]
         },
@@ -77,7 +118,7 @@
           "title": "אחוזים",
           "title_en": "Percentages",
           "subtopics": [
-            { "id": "g6-percent-of", "title": "חישוב חלק מכמות באחוזים", "title_en": "A percentage of an amount", "generator": "percent-of" }
+            { "id": "g6-percent-of", "title": "חישוב חלק מכמות באחוזים", "title_en": "A percentage of an amount", "generator": "percent-of", "requires": ["g5-fractions-equal", "g4-fraction-of-amount"] }
           ]
         },
         {
@@ -85,7 +126,7 @@
           "title": "יחס",
           "title_en": "Ratio",
           "subtopics": [
-            { "id": "g6-ratio-share", "title": "חלוקה לפי יחס נתון", "title_en": "Sharing in a given ratio", "generator": "ratio-share" }
+            { "id": "g6-ratio-share", "title": "חלוקה לפי יחס נתון", "title_en": "Sharing in a given ratio", "generator": "ratio-share", "requires": ["g5-fractions-equal", "g3-division"] }
           ]
         },
         {
@@ -93,7 +134,7 @@
           "title": "קנה מידה",
           "title_en": "Scale",
           "subtopics": [
-            { "id": "g6-scale-map", "title": "קנה מידה במפה", "title_en": "Scale on a map", "generator": "scale" }
+            { "id": "g6-scale-map", "title": "קנה מידה במפה", "title_en": "Scale on a map", "generator": "scale", "requires": ["g6-ratio-share"] }
           ]
         },
         {
@@ -101,7 +142,7 @@
           "title": "חקר נתונים",
           "title_en": "Data investigation",
           "subtopics": [
-            { "id": "g6-data-mean", "title": "ממוצע", "title_en": "The mean", "generator": "mean" }
+            { "id": "g6-data-mean", "title": "ממוצע", "title_en": "The mean", "generator": "mean", "requires": ["g5-data-mean"] }
           ]
         },
         {
@@ -109,7 +150,7 @@
           "title": "מדידות",
           "title_en": "Measurement",
           "subtopics": [
-            { "id": "g6-measurement-triangle", "title": "שטח משולש", "title_en": "Area of a triangle", "generator": "triangle-area" }
+            { "id": "g6-measurement-triangle", "title": "שטח משולש", "title_en": "Area of a triangle", "generator": "triangle-area", "requires": ["g5-geometry-rectangle"] }
           ]
         }
       ]
@@ -124,9 +165,9 @@
           "title": "משתנים, ביטויים אלגבריים והכללה של תופעות מספריות",
           "title_en": "Variables, algebraic expressions, and generalising number patterns",
           "subtopics": [
-            { "id": "g7-expressions-variables", "title": "משתנים וביטויים אלגבריים", "title_en": "Variables and algebraic expressions", "generator": "sequence-term" },
-            { "id": "g7-expressions-substitute", "title": "הצבת מספרים בביטויים אלגבריים וחישוב ערכם", "title_en": "Substituting numbers into expressions", "generator": "substitute" },
-            { "id": "g7-expressions-like-terms", "title": "שוויון בין ביטויים אלגבריים, כינוס איברים דומים", "title_en": "Equal expressions, collecting like terms", "generator": "like-terms" }
+            { "id": "g7-expressions-variables", "title": "משתנים וביטויים אלגבריים", "title_en": "Variables and algebraic expressions", "generator": "sequence-term", "requires": ["g5-natural-order"] },
+            { "id": "g7-expressions-substitute", "title": "הצבת מספרים בביטויים אלגבריים וחישוב ערכם", "title_en": "Substituting numbers into expressions", "generator": "substitute", "requires": ["g5-natural-order"] },
+            { "id": "g7-expressions-like-terms", "title": "שוויון בין ביטויים אלגבריים, כינוס איברים דומים", "title_en": "Equal expressions, collecting like terms", "generator": "like-terms", "requires": ["g7-expressions-substitute"] }
           ]
         },
         {
@@ -134,9 +175,9 @@
           "title": "פעולות החשבון וחוקיהן, חזקות ושורשים ריבועיים",
           "title_en": "Arithmetic operations and their laws, powers and square roots",
           "subtopics": [
-            { "id": "g7-arithmetic-laws", "title": "חוקי החילוף, הקיבוץ והפילוג, סדר פעולות החשבון", "title_en": "Commutative, associative, distributive laws; order of operations", "generator": "order-of-operations" },
-            { "id": "g7-arithmetic-powers", "title": "חזקות עם מעריך טבעי", "title_en": "Powers with a natural exponent", "generator": "power" },
-            { "id": "g7-arithmetic-roots", "title": "שורשים ריבועיים", "title_en": "Square roots", "generator": "square-root" }
+            { "id": "g7-arithmetic-laws", "title": "חוקי החילוף, הקיבוץ והפילוג, סדר פעולות החשבון", "title_en": "Commutative, associative, distributive laws; order of operations", "generator": "order-of-operations", "requires": ["g5-natural-order"] },
+            { "id": "g7-arithmetic-powers", "title": "חזקות עם מעריך טבעי", "title_en": "Powers with a natural exponent", "generator": "power", "requires": ["g4-multiply"] },
+            { "id": "g7-arithmetic-roots", "title": "שורשים ריבועיים", "title_en": "Square roots", "generator": "square-root", "requires": ["g7-arithmetic-powers"] }
           ]
         },
         {
@@ -144,9 +185,9 @@
           "title": "מלבן, תיבה",
           "title_en": "Rectangle and box",
           "subtopics": [
-            { "id": "g7-rectangle-perimeter-area", "title": "היקף ושטח מלבן", "title_en": "Perimeter and area of a rectangle", "generator": "rectangle-area" },
-            { "id": "g7-box-volume", "title": "תיבה: נפח", "title_en": "Box: volume", "generator": "box-volume" },
-            { "id": "g7-box-surface", "title": "תיבה: שטח פנים ופריסה", "title_en": "Box: surface area and net", "generator": "box-surface" }
+            { "id": "g7-rectangle-perimeter-area", "title": "היקף ושטח מלבן", "title_en": "Perimeter and area of a rectangle", "generator": "rectangle-area", "requires": ["g5-geometry-rectangle"] },
+            { "id": "g7-box-volume", "title": "תיבה: נפח", "title_en": "Box: volume", "generator": "box-volume", "requires": ["g5-geometry-box"] },
+            { "id": "g7-box-surface", "title": "תיבה: שטח פנים ופריסה", "title_en": "Box: surface area and net", "generator": "box-surface", "requires": ["g7-rectangle-perimeter-area"] }
           ]
         },
         {
@@ -154,7 +195,7 @@
           "title": "פתרון משוואות ושאלות מילוליות",
           "title_en": "Solving equations and word problems",
           "subtopics": [
-            { "id": "g7-equations-solve", "title": "פתרון משוואות ממעלה ראשונה בנעלם אחד", "title_en": "Solving first-degree equations in one unknown", "generator": "linear-equation" },
+            { "id": "g7-equations-solve", "title": "פתרון משוואות ממעלה ראשונה בנעלם אחד", "title_en": "Solving first-degree equations in one unknown", "generator": "linear-equation", "requires": ["g7-expressions-substitute", "g3-division"] },
             { "id": "g7-equations-word", "title": "שאלות מילוליות שניתנות לפתרון באמצעות משוואות", "title_en": "Word problems solved with equations", "generator": null }
           ]
         },
@@ -164,8 +205,8 @@
           "title_en": "Negative and positive numbers, and zero",
           "subtopics": [
             { "id": "g7-signed-line", "title": "מספרים שליליים על ציר המספרים, סדר, מספרים נגדיים", "title_en": "Negative numbers on the number line, order, opposites", "generator": null },
-            { "id": "g7-signed-add", "title": "חיבור וחיסור במספרים מכוונים", "title_en": "Adding and subtracting signed numbers", "generator": "signed-add" },
-            { "id": "g7-signed-multiply", "title": "כפל וחילוק במספרים מכוונים", "title_en": "Multiplying and dividing signed numbers", "generator": "signed-multiply" },
+            { "id": "g7-signed-add", "title": "חיבור וחיסור במספרים מכוונים", "title_en": "Adding and subtracting signed numbers", "generator": "signed-add", "requires": ["g3-add-subtract"] },
+            { "id": "g7-signed-multiply", "title": "כפל וחילוק במספרים מכוונים", "title_en": "Multiplying and dividing signed numbers", "generator": "signed-multiply", "requires": ["g7-signed-add", "g3-times"] },
             { "id": "g7-signed-axes", "title": "מערכת צירים, סימון נקודות וקריאת נקודות", "title_en": "The coordinate system: plotting and reading points", "generator": null }
           ]
         },
@@ -174,7 +215,7 @@
           "title": "שטחים",
           "title_en": "Areas",
           "subtopics": [
-            { "id": "g7-areas-triangle", "title": "שטח משולש", "title_en": "Area of a triangle", "generator": "triangle-area" },
+            { "id": "g7-areas-triangle", "title": "שטח משולש", "title_en": "Area of a triangle", "generator": "triangle-area", "requires": ["g5-geometry-rectangle"] },
             { "id": "g7-areas-quadrilaterals", "title": "שטח מקבילית וטרפז", "title_en": "Area of a parallelogram and a trapezoid", "generator": null },
             { "id": "g7-areas-circle", "title": "היקף מעגל ושטח עיגול", "title_en": "Circumference and area of a circle", "generator": null }
           ]
@@ -195,7 +236,7 @@
           "title_en": "Introduction to functions",
           "subtopics": [
             { "id": "g7-functions-graphs", "title": "גרפים שימושיים: קריאה ושרטוט", "title_en": "Everyday graphs: reading and drawing", "generator": null },
-            { "id": "g7-functions-representations", "title": "ייצוגים שונים של פונקציה: מילולי, טבלה, גרף, ביטוי אלגברי", "title_en": "Representations of a function: words, table, graph, expression", "generator": "function-value" },
+            { "id": "g7-functions-representations", "title": "ייצוגים שונים של פונקציה: מילולי, טבלה, גרף, ביטוי אלגברי", "title_en": "Representations of a function: words, table, graph, expression", "generator": "function-value", "requires": ["g7-expressions-substitute"] },
             { "id": "g7-functions-change", "title": "עלייה וירידה, השתנות בקצב אחיד ולא אחיד", "title_en": "Increase and decrease; constant and changing rates", "generator": null }
           ]
         },
@@ -204,7 +245,7 @@
           "title": "משוואות ושאלות מילוליות",
           "title_en": "Equations and word problems",
           "subtopics": [
-            { "id": "g7-equations-both-sides", "title": "משוואות עם נעלם בשני האגפים", "title_en": "Equations with the unknown on both sides", "generator": "linear-equation-both-sides" },
+            { "id": "g7-equations-both-sides", "title": "משוואות עם נעלם בשני האגפים", "title_en": "Equations with the unknown on both sides", "generator": "linear-equation-both-sides", "requires": ["g7-equations-solve", "g7-expressions-like-terms"] },
             { "id": "g7-equations-word-linear", "title": "שאלות מילוליות בשילוב משוואות קוויות", "title_en": "Word problems with linear equations", "generator": null }
           ]
         },
@@ -213,7 +254,7 @@
           "title": "משולש ומנסרה משולשת",
           "title_en": "Triangle and triangular prism",
           "subtopics": [
-            { "id": "g7-triangle-angle-sum", "title": "סכום זוויות במשולש, במרובע ובמצולעים", "title_en": "Sum of the angles in a triangle, a quadrilateral, and polygons", "generator": "triangle-angle" },
+            { "id": "g7-triangle-angle-sum", "title": "סכום זוויות במשולש, במרובע ובמצולעים", "title_en": "Sum of the angles in a triangle, a quadrilateral, and polygons", "generator": "triangle-angle", "requires": ["g7-angles-adjacent"] },
             { "id": "g7-prism", "title": "מנסרה משולשת ישרה: שטח פנים, נפח, פריסה", "title_en": "Right triangular prism: surface area, volume, net", "generator": null }
           ]
         }
@@ -229,8 +270,8 @@
           "title": "פונקציה קווית, אי-שוויון",
           "title_en": "Linear function, inequality",
           "subtopics": [
-            { "id": "g8-linear-value", "title": "הפונקציה הקווית וייצוגיה", "title_en": "The linear function and its representations", "generator": "linear-value" },
-            { "id": "g8-linear-slope", "title": "קצב השתנות אחיד, שיפוע", "title_en": "Constant rate of change, slope", "generator": "slope" },
+            { "id": "g8-linear-value", "title": "הפונקציה הקווית וייצוגיה", "title_en": "The linear function and its representations", "generator": "linear-value", "requires": ["g7-functions-representations"] },
+            { "id": "g8-linear-slope", "title": "קצב השתנות אחיד, שיפוע", "title_en": "Constant rate of change, slope", "generator": "slope", "requires": ["g8-linear-value", "g7-signed-add"] },
             { "id": "g8-linear-phenomena", "title": "ייצוג תופעות באמצעות פונקציות קוויות", "title_en": "Describing situations with linear functions", "generator": null },
             { "id": "g8-inequality", "title": "אי-שוויון ממעלה ראשונה", "title_en": "First-degree inequality", "generator": null }
           ]
@@ -240,9 +281,9 @@
           "title": "יחס, פרופורציה וקנה מידה (כולל שימושים אלגבריים)",
           "title_en": "Ratio, proportion, and scale (with algebraic uses)",
           "subtopics": [
-            { "id": "g8-ratio-share", "title": "יחס וחלוקה לפי יחס נתון", "title_en": "Ratio, and sharing in a given ratio", "generator": "ratio-share" },
-            { "id": "g8-proportion", "title": "פרופורציה", "title_en": "Proportion", "generator": "proportion" },
-            { "id": "g8-scale", "title": "קנה מידה", "title_en": "Scale", "generator": "scale" }
+            { "id": "g8-ratio-share", "title": "יחס וחלוקה לפי יחס נתון", "title_en": "Ratio, and sharing in a given ratio", "generator": "ratio-share", "requires": ["g6-ratio-share"] },
+            { "id": "g8-proportion", "title": "פרופורציה", "title_en": "Proportion", "generator": "proportion", "requires": ["g6-ratio-share"] },
+            { "id": "g8-scale", "title": "קנה מידה", "title_en": "Scale", "generator": "scale", "requires": ["g6-scale-map"] }
           ]
         },
         {
@@ -251,7 +292,7 @@
           "title_en": "Congruent triangles, the median, and the isosceles triangle (pre-deductive)",
           "subtopics": [
             { "id": "g8-congruent-triangles", "title": "משולשים חופפים ומשפטי החפיפה", "title_en": "Congruent triangles and the congruence theorems", "generator": null },
-            { "id": "g8-isosceles", "title": "תיכון ומשולש שווה שוקיים", "title_en": "The median, and the isosceles triangle", "generator": "isosceles-angle" }
+            { "id": "g8-isosceles", "title": "תיכון ומשולש שווה שוקיים", "title_en": "The median, and the isosceles triangle", "generator": "isosceles-angle", "requires": ["g7-triangle-angle-sum"] }
           ]
         },
         {
@@ -259,9 +300,9 @@
           "title": "פתרון משוואות ממעלה ראשונה (העמקה), שאלות מילוליות מתאימות וטכניקה אלגברית",
           "title_en": "First-degree equations (in depth), word problems, and algebraic technique",
           "subtopics": [
-            { "id": "g8-equations-brackets", "title": "פתרון משוואות ממעלה ראשונה (העמקה)", "title_en": "Solving first-degree equations, in depth", "generator": "linear-equation-brackets" },
+            { "id": "g8-equations-brackets", "title": "פתרון משוואות ממעלה ראשונה (העמקה)", "title_en": "Solving first-degree equations, in depth", "generator": "linear-equation-brackets", "requires": ["g7-equations-both-sides"] },
             { "id": "g8-equations-word", "title": "שאלות מילוליות מתאימות", "title_en": "Matching word problems", "generator": null },
-            { "id": "g8-technique", "title": "טכניקה אלגברית: פתיחת סוגריים וכינוס", "title_en": "Algebraic technique: expanding brackets and collecting terms", "generator": "expand-brackets" }
+            { "id": "g8-technique", "title": "טכניקה אלגברית: פתיחת סוגריים וכינוס", "title_en": "Algebraic technique: expanding brackets and collecting terms", "generator": "expand-brackets", "requires": ["g7-expressions-like-terms", "g7-signed-multiply"] }
           ]
         },
         {
@@ -269,11 +310,11 @@
           "title": "אחוזים, סטטיסטיקה והסתברות (כולל שימושים אלגבריים)",
           "title_en": "Percentages, statistics, and probability (with algebraic uses)",
           "subtopics": [
-            { "id": "g8-percent-of", "title": "אחוזים: חישוב חלק מכמות", "title_en": "Percentages: a part of an amount", "generator": "percent-of" },
-            { "id": "g8-percent-change", "title": "אחוזים: התייקרות והוזלה", "title_en": "Percentages: price rises and discounts", "generator": "percent-change" },
+            { "id": "g8-percent-of", "title": "אחוזים: חישוב חלק מכמות", "title_en": "Percentages: a part of an amount", "generator": "percent-of", "requires": ["g6-percent-of"] },
+            { "id": "g8-percent-change", "title": "אחוזים: התייקרות והוזלה", "title_en": "Percentages: price rises and discounts", "generator": "percent-change", "requires": ["g8-percent-of"] },
             { "id": "g8-stats-data", "title": "איסוף נתונים וארגונם בדרכי ייצוג שונות", "title_en": "Collecting data and organising it in different representations", "generator": null },
-            { "id": "g8-stats-centre", "title": "מדדי מרכז: שכיח, חציון, ממוצע", "title_en": "Measures of centre: mode, median, mean", "generator": "mean" },
-            { "id": "g8-probability", "title": "הסתברות במצבים סימטריים", "title_en": "Probability in symmetric situations", "generator": "simple-probability" }
+            { "id": "g8-stats-centre", "title": "מדדי מרכז: שכיח, חציון, ממוצע", "title_en": "Measures of centre: mode, median, mean", "generator": "mean", "requires": ["g6-data-mean"] },
+            { "id": "g8-probability", "title": "הסתברות במצבים סימטריים", "title_en": "Probability in symmetric situations", "generator": "simple-probability", "requires": ["g5-fractions-equal"] }
           ]
         },
         {
@@ -281,7 +322,7 @@
           "title": "דמיון משולשים, דמיון מצולעים",
           "title_en": "Similar triangles and similar polygons",
           "subtopics": [
-            { "id": "g8-similar-side", "title": "משולשים דומים ומצולעים דומים", "title_en": "Similar triangles and similar polygons", "generator": "similar-side" }
+            { "id": "g8-similar-side", "title": "משולשים דומים ומצולעים דומים", "title_en": "Similar triangles and similar polygons", "generator": "similar-side", "requires": ["g8-proportion"] }
           ]
         },
         {
@@ -289,9 +330,9 @@
           "title": "מערכת משוואות של שתי משוואות מהמעלה הראשונה, ערך מוחלט ואי-שוויונות (העמקה)",
           "title_en": "Systems of two first-degree equations; absolute value and inequalities (in depth)",
           "subtopics": [
-            { "id": "g8-systems-solve", "title": "מערכת של שתי משוואות מהמעלה הראשונה", "title_en": "A system of two first-degree equations", "generator": "system" },
+            { "id": "g8-systems-solve", "title": "מערכת של שתי משוואות מהמעלה הראשונה", "title_en": "A system of two first-degree equations", "generator": "system", "requires": ["g8-equations-brackets"] },
             { "id": "g8-systems-word", "title": "שאלות מילוליות מתאימות", "title_en": "Matching word problems", "generator": null },
-            { "id": "g8-absolute", "title": "ערך מוחלט ואי-שוויונות (העמקה)", "title_en": "Absolute value and inequalities, in depth", "generator": "absolute-value" }
+            { "id": "g8-absolute", "title": "ערך מוחלט ואי-שוויונות (העמקה)", "title_en": "Absolute value and inequalities, in depth", "generator": "absolute-value", "requires": ["g7-signed-add"] }
           ]
         },
         {
@@ -307,7 +348,7 @@
           "title": "משפט פיתגורס במישור ובמרחב, גליל",
           "title_en": "The Pythagorean theorem in the plane and in space; the cylinder",
           "subtopics": [
-            { "id": "g8-pythagoras-plane", "title": "משפט פיתגורס במישור ובמרחב", "title_en": "The Pythagorean theorem in the plane and in space", "generator": "pythagoras" },
+            { "id": "g8-pythagoras-plane", "title": "משפט פיתגורס במישור ובמרחב", "title_en": "The Pythagorean theorem in the plane and in space", "generator": "pythagoras", "requires": ["g7-arithmetic-roots", "g7-arithmetic-powers"] },
             { "id": "g8-cylinder", "title": "גליל ישר: שטח פנים, שטח מעטפת, נפח, פריסה", "title_en": "Right cylinder: surface area, lateral area, volume, net", "generator": null }
           ]
         }
@@ -323,8 +364,8 @@
           "title": "חזקות ושורשים",
           "title_en": "Powers and roots",
           "subtopics": [
-            { "id": "g9-powers-natural", "title": "חזקות עם מעריך טבעי וחוקי חזקות", "title_en": "Powers with a natural exponent, and the laws of powers", "generator": "power-rule" },
-            { "id": "g9-powers-negative", "title": "מעריכים שהם אפס או מספרים שליליים שלמים", "title_en": "Zero and negative integer exponents", "generator": "negative-exponent" },
+            { "id": "g9-powers-natural", "title": "חזקות עם מעריך טבעי וחוקי חזקות", "title_en": "Powers with a natural exponent, and the laws of powers", "generator": "power-rule", "requires": ["g7-arithmetic-powers"] },
+            { "id": "g9-powers-negative", "title": "מעריכים שהם אפס או מספרים שליליים שלמים", "title_en": "Zero and negative integer exponents", "generator": "negative-exponent", "requires": ["g9-powers-natural"] },
             { "id": "g9-powers-roots", "title": "שורשים ריבועיים", "title_en": "Square roots", "generator": null }
           ]
         },
@@ -333,7 +374,7 @@
           "title": "הסתברות",
           "title_en": "Probability",
           "subtopics": [
-            { "id": "g9-probability-two-events", "title": "הסתברות של שני מאורעות, אי-תלות", "title_en": "Probability of two events; independence", "generator": "two-events" },
+            { "id": "g9-probability-two-events", "title": "הסתברות של שני מאורעות, אי-תלות", "title_en": "Probability of two events; independence", "generator": "two-events", "requires": ["g8-probability"] },
             { "id": "g9-probability-conditional", "title": "הסתברות מותנית", "title_en": "Conditional probability", "generator": null }
           ]
         },
@@ -342,7 +383,7 @@
           "title": "טכניקה אלגברית",
           "title_en": "Algebraic technique",
           "subtopics": [
-            { "id": "g9-technique-product", "title": "נוסחאות הכפל (מכפלת דו-איבר בדו-איבר)", "title_en": "Multiplication formulas (binomial times binomial)", "generator": "square-of-sum" },
+            { "id": "g9-technique-product", "title": "נוסחאות הכפל (מכפלת דו-איבר בדו-איבר)", "title_en": "Multiplication formulas (binomial times binomial)", "generator": "square-of-sum", "requires": ["g8-technique"] },
             { "id": "g9-technique-factor", "title": "פירוק לגורמים", "title_en": "Factoring", "generator": null },
             { "id": "g9-technique-fractions", "title": "שברים אלגבריים", "title_en": "Algebraic fractions", "generator": null }
           ]
@@ -352,8 +393,8 @@
           "title": "פונקציות ריבועיות",
           "title_en": "Quadratic functions",
           "subtopics": [
-            { "id": "g9-quadratic-representations", "title": "הפונקציה הריבועית וייצוגיה האלגבריים", "title_en": "The quadratic function and its algebraic forms", "generator": "parabola-vertex" },
-            { "id": "g9-quadratic-equations", "title": "פתרון משוואות ריבועיות ושאלות מילוליות", "title_en": "Solving quadratic equations, and word problems", "generator": "quadratic-root" },
+            { "id": "g9-quadratic-representations", "title": "הפונקציה הריבועית וייצוגיה האלגבריים", "title_en": "The quadratic function and its algebraic forms", "generator": "parabola-vertex", "requires": ["g8-technique", "g8-linear-value"] },
+            { "id": "g9-quadratic-equations", "title": "פתרון משוואות ריבועיות ושאלות מילוליות", "title_en": "Solving quadratic equations, and word problems", "generator": "quadratic-root", "requires": ["g9-technique-product", "g8-equations-brackets"] },
             { "id": "g9-quadratic-inequalities", "title": "אי-שוויונות ריבועיים", "title_en": "Quadratic inequalities", "generator": null }
           ]
         },
@@ -394,7 +435,7 @@
           "title": "מקבילית ותכנים נוספים שאפשר להוכיח באמצעות תכונותיה",
           "title_en": "The parallelogram, and what can be proved from its properties",
           "subtopics": [
-            { "id": "g9-parallelogram-angle", "title": "תכונות המקבילית", "title_en": "Properties of the parallelogram", "generator": "parallelogram-angle" },
+            { "id": "g9-parallelogram-angle", "title": "תכונות המקבילית", "title_en": "Properties of the parallelogram", "generator": "parallelogram-angle", "requires": ["g7-angles-adjacent"] },
             { "id": "g9-midsegment", "title": "קטע אמצעים במשולש ובטרפז", "title_en": "The midsegment of a triangle and of a trapezoid", "generator": "midsegment" }
           ]
         },

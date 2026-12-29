@@ -186,6 +186,10 @@ namespace ChildTreatment.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Supports")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.HasIndex("FamilyId");
@@ -228,6 +232,34 @@ namespace ChildTreatment.Api.Data.Migrations
                     b.HasIndex("ChildId", "CreatedAt");
 
                     b.ToTable("CoachingMessages");
+                });
+
+            modelBuilder.Entity("ChildTreatment.Api.Data.EpisodeCompletion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChildId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EpisodeId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("FamilyId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChildId");
+
+                    b.HasIndex("FamilyId");
+
+                    b.ToTable("EpisodeCompletions");
                 });
 
             modelBuilder.Entity("ChildTreatment.Api.Data.Family", b =>
@@ -632,6 +664,15 @@ namespace ChildTreatment.Api.Data.Migrations
                 });
 
             modelBuilder.Entity("ChildTreatment.Api.Data.CoachingMessage", b =>
+                {
+                    b.HasOne("ChildTreatment.Api.Data.Family", null)
+                        .WithMany()
+                        .HasForeignKey("FamilyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ChildTreatment.Api.Data.EpisodeCompletion", b =>
                 {
                     b.HasOne("ChildTreatment.Api.Data.Family", null)
                         .WithMany()

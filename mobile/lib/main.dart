@@ -15,8 +15,15 @@ import 'screens/crisis_screen.dart';
 import 'screens/home_screen.dart';
 import 'strings.dart';
 import 'widgets/crisis_button.dart';
+import 'widgets/supports.dart';
 
 void main() {
+  // The easy-to-read font is under the SIL Open Font License, which travels with the font.
+  if (readableFontBundled) {
+    LicenseRegistry.addLicense(() async* {
+      yield LicenseEntryWithLineBreaks(['Alef'], await rootBundle.loadString('assets/fonts/readable/OFL.txt'));
+    });
+  }
   final api = ApiClient(baseUrl: ApiClient.defaultBaseUrl, tokens: SecureTokenStore());
   runApp(ChildTreatmentApp(
     state: AppState(api),
@@ -105,6 +112,7 @@ class _ChildTreatmentAppState extends State<ChildTreatmentApp> {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF3F7D7B)),
+        scrollbarTheme: scrollbars,
       ),
       home: ListenableBuilder(
         listenable: widget.state,
@@ -135,6 +143,19 @@ class _ChildTreatmentAppState extends State<ChildTreatmentApp> {
     );
   }
 }
+
+/// Scroll bars that are always in view on a computer, wide enough to see and to drag, so it is clear that a
+/// page goes on below. On a phone the system shows its own while scrolling, and none of this applies.
+final scrollbars = ScrollbarThemeData(
+  thumbVisibility: const WidgetStatePropertyAll(true),
+  thickness: const WidgetStatePropertyAll(10),
+  radius: const Radius.circular(8),
+  thumbColor: WidgetStateProperty.resolveWith(
+    (states) => states.contains(WidgetState.dragged) || states.contains(WidgetState.hovered)
+        ? const Color(0xCC3F7D7B)
+        : const Color(0x883F7D7B),
+  ),
+);
 
 class _StartFailedScreen extends StatelessWidget {
   const _StartFailedScreen({required this.onRetry});

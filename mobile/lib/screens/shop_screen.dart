@@ -1,0 +1,652 @@
+import 'package:flutter/material.dart';
+
+import '../api/api_client.dart';
+import '../api/models.dart';
+import '../games/explain_dialogue.dart';
+import '../games/motion.dart';
+import '../games/shop_stage.dart';
+import '../games/tools_sheet.dart';
+import '../strings.dart';
+import '../widgets/calm_break.dart';
+import '../widgets/cartoon.dart';
+import '../widgets/crisis_button.dart';
+import '../widgets/errors.dart';
+import '../widgets/my_place.dart';
+import '../widgets/read_aloud_button.dart';
+import '../widgets/reading_text.dart';
+import '../widgets/responsive.dart';
+import '../widgets/scene.dart';
+import '../widgets/sfx.dart';
+import '../widgets/speaker.dart';
+import '../widgets/supports.dart';
+import '../widgets/trail.dart';
+
+/// A day in the learner's own shop, in their world.
+///
+/// The shutter rolls up, and customers come in through the door one at a time. Each asks for something that
+/// needs working out: what three of a thing cost, what is left on a gift card, a price after a discount. When
+/// the learner works it out, the things fly into the bag, coins fly into the till, and the customer leaves
+/// happy. Someone who works in the shop sometimes comes from the back with a question of the shop itself.
+///
+/// Every request is a question of the learner's grade, made and checked by the server. Nothing is marked
+/// wrong: a customer waits, and help is a conversation between two people of the shop. Nothing is timed.
+/// At the end of the day the till shows what came in, and the learner's place gains something.
+class ShopScreen extends StatefulWidget {
+  const ShopScreen({
+    super.key,
+    required this.api,
+    required this.child,
+    required this.world,
+    this.guide,
+    this.trail = const [],
+  });
+
+  final ApiClient api;
+  final Child child;
+  final LessonWorld? world;
+  final WorldGuide? guide;
+  final List<Crumb> trail;
+
+  static const listKey = ValueKey('shop-list');
+
+  @override
+  State<ShopScreen> createState() => _ShopScreenState();
+}
+
+class _ShopScreenState extends State<ShopScreen> {
+  final _answer = TextEditingController();
+  final _scroll = ScrollController();
+
+  ShopDay? _day;
+  int _turn = 0;
+  PracticeCheck? _check;
+  bool _solved = false;
+  bool _shown = false;
+  bool _showHow = false;
+  int _revealed = 1;
+  bool _busy = false;
+  int _till = 0;
+  int _built = 0;
+  bool _ended = false;
+  int? _builtAfter;
+  final _happy = <int>[];
+
+  @override
+  void initState() {
+    super.initState();
+    Support.current.addListener(_onSupports);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    Support.current.removeListener(_onSupports);
+    Speaker.stop();
+    _answer.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onSupports() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _day = null;
+      _turn = 0;
+      _till = 0;
+      _ended = false;
+      _builtAfter = null;
+      _happy.clear();
+      _reset();
+    });
+    try {
+      final day = await widget.api.shop(widget.child.id);
+      final built = await widget.api.place(widget.child.id).catchError((_) => 0);
+      if (mounted) {
+        setState(() {
+          _day = day;
+          _built = built;
+        });
+        _read(_customer.says);
+      }
+    } catch (e) {
+      if (mounted) {
+        showError(context, e);
+        Navigator.of(context).pop();
+      }
+    }
+  }
+
+  void _reset() {
+    _answer.clear();
+    _check = null;
+    _solved = false;
+    _shown = false;
+    _showHow = false;
+    _revealed = 1;
+  }
+
+  ShopCustomer get _customer => _day!.customers[_turn];
+
+  void _read(String text) {
+    if (Support.on(Support.readAloud)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          readLines([SpokenLine(text, 'he-IL')], context: context);
+        }
+      });
+    }
+  }
+
+  // ---- The people ----
+
+  /// Someone who works in the shop: the first person of the world, or the world's own figure.
+  Voice get _staff {
+    final world = widget.world?.world ?? '';
+    final people = widget.guide?.people ?? const <GuidePerson>[];
+    if (people.isEmpty) {
+      return Voice(figure: figureFor(world));
+    }
+    return Voice(figure: figureOf(world, 0, people.first.emoji), name: people.first.name);
+  }
+
+  Figure _figureOf(int turn) {
+    final customer = _day!.customers[turn];
+    // Customers are other people of the cast than the one who works here.
+    return customer.byHelper ? _staff.figure : figureOf('${widget.world?.world}', turn + 3, customer.face);
+  }
+
+  // ---- Serving ----
+
+  Future<void> _submit([String? chosen]) async {
+    final text = (chosen ?? _answer.text).trim();
+    if (text.isEmpty || _busy || _solved) {
+      return;
+    }
+    if (chosen != null) {
+      _answer.text = chosen;
+    }
+    setState(() => _busy = true);
+    try {
+      final check = await widget.api.checkAnswer(_customer.question.id, text);
+      if (!mounted) {
+        return;
+      }
+      setState(() => _check = check);
+      if (check.same) {
+        _serve();
+      } else if (check.hint != null && Support.on(Support.readAloud)) {
+        readLines([SpokenLine(check.hint!, 'he-IL')], context: context);
+      }
+    } catch (e) {
+      if (mounted) {
+        showError(context, e);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  void _serve() {
+    final customer = _customer;
+    setState(() {
+      _solved = true;
+      _till += customer.paid;
+      _happy.add(_turn);
+    });
+    Sfx.success();
+    _read(customer.thanks);
+    // Recorded like practice: got on their own unless they asked to be shown how.
+    widget.api.recordPractice(widget.child.id, customer.subtopicId, gotIt: !_shown).catchError((_) {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) {
+        return;
+      }
+      final end = _scroll.position.maxScrollExtent;
+      MediaQuery.of(context).disableAnimations
+          ? _scroll.jumpTo(end)
+          : _scroll.animateTo(end, duration: const Duration(milliseconds: 600), curve: Curves.easeOutCubic);
+    });
+  }
+
+  Future<void> _how() async {
+    _shown = true;
+    try {
+      final check = _check ?? await widget.api.checkAnswer(_customer.question.id, '');
+      if (mounted) {
+        setState(() {
+          _check = check;
+          _showHow = true;
+          _revealed = 1;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        showError(context, e);
+      }
+    }
+  }
+
+  Future<void> _nextCustomer() async {
+    final day = _day!;
+    if (_turn + 1 < day.customers.length) {
+      Sfx.pick();
+      setState(() {
+        _turn++;
+        _reset();
+      });
+      if (_scroll.hasClients) {
+        _scroll.jumpTo(0);
+      }
+      _read(_customer.says);
+      return;
+    }
+    setState(() => _ended = true);
+    if (_scroll.hasClients) {
+      _scroll.jumpTo(0);
+    }
+    Sfx.fanfare();
+    _read(Strings.shopDayEnd);
+    try {
+      final built = await widget.api.episodeDone(widget.child.id, day.id);
+      if (mounted) {
+        setState(() => _builtAfter = built);
+      }
+    } catch (_) {
+      // The end of the day is shown anyway.
+    }
+  }
+
+  // ---- Building the page ----
+
+  @override
+  Widget build(BuildContext context) {
+    final world = widget.world;
+    final themed = Theme.of(context).copyWith(
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: world == null ? const Color(0xFF3F7D7B) : Color(world.ingredientA.color),
+        brightness: Brightness.light,
+      ),
+    );
+    return Theme(
+      data: themed,
+      child: Builder(builder: (context) {
+        final day = _day;
+        final children = day == null
+            ? [
+                const SizedBox(height: 80),
+                const Center(child: CircularProgressIndicator()),
+                const SizedBox(height: 16),
+                Text(Strings.shopLoading, style: Theme.of(context).textTheme.titleMedium, textAlign: TextAlign.center),
+              ]
+            : _ended
+                ? _end(context, day)
+                : _counter(context, day);
+        return Scaffold(
+          extendBodyBehindAppBar: true,
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            title: Text(world?.world ?? Strings.shopCardTitle),
+            bottom: widget.trail.isEmpty ? null : TrailBar(widget.trail),
+            actions: [
+              IconButton(
+                tooltip: Sfx.muted ? Strings.soundOn : Strings.soundOff,
+                icon: Icon(Sfx.muted ? Icons.volume_off_outlined : Icons.volume_up_outlined),
+                onPressed: () => setState(() => Sfx.muted = !Sfx.muted),
+              ),
+              IconButton(
+                key: const ValueKey('calm-break'),
+                tooltip: Strings.breakLabel,
+                icon: const Icon(Icons.self_improvement),
+                onPressed: () => CalmBreakScreen.open(context),
+              ),
+              const CrisisButton(),
+            ],
+          ),
+          body: Scene(
+            world: world,
+            child: SafeArea(
+              child: CenteredListView(
+                key: ShopScreen.listKey,
+                controller: _scroll,
+                maxWidth: 640,
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                children: children,
+              ),
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _stage(ShopDay day, {required bool closed}) {
+    final customer = closed ? null : _customer;
+    return ShopStage(
+      key: const ValueKey('shop-stage'),
+      world: widget.world,
+      products: day.products,
+      turn: closed ? day.customers.length : _turn,
+      figure: customer == null ? null : _figureOf(_turn),
+      fromBack: customer?.byHelper ?? false,
+      highlight: customer?.product.emoji,
+      served: _solved,
+      waiting: [
+        for (var i = _turn + 1; i < day.customers.length; i++)
+          if (!day.customers[i].byHelper) _figureOf(i),
+      ],
+      till: _till,
+      paid: customer?.paid ?? 0,
+      carry: customer?.carry ?? 0,
+      built: _builtAfter ?? _built,
+      closed: closed,
+    );
+  }
+
+  List<Widget> _counter(BuildContext context, ShopDay day) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final customer = _customer;
+    final check = _check;
+    final choosing = Support.on(Support.chooseAnswers) && customer.question.options.isNotEmpty;
+    final staff = _staff;
+    final speaker = customer.byHelper ? staff : Voice(figure: _figureOf(_turn));
+
+    return [
+      _stage(day, closed: false),
+      const SizedBox(height: 10),
+      _Queue(day: day, turn: _turn, happy: _happy),
+      const SizedBox(height: 10),
+      if (_solved) Burst(symbols: '💖${widget.world?.decor ?? '✨'}🪙'),
+      // What the person at the counter says. Who it is, when they work here.
+      _Bubble(
+        key: ValueKey('says-$_turn-$_solved'),
+        label: customer.byHelper ? Strings.shopFromStaff(staff.name) : null,
+        text: _solved ? customer.thanks : customer.says,
+        product: customer.product,
+      ),
+      Center(child: ReadAloudButton(lines: [SpokenLine(_solved ? customer.thanks : customer.says, 'he-IL')])),
+      if (Support.on(Support.tools))
+        Center(
+          child: OutlinedButton.icon(
+            key: const ValueKey('open-tools'),
+            onPressed: () => openTools(context),
+            icon: const Text('🧮', style: TextStyle(fontSize: 18)),
+            label: const Text(Strings.toolsOpen),
+          ),
+        ),
+      const SizedBox(height: 12),
+      if (!_solved) ...[
+        if (choosing)
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (final option in customer.question.options)
+                FilledButton.tonal(
+                  key: ValueKey('shop-option-$option'),
+                  onPressed: _busy ? null : () => _submit(option),
+                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 18)),
+                  child: Text(option, textDirection: TextDirection.ltr, style: theme.textTheme.headlineSmall),
+                ),
+            ],
+          )
+        else
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const ValueKey('shop-answer'),
+                  controller: _answer,
+                  keyboardType: const TextInputType.numberWithOptions(signed: true, decimal: true),
+                  textAlign: TextAlign.center,
+                  textDirection: TextDirection.ltr,
+                  style: theme.textTheme.headlineSmall,
+                  decoration: InputDecoration(
+                    hintText: Strings.shopAnswerHint,
+                    filled: true,
+                    fillColor: scheme.surface,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
+                  ),
+                  onChanged: (_) => setState(() => _check = _showHow ? _check : null),
+                  onSubmitted: (_) => _submit(),
+                ),
+              ),
+              const SizedBox(width: 10),
+              FilledButton.icon(
+                key: const ValueKey('shop-give'),
+                onPressed: _busy ? null : _submit,
+                style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18)),
+                icon: const Icon(Icons.point_of_sale),
+                label: const Text(Strings.shopGive),
+              ),
+            ],
+          ),
+        if (check != null && !check.same && _answer.text.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(Strings.shopNotYet, style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
+          if (check.hint != null) ...[
+            const SizedBox(height: 8),
+            Card(
+              key: const ValueKey('slip-hint'),
+              color: scheme.secondaryContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('💡', style: TextStyle(fontSize: 20)),
+                    const SizedBox(width: 10),
+                    Expanded(child: ReadingText(check.hint!, style: theme.textTheme.bodyLarge)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+        if (!_showHow)
+          Center(
+            child: TextButton.icon(
+              key: const ValueKey('shop-how'),
+              onPressed: _how,
+              icon: const Icon(Icons.lightbulb_outline),
+              label: const Text(Strings.shopHow),
+            ),
+          ),
+      ],
+      // Help: whoever asked and someone of the shop talk it through, one step at a time.
+      if (_showHow && check != null && !_solved)
+        Card(
+          color: scheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: ExplainDialogue(
+              steps: check.steps,
+              answer: check.answer,
+              revealed: _revealed,
+              onNext: () => setState(() => _revealed++),
+              asker: speaker,
+              // A question of the shop is talked through with someone else who works here.
+              helper: customer.byHelper ? Voice(figure: figureOf('${widget.world?.world}', 1, '🧑')) : staff,
+            ),
+          ),
+        ),
+      if (_solved) ...[
+        CheerBanner(
+          key: const ValueKey('cheer'),
+          text: customer.paid > 0 ? Strings.shopPaid(customer.paid) : Strings.shopHelped,
+          symbol: '🪙',
+        ),
+        const SizedBox(height: 14),
+        Center(
+          child: FilledButton.icon(
+            key: const ValueKey('shop-next'),
+            onPressed: _nextCustomer,
+            style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16)),
+            icon: Icon(_turn + 1 < day.customers.length ? Icons.waving_hand_outlined : Icons.nightlight_round),
+            label: Text(_turn + 1 < day.customers.length ? Strings.shopNext : Strings.shopClose),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  List<Widget> _end(BuildContext context, ShopDay day) {
+    final theme = Theme.of(context);
+    return [
+      _stage(day, closed: true),
+      Burst(symbols: '🪙💖${widget.world?.decor ?? '✨'}'),
+      const SizedBox(height: 8),
+      Text(Strings.shopDayEnd, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
+      const SizedBox(height: 6),
+      Text(
+        Strings.shopDayTill(_till),
+        key: const ValueKey('day-till'),
+        style: theme.textTheme.titleLarge,
+        textAlign: TextAlign.center,
+      ),
+      Text(Strings.shopDayHappy(_happy.length), style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
+      if (_builtAfter != null) ...[
+        const SizedBox(height: 16),
+        Text(Strings.placeGrew, style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
+        const SizedBox(height: 8),
+        MyPlace(built: _builtAfter!, world: widget.world, fresh: true),
+        const SizedBox(height: 6),
+        Text(
+          Strings.placeForever,
+          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          textAlign: TextAlign.center,
+        ),
+      ],
+      const SizedBox(height: 24),
+      Center(
+        child: FilledButton.icon(
+          key: const ValueKey('shop-again'),
+          onPressed: _load,
+          style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16)),
+          icon: const Icon(Icons.storefront),
+          label: const Text(Strings.shopAgain),
+        ),
+      ),
+      const SizedBox(height: 6),
+      Center(child: TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text(Strings.episodeEnough))),
+    ];
+  }
+}
+
+/// A speech bubble under the counter, pointing up at whoever speaks, with the thing it is about.
+class _Bubble extends StatelessWidget {
+  const _Bubble({super.key, required this.text, required this.product, this.label});
+
+  final String text;
+  final ShopProduct product;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return ArriveAfter(
+      after: const Duration(milliseconds: 250),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(child: CustomPaint(size: const Size(28, 14), painter: _Tail(scheme.surface))),
+          Container(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 14, offset: Offset(0, 4))],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (label != null)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: BorderRadius.circular(10)),
+                      child: Text(label!, style: theme.textTheme.labelLarge),
+                    ),
+                  ),
+                ReadingText(text, style: theme.textTheme.titleLarge?.copyWith(height: 1.5), textAlign: TextAlign.center),
+                if (product.name.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Center(child: Chip(avatar: Text(product.emoji), label: Text(product.name))),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Tail extends CustomPainter {
+  const _Tail(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, size.height)
+        ..lineTo(size.width / 2, 0)
+        ..lineTo(size.width, size.height)
+        ..close(),
+      Paint()..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Tail old) => old.color != color;
+}
+
+/// The day's customers in a row: who was helped, who is at the counter, and who is still to come.
+class _Queue extends StatelessWidget {
+  const _Queue({required this.day, required this.turn, required this.happy});
+
+  final ShopDay day;
+  final int turn;
+  final List<int> happy;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: Strings.shopQueue(turn + 1, day.customers.length),
+      child: ExcludeSemantics(
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < day.customers.length; i++)
+              AnimatedContainer(
+                duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 300),
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: i == turn ? scheme.primaryContainer : scheme.surface.withValues(alpha: 0.8),
+                  border: Border.all(color: i == turn ? scheme.primary : scheme.outlineVariant, width: i == turn ? 2.5 : 1),
+                ),
+                child: Text(happy.contains(i) ? '💖' : day.customers[i].face, style: TextStyle(fontSize: i == turn ? 24 : 18)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
