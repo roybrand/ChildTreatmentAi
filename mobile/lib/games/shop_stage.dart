@@ -14,8 +14,8 @@ import 'motion.dart';
 /// its glass, and a counter with the till. The customer at the counter walks in through the door; when what
 /// they asked for is worked out, their things fly into the bag, coins fly into the till, and they leave happy.
 ///
-/// The shop also shows what the learner has built: one thing on the counter for each day and episode
-/// finished, up to a counter's worth. With less motion asked for, everything is in place at once.
+/// The shop also shows what the learner has earned: one thing for each day and episode finished, standing
+/// where the learner put it: in the window, over the door, at the end of a shelf, or on the counter. With less motion asked for, everything is in place at once.
 class ShopStage extends StatefulWidget {
   const ShopStage({
     super.key,
@@ -30,7 +30,10 @@ class ShopStage extends StatefulWidget {
     required this.till,
     required this.paid,
     required this.carry,
-    this.built = 0,
+    this.placed = const [],
+    this.arranging = false,
+    this.chosen,
+    this.onSpot,
     this.closed = false,
     this.surprise,
     this.part = 0,
@@ -63,8 +66,17 @@ class ShopStage extends StatefulWidget {
   final int paid;
   final int carry;
 
-  /// How many things the learner's place holds; some of them stand on the counter.
-  final int built;
+  /// The things the learner earned, and where each stands.
+  final List<PlacedThing> placed;
+
+  /// The shop while it is being arranged: open and quiet, with no till and no bag.
+  final bool arranging;
+
+  /// The thing being given a place, lit where it stands now.
+  final int? chosen;
+
+  /// Called with the spot touched in the picture. While it is given, spots with room are outlined.
+  final ValueChanged<String>? onSpot;
 
   /// The end of the day: the lights are on and the sky in the door is dark.
   final bool closed;
@@ -112,6 +124,9 @@ class _ShopStageState extends State<ShopStage> with TickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (widget.arranging) {
+      _shutter.value = 1;
+    }
     if (_still) {
       _shutter.value = 1;
       _walk.value = 1;
@@ -179,10 +194,88 @@ class _ShopStageState extends State<ShopStage> with TickerProviderStateMixin {
   Offset get _register => Offset(_w * 0.13, _counterTop - 6);
 
   static const _slot = 46.0;
+
+  /// The end of each shelf, kept for one of the learner's own things.
+  static const _shelfEnd = 28.0;
   static const _shelfY = [130.0, 190.0];
   double get _shelfLeft => _w * 0.04;
   double get _shelfRight => _w * 0.60;
-  int get _perShelf => math.max(2, ((_shelfRight - _shelfLeft) / _slot).floor());
+  int get _perShelf => math.max(2, ((_shelfRight - _shelfLeft - _shelfEnd) / _slot).floor());
+
+  /// The part of the stage each spot takes, and where the things in it stand.
+  Rect _spotRect(String spot) => switch (spot) {
+        'window' => _ShopPainter.window(_w),
+        'door' => Rect.fromLTRB(_w * 0.67, 74, _w * 0.95, 104),
+        'shelf' => Rect.fromLTRB(_shelfRight - _shelfEnd, _shelfY[0] - 34, _shelfRight + 4, _shelfY[1] + 2),
+        _ => Rect.fromLTRB(_w * 0.97 - 28 * PlacedThing.room['counter']!, _counterTop - 26, _w * 0.97, _counterTop + 6),
+      };
+
+  Offset _placeIn(String spot, int i) {
+    final rect = _spotRect(spot);
+    return switch (spot) {
+      'shelf' => Offset(rect.center.dx, _shelfY[i] - 14),
+      'counter' => Offset(rect.right - 28 * (i + 0.5), rect.center.dy),
+      _ => Offset(rect.left + rect.width * (i + 0.5) / PlacedThing.room[spot]!, rect.center.dy),
+    };
+  }
+
+  /// The learner's own things that stand in these spots, and, while arranging, the outlines to touch.
+  List<Widget> _own(Set<String> spots, double glow) {
+    final things = placeThings(widget.world);
+    return [
+      for (final spot in spots) ...[
+        for (final (i, p) in widget.placed.where((p) => p.spot == spot).take(PlacedThing.room[spot]!).indexed)
+          Positioned(
+            // Keyed by its place, so a thing that moves arrives there.
+            key: ValueKey('own-${p.thing}-$spot'),
+            left: _placeIn(spot, i).dx - 20,
+            top: _placeIn(spot, i).dy - 20,
+            width: 40,
+            height: 40,
+            child: IgnorePointer(
+              child: ArriveAfter(
+                child: Center(
+                  child: Container(
+                    decoration: p.thing == widget.chosen
+                        ? const BoxDecoration(
+                            shape: BoxShape.circle,
+                            boxShadow: [BoxShadow(color: Color(0xEEFFD54F), blurRadius: 14, spreadRadius: 4)],
+                          )
+                        : null,
+                    child: Text(
+                      things[p.thing % things.length],
+                      textScaler: TextScaler.noScaling,
+                      style: const TextStyle(fontSize: 22),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (widget.onSpot != null && PlacedThing.hasRoom(widget.placed, spot))
+          Positioned.fromRect(
+            key: ValueKey('touch-$spot'),
+            // A little more than the spot itself, to be easy to touch.
+            rect: _spotRect(spot).inflate(5),
+            child: Semantics(
+              button: true,
+              label: Strings.shopSpots[spot],
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => widget.onSpot!(spot),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    color: const Color(0xFFFFD54F).withValues(alpha: 0.18 + 0.14 * math.sin(glow * 2 * math.pi).abs()),
+                    border: Border.all(color: const Color(0xFFE0A100), width: 2.5),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ];
+  }
 
   List<String> get _slots {
     final things = widget.products.isEmpty ? const ['⭐'] : widget.products.map((p) => p.emoji).toList();
@@ -314,6 +407,8 @@ class _ShopStageState extends State<ShopStage> with TickerProviderStateMixin {
                           color: a,
                           gap: gaps.indexOf(i),
                         ),
+                      // What the learner put behind the counter, under any dimmed light.
+                      ..._own(const {'window', 'door', 'shelf'}, glow),
                       // The queue, seen through the glass of the door.
                       for (var i = 0; i < math.min(3, widget.waiting.length); i++)
                         Positioned(
@@ -356,10 +451,10 @@ class _ShopStageState extends State<ShopStage> with TickerProviderStateMixin {
                         bottom: 0,
                         child: CustomPaint(painter: _CounterPainter(a: a)),
                       ),
-                      // On the counter: the till, the bag, and what the learner has built.
-                      Positioned(left: _w * 0.03, top: _counterTop - 46, child: _Till(till: widget.till, color: a)),
+                      // On the counter: the till, the bag, and what the learner put there.
+                      if (!widget.arranging) Positioned(left: _w * 0.03, top: _counterTop - 46, child: _Till(till: widget.till, color: a)),
                       // For a party the bag grows with each part, into a box and then a wrapped gift.
-                      if (!_delivery)
+                      if (!_delivery && !widget.arranging)
                         Positioned(
                           key: const ValueKey('bag'),
                           left: _bag.dx - 50,
@@ -374,21 +469,7 @@ class _ShopStageState extends State<ShopStage> with TickerProviderStateMixin {
                             ),
                           ),
                         ),
-                      Positioned(
-                        left: _w * 0.60,
-                        right: _w * 0.03,
-                        top: _counterTop - 28,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            for (final thing in placeThings(world).take(math.min(widget.built, 6)))
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 2),
-                                child: Text(thing, style: const TextStyle(fontSize: 22)),
-                              ),
-                          ],
-                        ),
-                      ),
+                      ..._own(const {'counter'}, glow),
                       // On the floor in front of the counter: the red carpet, or the courier's cart.
                       if (vip)
                         Positioned(
@@ -710,6 +791,9 @@ class _ShopPainter extends CustomPainter {
   final bool closed;
   final double twinkle;
 
+  /// The glass of the window, under the shelves and over the till.
+  static Rect window(double w) => Rect.fromLTRB(w * 0.06, 212, w * 0.31, 250);
+
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
@@ -775,6 +859,23 @@ class _ShopPainter extends CustomPainter {
         );
       }
     }
+
+    // A window onto the street, with a sill for the learner's things.
+    final pane = window(w);
+    canvas.drawRRect(RRect.fromRectAndRadius(pane.inflate(4), const Radius.circular(8)), Paint()..color = const Color(0xFF8D6E63));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(pane, const Radius.circular(5)),
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: closed ? const [Color(0xFF1A2342), Color(0xFF3A3F7A)] : const [Color(0xFFBFE6FF), Color(0xFFEAF7FF)],
+        ).createShader(pane),
+    );
+    canvas.drawRRect(
+      RRect.fromLTRBR(pane.left - 8, pane.bottom, pane.right + 8, pane.bottom + 7, const Radius.circular(3)),
+      Paint()..color = const Color(0xFFB07A4F),
+    );
 
     // The door, with its glass and handle.
     final door = Rect.fromLTRB(w * 0.67, 100, w * 0.95, h - 60);

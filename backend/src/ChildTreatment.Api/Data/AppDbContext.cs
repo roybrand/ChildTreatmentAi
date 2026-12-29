@@ -31,6 +31,7 @@ public class AppDbContext(
     public DbSet<ChildLesson> ChildLessons => Set<ChildLesson>();
     public DbSet<PracticeRecord> PracticeRecords => Set<PracticeRecord>();
     public DbSet<EpisodeCompletion> EpisodeCompletions => Set<EpisodeCompletion>();
+    public DbSet<ShopPlacement> ShopPlacements => Set<ShopPlacement>();
 
     // Read by the query filters below on every query, so each request sees only its own family.
     private Guid CurrentFamilyId => currentFamily.FamilyId ?? Guid.Empty;
@@ -72,6 +73,7 @@ public class AppDbContext(
         builder.Entity<ChildLesson>().HasIndex(l => new { l.ChildId, l.LessonId }).IsUnique();
         builder.Entity<PracticeRecord>().HasIndex(p => new { p.ChildId, p.SubtopicId, p.CreatedAt });
         builder.Entity<EpisodeCompletion>().HasIndex(e => e.ChildId);
+        builder.Entity<ShopPlacement>().HasIndex(p => new { p.ChildId, p.Thing }).IsUnique();
     }
 
     // Builds: e => e.FamilyId == this.CurrentFamilyId

@@ -11,6 +11,7 @@ import 'package:child_treatment/api/api_client.dart';
 import 'package:child_treatment/api/models.dart';
 import 'package:child_treatment/api/token_store.dart';
 import 'package:child_treatment/games/shop_stage.dart';
+import 'package:child_treatment/screens/arrange_shop_screen.dart';
 import 'package:child_treatment/screens/shop_screen.dart';
 import 'package:child_treatment/widgets/scene.dart';
 import 'package:child_treatment/widgets/sfx.dart';
@@ -117,15 +118,21 @@ Map<String, dynamic> _dayWith(String kind) {
 }
 
 ApiClient _api([Map<String, dynamic>? day]) {
+  // A shop with every spot full but the window, and one thing in the cupboard.
+  const spots = ['counter', 'counter', 'counter', 'counter', 'window', 'window', 'door', 'door', 'door', 'shelf', 'shelf', 'cupboard'];
+  List<dynamic> places = [for (final (i, spot) in spots.indexed) {'thing': i, 'spot': spot}];
   final client = MockClient((request) async {
     final path = request.url.path;
     Object? body;
     if (path.endsWith('/shop')) {
       body = day ?? _day;
-    } else if (path.endsWith('/place')) {
-      body = {'built': 3};
+    } else if (path.endsWith('/shop/places')) {
+      if (request.method == 'PUT') {
+        places = jsonDecode(request.body) as List;
+      }
+      body = places;
     } else if (path.endsWith('/done')) {
-      body = {'built': 4};
+      body = {'built': places.length};
     } else if (path.endsWith('/practice/check')) {
       final answer = (jsonDecode(request.body) as Map<String, dynamic>)['answer'];
       body = {
@@ -229,6 +236,29 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     }, skip: !_look);
   }
+
+  testWidgets('arranging the shop, as it looks', (tester) async {
+    tester.view.devicePixelRatio = 1.5;
+    tester.view.physicalSize = const Size(412 * 1.5, 1050 * 1.5);
+    addTearDown(tester.view.reset);
+    final child = Child.fromJson({'id': 'c1', 'nickname': 'נועה', 'birthYear': 2016, 'age': 10, 'mode': 'Child'});
+    final day = {..._day, 'customers': [(_day['customers']! as List).first]};
+    await tester.pumpWidget(_app(ShopScreen(api: _api(day), child: child, world: _world, guide: _guide)));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('shop-answer')), '21');
+    await tester.tap(find.byKey(const ValueKey('shop-give')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('shop-next')));
+    await tester.tap(find.byKey(const ValueKey('shop-next')));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/arrange_1_new_thing.png'));
+    await tester.ensureVisible(find.byKey(const ValueKey('shop-arrange')));
+    await tester.tap(find.byKey(const ValueKey('shop-arrange')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('thing-11')));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(ArrangeShopScreen), matchesGoldenFile('goldens/arrange_2_mode.png'));
+  }, skip: !_look);
 
   testWidgets('the way in, on home', (tester) async {
     tester.view.devicePixelRatio = 1.5;

@@ -213,6 +213,16 @@ class ApiClient {
   Future<ShopDay> shop(String childId) async =>
       ShopDay.fromJson(await _send('GET', '/api/children/$childId/shop') as Map<String, dynamic>);
 
+  /// Where the things the learner earned stand in the shop.
+  Future<List<PlacedThing>> shopPlaces(String childId) async =>
+      _list(await _send('GET', '/api/children/$childId/shop/places'), PlacedThing.fromJson);
+
+  /// Arranges the shop, and returns what the server kept: only spots that exist, and only as much as they hold.
+  Future<List<PlacedThing>> arrangeShop(String childId, List<PlacedThing> placed) async => _list(
+        await _send('PUT', '/api/children/$childId/shop/places', body: [for (final p in placed) p.toJson()]),
+        PlacedThing.fromJson,
+      );
+
   /// Marks an episode finished, and returns how many things the learner's place now holds.
   Future<int> episodeDone(String childId, String episodeId) async {
     final json = await _send('POST', '/api/children/$childId/episode/$episodeId/done');

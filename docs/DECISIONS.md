@@ -2,6 +2,14 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2026-12-29: The learner arranges the shop with what they earned, and each spot holds only a few
+
+Things from finished days and episodes can stand in the window, over the door, at the end of a shelf, or on the counter, twelve in all. The rest wait in a cupboard. The till cannot buy anything.
+
+**Why:** choosing where things go makes the shop the learner's own. Limits keep the products the customers ask for easy to see, and keep the screen calm for a learner who is distracted by clutter. The cupboard means nothing is ever lost. Arranging is offered between customers and not during a question, so it does not pull attention from the work.
+
+**What changed from the plan:** "beside the door" became over the door, because there is no wall beside it on a phone. Decided by Claude; the founder can overrule it.
+
 ## 2026-12-29: Some days in the shop bring one surprise, and never the first day
 
 After a first finished day, about half of the days in the shop have a special guest, a party order in three parts, or a delivery. The server picks at most one. It takes the place of ordinary customers, so a day stays at five.

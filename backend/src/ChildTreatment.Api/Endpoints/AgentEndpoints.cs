@@ -273,6 +273,13 @@ public static class AgentEndpoints
             return Results.Ok(Shop.Make(curriculum, world, products, grade, Random.Shared, surprises: openedBefore));
         });
 
+        // Where the things the learner earned stand in the shop. Only finished days and episodes bring things.
+        child.MapGet("/shop/places", async (Guid childId, AppDbContext db, CancellationToken ct) =>
+            await ShopPlaces.GetAsync(db, childId, ct) is { } placed ? Results.Ok(placed) : Results.NotFound());
+
+        child.MapPut("/shop/places", async (Guid childId, List<PlacedThing> places, AppDbContext db, CancellationToken ct) =>
+            await ShopPlaces.SetAsync(db, childId, places, ct) is { } placed ? Results.Ok(placed) : Results.NotFound());
+
         // An episode was finished: the learner's place gains something. Nothing is ever taken away.
         child.MapPost("/episode/{episodeId}/done", async (
             Guid childId, string episodeId, AppDbContext db, TimeProvider time) =>

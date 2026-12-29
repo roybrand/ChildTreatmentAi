@@ -100,6 +100,12 @@ Asked for by the founder: the questions were dull and nothing pulled a learner a
     - Until it begins, a surprise shows only as ✨ in the row of customers
     - The explanation for a fraction of an amount spoke of children in a class, also when the question was about the shop. It now speaks of groups
     - 181 backend tests and 67 app tests pass, and the web build works. **Seen:** Claude looked at pictures of each surprise. It has not been seen on a phone or by a child, and no teacher or clinician has reviewed its wording or difficulty
+  - **Decorating the shop.** Step 2 of [SHOP_NEXT.md](SHOP_NEXT.md), built on 2026-12-29 with no model calls. The learner chooses where the things from finished days and episodes stand
+    - At the end of a day, "איפה לשים?" offers four spots: in the window (3 things), over the door (3), at the end of a shelf (2), on the counter (4). A full spot says so
+    - "לסדר את החנות" opens a page to move anything, with buttons or by touching the place in the picture. It is offered between customers and at the end of the day, never while someone waits. A thing can be put away in the cupboard and taken out again
+    - A thing nobody placed takes the first free spot, so shops from before this change are not empty. When all is full it waits in the cupboard
+    - Stored per learner in `ShopPlacement` (migration `ShopPlacements`), served by `GET` and `PUT /api/children/{id}/shop/places`, and included in the family export. The till has no part in it
+    - 186 backend tests and 69 app tests pass, and the web build works. The real API was run against a temporary Postgres database: the migration, moving things, the export, and refusing another family. **Seen:** Claude looked at pictures. It has not been seen on a phone or by a child
   - **The next levels of learning needs, one by one.** Asked for by the founder, in the order of [LEARNING_NEEDS.md](LEARNING_NEEDS.md), where each level says what was built.
     - Level 1: the supports page opens with a fixed list of things that may be true about learning, and marking one switches on the supports that fit
     - Level 2: the word being read aloud lights up, in the browser and through `flutter_tts`

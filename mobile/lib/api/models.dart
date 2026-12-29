@@ -555,6 +555,35 @@ class ShopCustomer {
       );
 }
 
+/// Where one of the things the learner earned stands in the shop. The server decides what is possible.
+class PlacedThing {
+  const PlacedThing({required this.thing, required this.spot});
+
+  /// Which thing, from 0, in the order they were earned.
+  final int thing;
+
+  /// One of [room], or [cupboard].
+  final String spot;
+
+  /// The spots and how many things each holds, as in ShopPlaces on the server.
+  static const room = {'window': 3, 'door': 3, 'shelf': 2, 'counter': 4};
+
+  /// Where a thing waits when it is not on show.
+  static const cupboard = 'cupboard';
+
+  static bool hasRoom(List<PlacedThing> placed, String spot) =>
+      spot == cupboard || placed.where((p) => p.spot == spot).length < (room[spot] ?? 0);
+
+  /// The same arrangement with one thing somewhere else.
+  static List<PlacedThing> moved(List<PlacedThing> placed, int thing, String spot) =>
+      [for (final p in placed) p.thing == thing ? PlacedThing(thing: thing, spot: spot) : p];
+
+  factory PlacedThing.fromJson(Map<String, dynamic> json) =>
+      PlacedThing(thing: json['thing'] as int, spot: json['spot'] as String);
+
+  Map<String, dynamic> toJson() => {'thing': thing, 'spot': spot};
+}
+
 /// Something that makes one day in the shop different: a special guest, a party, or a delivery.
 class ShopSurprise {
   const ShopSurprise({required this.kind, required this.says, required this.customers});

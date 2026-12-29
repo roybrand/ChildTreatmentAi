@@ -468,6 +468,20 @@ class Strings {
   static String shopDayTill(int shekels) => 'היום נכנסו לקופה $shekels שקלים 🪙';
   static String shopDayHappy(int customers) => '$customers יצאו מהחנות מרוצים 💖';
   static const shopAgain = 'עוד יום בחנות';
+  // Arranging the shop. The things are only pictures here, so no word has to agree with one.
+  static const shopArrange = 'לסדר את החנות';
+  static const shopArrangeHow = 'בוחרים משהו, ואז בוחרים לו מקום בחנות. תמיד אפשר לשנות.';
+  static const shopArrangeDone = 'חזרה לחנות';
+  static const shopSpots = {
+    'window': 'בחלון',
+    'door': 'מעל הדלת',
+    'shelf': 'על המדף',
+    'counter': 'על הדלפק',
+    'cupboard': 'בארון',
+  };
+  static String shopSpotFull(String spot) => '$spot (מלא)';
+  static String shopWhere(String thing) => 'איפה לשים? $thing';
+  static const shopAllFull = 'החנות מלאה, אז החדש מחכה בארון. אפשר לפנות לו מקום בסידור החנות.';
   static const shopVip = 'ביקור מיוחד';
   static String shopParty(int part, int of) => 'המסיבה: חלק $part מתוך $of';
   static const shopDelivery = 'המשלוח';

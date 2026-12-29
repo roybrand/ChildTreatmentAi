@@ -150,6 +150,9 @@ class FakeServer {
     ],
   };
 
+  /// Where the learner put the things they earned.
+  List<Map<String, dynamic>> places = [];
+
   /// How each request in the shop went: its sub-topic, and got it.
   final shopResults = <(String, bool)>[];
 
@@ -170,7 +173,8 @@ class FakeServer {
 
   Future<http.Response> _handle(http.Request request) async {
     final path = request.url.path;
-    final body = request.body.isEmpty ? null : jsonDecode(request.body) as Map<String, dynamic>;
+    final sent = request.body.isEmpty ? null : jsonDecode(request.body);
+    final body = sent is Map<String, dynamic> ? sent : null;
 
     if (path == '/auth/register') {
       return _json(200, null);
@@ -319,6 +323,16 @@ class FakeServer {
     }
     if (path.endsWith('/shop') && request.method == 'GET') {
       return _json(200, shopDay);
+    }
+    if (path.endsWith('/shop/places')) {
+      if (request.method == 'PUT') {
+        places = [for (final p in jsonDecode(request.body) as List) p as Map<String, dynamic>];
+      }
+      // As the server does: a thing with no place yet takes the first free one.
+      return _json(200, [
+        for (var i = 0; i < built; i++)
+          places.where((p) => p['thing'] == i).firstOrNull ?? {'thing': i, 'spot': i < 4 ? 'counter' : 'cupboard'},
+      ]);
     }
     if (path.endsWith('/episode/shop-day/done')) {
       built++;
@@ -1496,6 +1510,81 @@ void main() {
     expect(find.text(Strings.placeGrew), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  for (final large in [false, true]) {
+    testWidgets('the learner puts what the day brought where they like, and moves it later${large ? ', with large text' : ''}',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(412, 915);
+      addTearDown(tester.view.reset);
+      addTearDown(() => Support.current.value = {});
+      final server = await pumpApp(tester, ready: true, coaching: false);
+      server.built = 4;
+      server.shopDay['customers'] = [(server.shopDay['customers'] as List).first];
+      if (large) {
+        Support.current.value = {Support.bigText, Support.calm};
+      }
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('shop-open')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('shop-open')));
+      await tester.pumpAndSettle();
+      final list = find.descendant(of: find.byKey(ShopScreen.listKey), matching: find.byType(Scrollable)).first;
+      Future<void> tap(String key) async {
+        final target = find.byKey(ValueKey(key));
+        if (target.evaluate().isEmpty) {
+          await tester.scrollUntilVisible(target, 100, scrollable: list);
+        }
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      // While someone waits at the counter, nothing invites the learner away.
+      expect(find.byKey(const ValueKey('shop-arrange')), findsNothing);
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('shop-answer')), 100, scrollable: list);
+      await tester.enterText(find.byKey(const ValueKey('shop-answer')), '21');
+      await tap('shop-give');
+      await tap('shop-next');
+
+      // The day brought a fifth thing. The counter holds four, so it says it is full.
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('where-new')), 100, scrollable: list);
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('spot-counter')), 100, scrollable: list);
+      expect(find.text(Strings.shopSpotFull(Strings.shopSpots['counter']!)), findsOneWidget);
+      await tap('spot-counter');
+      expect(server.places, isEmpty);
+      await tap('spot-window');
+      expect(server.places[4], {'thing': 4, 'spot': 'window'});
+      expect(find.byKey(const ValueKey('own-4-window')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Later it is moved, by touching the place in the picture, and another is put away with a button.
+      await tap('shop-arrange');
+      expect(find.byKey(const ValueKey('touch-door')), findsNothing);
+      expect(find.byKey(const ValueKey('till')), findsNothing);
+      await tester.ensureVisible(find.byKey(const ValueKey('thing-4')));
+      await tap('thing-4');
+      await tap('touch-door');
+      expect(server.places[4], {'thing': 4, 'spot': 'door'});
+      expect(find.byKey(const ValueKey('own-4-door')), findsOneWidget);
+      await tap('thing-0');
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('spot-cupboard')), 100, scrollable: find.byType(Scrollable).first);
+      await tap('spot-cupboard');
+      expect(server.places[0], {'thing': 0, 'spot': 'cupboard'});
+      expect(tester.takeException(), isNull);
+
+      // The shop behind is arranged too, and the till was never touched.
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('arrange-done')), 100, scrollable: find.byType(Scrollable).first);
+      await tap('arrange-done');
+      await tester.drag(list, const Offset(0, 2000));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('own-4-door')), findsOneWidget);
+      expect(find.byKey(const ValueKey('own-0-counter')), findsNothing);
+      expect(find.text('₪ 21'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   // A day with each surprise after an ordinary first customer, played to the end.
   for (final (kind, says, asker, count, mark) in [

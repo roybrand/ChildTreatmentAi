@@ -19,9 +19,11 @@ import '../widgets/reading_text.dart';
 import '../widgets/responsive.dart';
 import '../widgets/scene.dart';
 import '../widgets/sfx.dart';
+import '../widgets/shop_spots.dart';
 import '../widgets/speaker.dart';
 import '../widgets/supports.dart';
 import '../widgets/trail.dart';
+import 'arrange_shop_screen.dart';
 
 /// A day in the learner's own shop, in their world.
 ///
@@ -33,7 +35,8 @@ import '../widgets/trail.dart';
 ///
 /// Every request is a question of the learner's grade, made and checked by the server. Nothing is marked
 /// wrong: a customer waits, and help is a conversation between two people of the shop. Nothing is timed.
-/// At the end of the day the till shows what came in, and the learner's place gains something.
+/// At the end of the day the till shows what came in, and the learner's place gains something, which they put
+/// where they like in the shop. The till never buys anything.
 class ShopScreen extends StatefulWidget {
   const ShopScreen({
     super.key,
@@ -69,7 +72,8 @@ class _ShopScreenState extends State<ShopScreen> {
   int _revealed = 1;
   bool _busy = false;
   int _till = 0;
-  int _built = 0;
+  List<PlacedThing> _placed = const [];
+  bool _moving = false;
   bool _ended = false;
   int? _builtAfter;
   final _happy = <int>[];
@@ -108,11 +112,11 @@ class _ShopScreenState extends State<ShopScreen> {
     });
     try {
       final day = await widget.api.shop(widget.child.id);
-      final built = await widget.api.place(widget.child.id).catchError((_) => 0);
+      final placed = await widget.api.shopPlaces(widget.child.id).catchError((_) => <PlacedThing>[]);
       if (mounted) {
         setState(() {
           _day = day;
-          _built = built;
+          _placed = placed;
         });
         _read(_customer.says);
       }
@@ -306,13 +310,82 @@ class _ShopScreenState extends State<ShopScreen> {
     _read(Strings.shopDayEnd);
     try {
       final built = await widget.api.episodeDone(widget.child.id, day.id);
+      final placed = await widget.api.shopPlaces(widget.child.id).catchError((_) => _placed);
       if (mounted) {
-        setState(() => _builtAfter = built);
+        setState(() {
+          _builtAfter = built;
+          _placed = placed;
+        });
       }
     } catch (_) {
       // The end of the day is shown anyway.
     }
   }
+
+  // ---- Arranging the shop ----
+
+  /// What today brought, once it has a place among the others.
+  int? get _newThing {
+    final built = _builtAfter;
+    return built != null && _placed.any((p) => p.thing == built - 1) ? built - 1 : null;
+  }
+
+  Future<void> _putNew(String spot) async {
+    if (_moving) {
+      return;
+    }
+    setState(() => _moving = true);
+    try {
+      final placed = await widget.api.arrangeShop(widget.child.id, PlacedThing.moved(_placed, _newThing!, spot));
+      if (mounted) {
+        Sfx.pick();
+        setState(() => _placed = placed);
+        // The picture is above the buttons: bring it back into view, so the move is seen.
+        if (_scroll.hasClients) {
+          MediaQuery.of(context).disableAnimations
+              ? _scroll.jumpTo(0)
+              : _scroll.animateTo(0, duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        showError(context, e);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _moving = false);
+      }
+    }
+  }
+
+  Widget _arrangeButton(BuildContext context) => Center(
+        child: TextButton.icon(
+          key: const ValueKey('shop-arrange'),
+          onPressed: () {
+            final theme = Theme.of(context);
+            Speaker.stop();
+            Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => Theme(
+                data: theme,
+                child: ArrangeShopScreen(
+                  api: widget.api,
+                  child: widget.child,
+                  world: widget.world,
+                  products: _day!.products,
+                  placed: _placed,
+                  onPlaced: (placed) {
+                    if (mounted) {
+                      setState(() => _placed = placed);
+                    }
+                  },
+                ),
+              ),
+            ));
+          },
+          icon: const Text('🪄', style: TextStyle(fontSize: 18)),
+          label: const Text(Strings.shopArrange),
+        ),
+      );
 
   // ---- Building the page ----
 
@@ -404,7 +477,8 @@ class _ShopScreenState extends State<ShopScreen> {
       till: _till,
       paid: customer?.paid ?? 0,
       carry: customer?.carry ?? 0,
-      built: _builtAfter ?? _built,
+      placed: _placed,
+      chosen: closed && _newThing != null ? _newThing : null,
       closed: closed,
     );
   }
@@ -565,6 +639,11 @@ class _ShopScreenState extends State<ShopScreen> {
             label: Text(_turn + 1 < day.customers.length ? Strings.shopNext : Strings.shopClose),
           ),
         ),
+        // Between customers, so it does not pull away from someone who is waiting.
+        if (_placed.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          _arrangeButton(context),
+        ],
       ],
     ];
   }
@@ -588,6 +667,22 @@ class _ShopScreenState extends State<ShopScreen> {
         const SizedBox(height: 16),
         Text(Strings.placeGrew, style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
         const SizedBox(height: 8),
+        if (_newThing case final thing?) ...[
+          Text(
+            Strings.shopWhere(placeThings(widget.world)[thing % placeThings(widget.world).length]),
+            key: const ValueKey('where-new'),
+            style: theme.textTheme.titleLarge,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          if (PlacedThing.room.keys.every((spot) => !PlacedThing.hasRoom(_placed, spot)) &&
+              _placed.any((p) => p.thing == thing && p.spot == PlacedThing.cupboard))
+            Text(Strings.shopAllFull, style: theme.textTheme.bodyLarge, textAlign: TextAlign.center)
+          else
+            SpotButtons(placed: _placed, thing: thing, onPick: _moving ? null : _putNew),
+          _arrangeButton(context),
+          const SizedBox(height: 8),
+        ],
         MyPlace(built: _builtAfter!, world: widget.world, fresh: true),
         const SizedBox(height: 6),
         Text(

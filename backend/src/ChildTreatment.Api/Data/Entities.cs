@@ -203,6 +203,19 @@ public class EpisodeCompletion : IFamilyOwned
     public DateTimeOffset CreatedAt { get; set; }
 }
 
+/// <summary>
+/// Where a thing the learner earned stands in their shop. The thing is its place in the order they were earned,
+/// one for each <see cref="EpisodeCompletion"/>.
+/// </summary>
+public class ShopPlacement : IFamilyOwned
+{
+    public Guid Id { get; set; }
+    public Guid FamilyId { get; set; }
+    public Guid ChildId { get; set; }
+    public int Thing { get; set; }
+    public string Spot { get; set; } = "";
+}
+
 // Stored as numbers: add new values at the end only.
 public enum SafetySource
 {
