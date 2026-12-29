@@ -136,7 +136,7 @@ ApiClient _api([Map<String, dynamic>? day]) {
     } else if (path.endsWith('/practice/check')) {
       final answer = (jsonDecode(request.body) as Map<String, dynamic>)['answer'];
       body = {
-        'same': answer == '21',
+        'same': answer == '21' || answer == '52',
         'answer': '21',
         'steps': [
           {'text': 'כופלים את מספר היחידות במחיר של כל אחת.', 'math': '3·7 = 21'},
@@ -259,6 +259,42 @@ void main() {
     await tester.pumpAndSettle();
     await expectLater(find.byType(ArrangeShopScreen), matchesGoldenFile('goldens/arrange_2_mode.png'));
   }, skip: !_look);
+
+  for (final (name, says, sizes, answer) in [
+    ('lid', 'אפשר לעטוף 💄 במתנה? אורך המכסה 7 ס"מ ורוחב המכסה 3 ס"מ. כמה סמ"ר של נייר לגזור למכסה?', [7, 3], '21'),
+    ('box', 'אפשר לעטוף 💄 במתנה? מידות הקופסה: 4 ס"מ, 3 ס"מ ו-2 ס"מ. כמה סמ"ר של נייר מכסים את כל הקופסה, בלי חפיפות?', [4, 3, 2], '52'),
+  ]) {
+    testWidgets('a gift to wrap, as it looks: $name', (tester) async {
+      tester.view.devicePixelRatio = 1.5;
+      tester.view.physicalSize = const Size(412 * 1.5, 1450 * 1.5);
+      addTearDown(tester.view.reset);
+      final child = Child.fromJson({'id': 'c1', 'nickname': 'נועה', 'birthYear': 2016, 'age': 10, 'mode': 'Child'});
+      final day = {
+        ..._day,
+        'customers': [
+          {
+            ...(_day['customers']! as List).first as Map<String, dynamic>,
+            'kind': 'gift-$name',
+            'says': says,
+            'paid': 0,
+            'carry': 1,
+            'question': {'id': 'shop-gift:1', 'text': '', 'game': {'kind': 'wrap', 'numbers': sizes}},
+          },
+        ],
+      };
+      await tester.pumpWidget(_app(ShopScreen(api: _api(day), child: child, world: _world, guide: _guide)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('gift-more')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('gift-more')));
+      await tester.pumpAndSettle();
+      await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/gift_${name}_1_wrapping.png'));
+      await tester.enterText(find.byKey(const ValueKey('shop-answer')), answer);
+      await tester.tap(find.byKey(const ValueKey('shop-give')));
+      await tester.pumpAndSettle();
+      await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/gift_${name}_2_done.png'));
+    }, skip: !_look);
+  }
 
   testWidgets('the way in, on home', (tester) async {
     tester.view.devicePixelRatio = 1.5;

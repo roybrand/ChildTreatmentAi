@@ -115,6 +115,8 @@ public sealed record Slip(Rational Wrong, string Hint);
 /// when Numbers[3] is 0.
 /// thermometer: from Numbers[0], Numbers[1] steps up.
 /// grid: a rectangle of Numbers[0] by Numbers[1] unit squares.
+/// wrap: a gift to wrap, as a game: a lid of Numbers[0] by Numbers[1] squares, or a box of Numbers[0] by
+/// Numbers[1] by Numbers[2].
 /// triangle: a triangle with base Numbers[0] and height Numbers[1], as half of the rectangle around it.</param>
 /// <param name="Labels">Names for the parts of the picture, when it has named parts: the two sides of a share.</param>
 public sealed record Visual(string Kind, IReadOnlyList<int> Numbers, IReadOnlyList<string>? Labels = null);
@@ -436,7 +438,12 @@ public static class QuestionBank
             var area = 2 * (a * b + b * c + a * c);
             return Q($"תיבה שממדיה {a} ס\"מ, {b} ס\"מ ו-{c} ס\"מ. מהו שטח הפנים שלה בסמ\"ר?", null, area,
                 new Line("לתיבה שלושה זוגות של פאות שוות.", $"{a}·{b} = {a * b},  {b}·{c} = {b * c},  {a}·{c} = {a * c}"),
-                new Line("מחברים את שלוש הפאות ומכפילים בשתיים.", $"2·({a * b} + {b * c} + {a * c}) = {area}"));
+                new Line("מחברים את שלוש הפאות ומכפילים בשתיים.", $"2·({a * b} + {b * c} + {a * c}) = {area}")) with
+            {
+                Slips = Slips(area,
+                    (area / 2, "אלה שלוש פאות. לכל פאה יש פאה שווה מולה, אז יש עוד שלוש."),
+                    (a * b * c, "זה הנפח, כמה נכנס לתוך התיבה. שטח הפנים הוא סכום השטחים של כל הפאות.")),
+            };
         },
         ["linear-equation"] = (r, w) =>
         {

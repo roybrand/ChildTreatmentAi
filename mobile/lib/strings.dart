@@ -468,6 +468,26 @@ class Strings {
   static String shopDayTill(int shekels) => 'היום נכנסו לקופה $shekels שקלים 🪙';
   static String shopDayHappy(int customers) => '$customers יצאו מהחנות מרוצים 💖';
   static const shopAgain = 'עוד יום בחנות';
+  // The last order of the day: wrapping a gift.
+  static const shopGift = 'ההזמנה האחרונה להיום: מתנה';
+  static const shopWrapped = 'המתנה ארוזה!';
+  static const giftDragLid = 'גוררים את הנייר עד שכל המכסה מכוסה.';
+  static const giftDragBox = 'הקופסה פרוסה. גוררים את הנייר מעל כל הצדדים.';
+  static const giftAskSquares = 'הכול מכוסה. כמה ריבועים ביחד?';
+  static const giftAskArea = 'הכול מכוסה. כמה סמ"ר של נייר ביחד?';
+  static const giftDone = 'איזו עטיפה יפה!';
+  static const giftMoreRow = 'עוד שורה';
+  static const giftMoreSide = 'עוד צד';
+  static const giftShow = 'להראות לי';
+  static String giftLength(int n) => '$n ס"מ';
+  static String giftCovered(int rows, int cols) => 'שורות מכוסות: $rows, ריבועים בכל שורה: $cols';
+  static String giftShowRow(int cols) => 'מכסים שורה אחת. ריבועים בשורה: $cols.';
+  static String giftShowRows(int rows) => 'ממשיכים שורה אחר שורה. מספר השורות: $rows.';
+  static const giftShowTimes = 'כל השורות שוות, אז כופלים: שורות כפול ריבועים בשורה.';
+  static const giftShowPair = 'מכסים צד אחד, ואת הצד שמולו. שניהם שווים.';
+  static const giftShowSides = 'יש 3 זוגות כאלה. בכל צד כופלים את שני האורכים.';
+  static const giftShowAdd = 'מחברים את השטחים של כל 6 הצדדים.';
+
   // Arranging the shop. The things are only pictures here, so no word has to agree with one.
   static const shopArrange = 'לסדר את החנות';
   static const shopArrangeHow = 'בוחרים משהו, ואז בוחרים לו מקום בחנות. תמיד אפשר לשנות.';

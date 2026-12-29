@@ -12,6 +12,7 @@ public class MistakeTests
     [
         "fraction-add-subtract", "signed-add", "multiply-digits", "times-table", "linear-equation", "mean",
         "percent-of", "rectangle-area", "triangle-area", "square-of-sum", "equivalent-fraction",
+        "box-surface",
     ];
 
     public static TheoryData<string> Generators() => new(WithSlips);

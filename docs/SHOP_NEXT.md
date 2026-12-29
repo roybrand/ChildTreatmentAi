@@ -1,6 +1,6 @@
 # The shop: what to build next
 
-Status: steps 1 and 2 were built on 2026-12-29; step 3 is a plan, not built. Written 2026-12-28 for the next Claude session, after the first version of the learner's shop was built. Read this together with [STATUS.md](STATUS.md) (section "The learner's own shop") and [DECISIONS.md](DECISIONS.md) (entry "The learner runs a shop in their world").
+Status: all three steps were built on 2026-12-29. Kept for the rules and the map of the code. Written 2026-12-28 for the next Claude session, after the first version of the learner's shop was built. Read this together with [STATUS.md](STATUS.md) (section "The learner's own shop") and [DECISIONS.md](DECISIONS.md) (entry "The learner runs a shop in their world").
 
 The founder's request, in their words: "if its beauty world i want to see a cosmetics store and the kid manages the customer sells, with problems relate to the kids world, more vibes animations that blow the mind, games that attract the child to open the app". The first version answers the core of this. The three steps below are what was recommended next, in order. Build them one at a time, and show the founder after each.
 
@@ -51,7 +51,7 @@ How to build it:
 
 ## Step 2: decorate the shop with what it builds
 
-**Built on 2026-12-29.** What was built is in [STATUS.md](STATUS.md). In code: `ShopPlaces.cs`, `ShopPlacement`, `placed`, `arranging` and `onSpot` in `ShopStage`, `arrange_shop_screen.dart`, and `shop_spots.dart`. The door spot is over the door, not beside it. Show it to the founder before starting step 3.
+**Built on 2026-12-29.** What was built is in [STATUS.md](STATUS.md). In code: `ShopPlaces.cs`, `ShopPlacement`, `placed`, `arranging` and `onSpot` in `ShopStage`, `arrange_shop_screen.dart`, and `shop_spots.dart`. The door spot is over the door, not beside it. The founder asked for step 3 after it was reported.
 
 Today each finished day or episode adds a thing to the learner's place (`EpisodeCompletions`; `MyPlace` in `mobile/lib/widgets/my_place.dart`), and up to six stand on the counter. Let the learner choose where things go, so the shop becomes theirs.
 
@@ -62,6 +62,8 @@ Today each finished day or episode adds a thing to the learner's place (`Episode
 - Tests: the endpoint keeps only spots that exist and things the learner has; another family cannot read or write it (follow the family isolation tests that already exist).
 
 ## Step 3: a mini-game for the last order of the day
+
+**Built on 2026-12-29.** What was built is in [STATUS.md](STATUS.md). In code: `Gifts` in `Shop.cs`, the `wrap` game on the question, and `mobile/lib/games/gift_game.dart`. Grades 3 and 4 use `times-table`, because `rectangle-area` starts in grade 5.
 
 The day ends with a hands-on game, like the balance and towers in episodes (`mobile/lib/games/balance_game.dart`, `towers_game.dart`).
 

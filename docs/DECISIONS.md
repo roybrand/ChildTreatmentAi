@@ -2,6 +2,14 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2026-12-29: Every day in the shop ends with a gift to wrap, and covering it does not answer it
+
+The last of the five customers always asks for a gift. The learner covers a lid or an unfolded box with paper on a grid, then answers how much paper it takes.
+
+**Why:** a day that always ends with something made by hand has a clear and pleasant end, and area is something a hand can cover. The game shows the rows and squares and never the total, so the work stays the learner's. It can be answered without playing, so the game helps and is not a gate.
+
+**What changed from the plan:** the area of a rectangle starts in grade 5, so grades 3 and 4 count rows of squares instead, which is the times table seen as an area. Surprises now fall between the warm-up and the gift. Buttons do everything dragging does, for a learner who finds dragging hard. Decided by Claude; the founder can overrule it.
+
 ## 2026-12-29: The learner arranges the shop with what they earned, and each spot holds only a few
 
 Things from finished days and episodes can stand in the window, over the door, at the end of a shelf, or on the counter, twelve in all. The rest wait in a cupboard. The till cannot buy anything.

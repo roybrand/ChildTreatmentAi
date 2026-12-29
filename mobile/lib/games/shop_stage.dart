@@ -38,6 +38,7 @@ class ShopStage extends StatefulWidget {
     this.surprise,
     this.part = 0,
     this.companions = const [],
+    this.gift = false,
   });
 
   final LessonWorld? world;
@@ -89,6 +90,9 @@ class ShopStage extends StatefulWidget {
 
   /// The others who came with the person at the counter, standing beside them.
   final List<Figure> companions;
+
+  /// True for the last order of the day, a gift: a carton stands on the counter, and is wrapped once served.
+  final bool gift;
 
   /// The height of the stage.
   static const height = 400.0;
@@ -515,7 +519,9 @@ class _ShopStageState extends State<ShopStage> with TickerProviderStateMixin {
   }
 
   /// What stands on the counter for the order, and how big it is drawn.
-  (String, double) get _wrap => widget.surprise != 'party'
+  (String, double) get _wrap => widget.gift
+      ? (widget.served ? '🎁' : '📦', 52)
+      : widget.surprise != 'party'
       ? ('🛍️', 36)
       : switch (widget.part) { 0 => ('🛍️', 44), 1 => ('📦', 52), _ => ('🎁', 62) };
 

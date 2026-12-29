@@ -106,6 +106,12 @@ Asked for by the founder: the questions were dull and nothing pulled a learner a
     - A thing nobody placed takes the first free spot, so shops from before this change are not empty. When all is full it waits in the cupboard
     - Stored per learner in `ShopPlacement` (migration `ShopPlacements`), served by `GET` and `PUT /api/children/{id}/shop/places`, and included in the family export. The till has no part in it
     - 186 backend tests and 69 app tests pass, and the web build works. The real API was run against a temporary Postgres database: the migration, moving things, the export, and refusing another family. **Seen:** Claude looked at pictures. It has not been seen on a phone or by a child
+  - **Wrapping a gift, the last order of the day.** Step 3 of [SHOP_NEXT.md](SHOP_NEXT.md), built on 2026-12-29 with no model calls. Every day in the shop ends with a gift. It is the fifth customer, so the day is not longer
+    - Grades 3 and 4 cover a lid with rows of paper squares (the times table), grades 5 and 6 work out the area of a lid, and grades 7 to 9 the paper for a whole box, drawn unfolded into its six sides
+    - The learner pulls the paper over the grid by hand, or presses "עוד שורה" or "עוד צד". The game never says the answer: it is typed or chosen and checked by the server. When it fits, the ribbon goes on
+    - "להראות לי" covers it step by step and counts as being shown
+    - Surface area of a box now recognises two known mistakes, counting three sides and giving the volume. This helps in practice too
+    - 194 backend tests and 74 app tests pass, and the web build works. The largest lid and box were tested on a 412-pixel-wide phone screen with large text. **Seen:** Claude looked at pictures. Dragging has been tested by code only, not by a hand on a phone, and no child has tried it. No teacher has reviewed the wording or difficulty
   - **The next levels of learning needs, one by one.** Asked for by the founder, in the order of [LEARNING_NEEDS.md](LEARNING_NEEDS.md), where each level says what was built.
     - Level 1: the supports page opens with a fixed list of things that may be true about learning, and marking one switches on the supports that fit
     - Level 2: the word being read aloud lights up, in the browser and through `flutter_tts`

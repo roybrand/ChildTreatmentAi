@@ -8,7 +8,8 @@ public sealed record ShopProduct(string Emoji, string Name);
 /// <summary>Someone at the counter, and what they need worked out.</summary>
 /// <param name="Kind">What the request is, so the app can show it: buy, order, card, basket, bags, stock,
 /// average, sold, sale, unit-price, or a question of the shop told by the generator itself (shop-question).
-/// The kinds of a surprise begin with its name: vip-, party-, delivery-.</param>
+/// The kinds of a surprise begin with its name: vip-, party-, delivery-. The last order of the day is a gift to
+/// wrap: gift-squares, gift-lid, gift-box. Its question carries the numbers of the wrapping game.</param>
 /// <param name="Asker">customer; helper: a question of the shop itself, asked by someone who works there; or
 /// courier: whoever brings a delivery.</param>
 /// <param name="Face">An emoji that says what the customer looks like. The app draws a figure that fits it.</param>
@@ -252,6 +253,27 @@ public static class Shop
         }),
     ];
 
+    /// <summary>The last order of every day: a gift to wrap, played with the hands. Covering a lid with rows of
+    /// squares, then the area of a lid, then all six sides of a box. The game draws the question's own numbers.</summary>
+    private static readonly (Request Request, Func<Question, IReadOnlyList<int>> Sizes)[] Gifts =
+    [
+        (new("gift-squares", "g3-times", 3, false, false, _ => true, (q, thing, _) =>
+        {
+            var (rows, each) = (q.Visual!.Numbers[0], q.Visual.Numbers[1]);
+            return ($"אפשר לעטוף {thing} במתנה? על המכסה מדביקים ריבועים של נייר: {rows} שורות, ובכל שורה {each}. כמה ריבועים להכין?", 1, 0);
+        }), q => [q.Visual!.Numbers[1], q.Visual.Numbers[0]]),
+        (new("gift-lid", "g5-geometry-rectangle", 5, false, false, _ => true, (q, thing, _) =>
+        {
+            var (length, width) = (q.Visual!.Numbers[0], q.Visual.Numbers[1]);
+            return ($"אפשר לעטוף {thing} במתנה? אורך המכסה {length} ס\"מ ורוחב המכסה {width} ס\"מ. כמה סמ\"ר של נייר לגזור למכסה?", 1, 0);
+        }), q => q.Visual!.Numbers),
+        (new("gift-box", "g7-box-surface", 7, false, false, _ => true, (q, thing, _) =>
+        {
+            var n = Numbers(q.Ask.Text);
+            return ($"אפשר לעטוף {thing} במתנה? מידות הקופסה: {n[0]} ס\"מ, {n[1]} ס\"מ ו-{n[2]} ס\"מ. כמה סמ\"ר של נייר מכסים את כל הקופסה, בלי חפיפות?", 1, 0);
+        }), q => Numbers(q.Ask.Text)),
+    ];
+
     /// <summary>The two sides of a ratio, and how much is shared out in it.</summary>
     private static (int A, int B, int Total) Ratio(Question q)
     {
@@ -312,12 +334,17 @@ public static class Shop
             chosen.Add(next);
         }
 
-        // A surprise takes the place of customers after the warm-up, so the day stays as short as any other.
+        // The day ends with a gift to wrap, as near the learner's grade as there is.
+        var gift = Gifts.Where(g => g.Request.Grade <= grade).MaxBy(g => g.Request.Grade);
+        chosen[^1] = gift.Request;
+
+        // A surprise takes the place of customers between the warm-up and the gift, so the day stays as short
+        // as any other.
         ShopSurprise? surprise = null;
         if (surprises && random.Next(2) == 0)
         {
             var (kind, opening, requests) = SurpriseFor(grade, random);
-            var at = random.Next(1, CustomersInADay - requests.Count + 1);
+            var at = random.Next(1, CustomersInADay - requests.Count);
             for (var i = 0; i < requests.Count; i++)
                 chosen[at + i] = requests[i];
             surprise = new ShopSurprise(kind, opening, [.. Enumerable.Range(at, requests.Count)]);
@@ -330,6 +357,8 @@ public static class Shop
         {
             var request = chosen[i];
             var (handed, made) = Pick(curriculum, request, request.Story ? story : null, easy: i == 0, random, seen);
+            if (request == gift.Request)
+                handed = handed with { Game = new Visual("wrap", gift.Sizes(made)) };
             // The parts of a party are about different things, as far as the shelves have them.
             var product = surprise is { Kind: "party" } && surprise.Customers.Contains(i)
                 ? products[(i - surprise.Customers[0]) % products.Count]

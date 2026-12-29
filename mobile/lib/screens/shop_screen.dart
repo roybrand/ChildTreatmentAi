@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../games/explain_dialogue.dart';
+import '../games/gift_game.dart';
 import '../games/motion.dart';
 import '../games/shop_stage.dart';
 import '../games/tools_sheet.dart';
@@ -35,6 +36,7 @@ import 'arrange_shop_screen.dart';
 ///
 /// Every request is a question of the learner's grade, made and checked by the server. Nothing is marked
 /// wrong: a customer waits, and help is a conversation between two people of the shop. Nothing is timed.
+/// The last order of every day is a gift, wrapped by hand on a grid.
 /// At the end of the day the till shows what came in, and the learner's place gains something, which they put
 /// where they like in the shop. The till never buys anything.
 class ShopScreen extends StatefulWidget {
@@ -198,9 +200,13 @@ class _ShopScreenState extends State<ShopScreen> {
       'vip' => Strings.shopVip,
       'party' => Strings.shopParty(surprise!.customers.indexOf(_turn) + 1, surprise.customers.length),
       'delivery' => Strings.shopDelivery,
+      _ when _isGift => Strings.shopGift,
       _ => _customer.byHelper ? Strings.shopFromStaff(_staff.name) : null,
     };
   }
+
+  /// The last order of the day, played as a wrapping game.
+  bool get _isGift => GiftGame.fits(_customer.question.game);
 
   /// What is said when it is worked out.
   String get _cheer {
@@ -209,6 +215,8 @@ class _ShopScreenState extends State<ShopScreen> {
         ? Strings.shopUnpacked
         : surprise?.kind == 'party' && surprise!.customers.last == _turn
             ? Strings.shopPartyPacked
+            : _isGift
+                ? Strings.shopWrapped
             : _customer.paid > 0
                 ? Strings.shopPaid(_customer.paid)
                 : Strings.shopHelped;
@@ -469,6 +477,7 @@ class _ShopScreenState extends State<ShopScreen> {
           if (!day.customers[i].byHelper && !party.contains(i)) _figureOf(i),
       ],
       surprise: surprise?.kind,
+      gift: !closed && _isGift,
       part: math.max(0, party.indexOf(_turn)),
       companions: [
         for (final i in party)
@@ -516,6 +525,26 @@ class _ShopScreenState extends State<ShopScreen> {
           SpokenLine(_solved ? customer.thanks : customer.says, 'he-IL'),
         ]),
       ),
+      if (_isGift) ...[
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
+          decoration: BoxDecoration(
+            color: scheme.surface.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: GiftGame(
+            key: ValueKey('gift-$_turn'),
+            sizes: customer.question.game!.numbers,
+            squares: customer.kind == 'gift-squares',
+            solved: _solved,
+            world: widget.world,
+            // Being shown in the game is being shown.
+            onShown: () => _shown = true,
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
       if (Support.on(Support.tools))
         Center(
           child: OutlinedButton.icon(

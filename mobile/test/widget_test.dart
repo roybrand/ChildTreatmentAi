@@ -343,7 +343,7 @@ class FakeServer {
       return _json(204, null);
     }
     if (path == '/api/practice/check' && (body!['questionId'] as String).startsWith('shop-')) {
-      const right = {'shop-buy:1:e': '21', 'shop-q:2': '16'};
+      const right = {'shop-buy:1:e': '21', 'shop-q:2': '16', 'shop-gift-lid:1': '15', 'shop-gift-box:1': '52'};
       final answer = right[body['questionId']]!;
       return _json(200, {
         'same': body['answer'] == answer,
@@ -1585,6 +1585,130 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  /// Opens a day whose only order is a gift of these sizes, and returns the page's list.
+  Future<(FakeServer, Finder)> openGift(WidgetTester tester, List<int> sizes, {Set<String> supports = const {}}) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    addTearDown(() => Support.current.value = {});
+    final server = await pumpApp(tester, ready: true, coaching: false);
+    final first = (server.shopDay['customers'] as List).first as Map<String, dynamic>;
+    final box = sizes.length == 3;
+    server.shopDay['customers'] = [
+      {
+        ...first,
+        'kind': box ? 'gift-box' : 'gift-lid',
+        'says': 'אפשר לעטוף 💄 במתנה?',
+        'paid': 0,
+        'question': {
+          'id': box ? 'shop-gift-box:1' : 'shop-gift-lid:1',
+          'text': 'מתנה',
+          'options': box ? ['26', '24', '52'] : ['8', '15', '16'],
+          'game': {'kind': 'wrap', 'numbers': sizes},
+        },
+      },
+    ];
+    Support.current.value = supports;
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('shop-open')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('shop-open')));
+    await tester.pumpAndSettle();
+    final list = find.descendant(of: find.byKey(ShopScreen.listKey), matching: find.byType(Scrollable)).first;
+    expect(find.text(Strings.shopGift), findsOneWidget);
+    return (server, list);
+  }
+
+  testWidgets('a gift: the paper is pulled over the lid by hand, and the ribbon goes on when the answer fits',
+      (tester) async {
+    final (server, list) = await openGift(tester, [5, 3]);
+    final roll = find.byKey(const ValueKey('gift-roll'));
+    await tester.scrollUntilVisible(roll, 100, scrollable: list);
+    await tester.ensureVisible(find.byKey(const ValueKey('gift-show')));
+    await tester.pumpAndSettle();
+
+    // Pulling down moves the paper and not the page. Squares are 28 wide here.
+    final before = tester.getTopLeft(find.byKey(const ValueKey('face-0')));
+    await tester.drag(roll, const Offset(2 * 28, 3 * 28));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.giftCovered(3, 2)), findsOneWidget);
+    expect(tester.getTopLeft(find.byKey(const ValueKey('face-0'))), before);
+    await tester.drag(roll, const Offset(400, 0));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.giftAskArea), findsOneWidget);
+    // Covering it does not answer it.
+    expect(server.shopResults, isEmpty);
+    expect(find.text('15'), findsNothing);
+
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('shop-answer')), 100, scrollable: list);
+    await tester.enterText(find.byKey(const ValueKey('shop-answer')), '15');
+    await tester.ensureVisible(find.byKey(const ValueKey('shop-give')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('shop-give')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(Strings.shopWrapped), findsOneWidget);
+    expect(server.shopResults, [('g3-times', true)]);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final sizes in [
+    [15, 12],
+    [8, 6, 5],
+    [4, 3, 2],
+  ]) {
+    testWidgets('a gift of $sizes fits a phone with large text, and works with buttons only', (tester) async {
+      final (server, list) =
+          await openGift(tester, sizes, supports: {Support.bigText, Support.calm, Support.chooseAnswers});
+      final more = find.byKey(const ValueKey('gift-more'));
+      await tester.scrollUntilVisible(more, 100, scrollable: list);
+      for (var i = 0; i < (sizes.length == 3 ? 6 : sizes[1]); i++) {
+        await tester.ensureVisible(more);
+        await tester.pumpAndSettle();
+        await tester.tap(more);
+        await tester.pumpAndSettle();
+      }
+      expect(more, findsNothing);
+      expect(find.text(Strings.giftAskArea), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      if (sizes[0] == 4) {
+        final option = find.byKey(const ValueKey('shop-option-52'));
+        await tester.scrollUntilVisible(option, 100, scrollable: list);
+        await tester.ensureVisible(option);
+        await tester.pumpAndSettle();
+        await tester.tap(option);
+        await tester.pumpAndSettle();
+        expect(server.shopResults, [('g3-times', true)]);
+        expect(tester.takeException(), isNull);
+      }
+    });
+  }
+
+  testWidgets('being shown how to wrap covers the box step by step, and counts as being shown', (tester) async {
+    final (server, list) = await openGift(tester, [4, 3, 2]);
+    final show = find.byKey(const ValueKey('gift-show'));
+    await tester.scrollUntilVisible(show, 100, scrollable: list);
+    await tester.ensureVisible(show);
+    await tester.pumpAndSettle();
+    await tester.tap(show);
+    await tester.pump();
+    expect(find.text(Strings.giftShowPair), findsOneWidget);
+    expect(find.text(Strings.demoStop), findsOneWidget);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 760));
+    }
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.giftAskArea), findsOneWidget);
+    expect(find.text(Strings.demoAgain), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('shop-answer')), 100, scrollable: list);
+    await tester.enterText(find.byKey(const ValueKey('shop-answer')), '52');
+    await tester.ensureVisible(find.byKey(const ValueKey('shop-give')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('shop-give')));
+    await tester.pumpAndSettle();
+    expect(server.shopResults, [('g3-times', false)]);
+    expect(tester.takeException(), isNull);
+  });
 
   // A day with each surprise after an ordinary first customer, played to the end.
   for (final (kind, says, asker, count, mark) in [

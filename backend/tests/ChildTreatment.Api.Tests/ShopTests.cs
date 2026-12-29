@@ -41,6 +41,8 @@ public class ShopTests
             "party-coming" => new Rational(n[0] * n[1], 100),
             "party-rate" => new Rational(n[0] * n[2], n[1]),
             "party-basket" => new Rational(n[0] + n[1], 1),
+            "gift-squares" or "gift-lid" => new Rational(n[0] * n[1], 1),
+            "gift-box" => new Rational(2 * (n[0] * n[1] + n[1] * n[2] + n[0] * n[2]), 1),
             "party-pack" or "delivery-shelves" => new Rational(n[0], n[1]),
             _ => (Rational?)null,
         };
@@ -166,6 +168,30 @@ public class ShopTests
             Assert.All(of, i => Assert.StartsWith(surprise.Kind + "-", day.Customers[i].Kind));
             Assert.All(of, i => Assert.InRange(Curriculum.GradeOf(day.Customers[i].SubtopicId)!.Value, grade - 2, grade));
             Assert.Equal(of.Count, of.Select(i => day.Customers[i].SubtopicId).Distinct().Count());
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Grades))]
+    public void Every_day_ends_with_a_gift_to_wrap_drawn_from_the_same_numbers(int grade)
+    {
+        var kind = grade >= 7 ? "gift-box" : grade >= 5 ? "gift-lid" : "gift-squares";
+        for (var seed = 0; seed < 200; seed++)
+        {
+            var day = Shop.Make(Curriculum, Beauty, Products, grade, new Random(seed), surprises: seed % 2 == 1);
+            var gift = day.Customers[^1];
+            Assert.Equal(kind, gift.Kind);
+            Assert.Equal("customer", gift.Asker);
+            Assert.All(day.Customers.SkipLast(1), c => Assert.False(c.Kind.StartsWith("gift-")));
+
+            // The game shows what was said: its squares are the answer that is checked.
+            var game = gift.Question.Game!;
+            Assert.Equal("wrap", game.Kind);
+            Assert.Equal(Numbers(gift.Says).Order(), game.Numbers.Select(n => (long)n).Order());
+            var s = game.Numbers;
+            var paper = s.Count == 2 ? s[0] * s[1] : 2 * (s[0] * s[1] + s[1] * s[2] + s[0] * s[2]);
+            Assert.True(Curriculum.Check(gift.Question.Id, paper.ToString())!.Same, gift.Says);
+            Assert.All(s, n => Assert.InRange(n, 1, 20));
         }
     }
 
