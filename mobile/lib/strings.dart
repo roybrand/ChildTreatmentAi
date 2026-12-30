@@ -400,6 +400,7 @@ class Strings {
     'tools': ('🧮', 'כלים לחישוב', 'ליד כל שאלה: מסגרת עשר, ציר מספרים ופס שברים, לספור ולצייר בהם.'),
     'steps-checklist': ('✅', 'רשימת צעדים', 'השלבים של הדרך כרשימה, ומסמנים כל שלב שנעשה.'),
     'readable-font': ('🅰️', 'גופן קל לקריאה', 'אותיות פתוחות וברורות, שקל להבדיל ביניהן.'),
+    'show-story': ('🎬', 'לראות את הסיפור', 'בחנות יש ימים שבהם מזיזים דברים ורואים מה קורה, ורק אחר כך המספרים.'),
   };
   static const practiceOrType = 'או להקליד';
   static const supportsFromProfile = 'מה עוזר בלמידה: הקראה, טקסט גדול, מסך רגוע ועוד.';
@@ -416,6 +417,7 @@ class Strings {
     ('לכתוב או להקליד לוקח הרבה זמן', ['choose-answers']),
     ('קשה לזכור את השלבים של תרגיל', ['steps-checklist']),
     ('לחשב בראש קשה', ['tools']),
+    ('קשה לדמיין מה קורה בשאלה', ['show-story', 'read-aloud']),
   ];
   static String suggestTurnedOn(String names) => 'הודלק: $names';
 
@@ -441,6 +443,7 @@ class Strings {
     'tools': 'עזרים לחישוב ביד: מונים, ציר מספרים, פס שברים.',
     'steps-checklist': 'רשימה של שלבי התרגיל מול העיניים.',
     'readable-font': 'דפים בגופן ברור ופתוח.',
+    'show-story': 'להמחיש כל שאלה בחפצים שאפשר להזיז, לפני המספרים.',
   };
   static const supportsChooseTitle = 'לבחור לבד';
   static const meaningExample = 'למשל:';
@@ -465,6 +468,7 @@ class Strings {
   static const shopNext = 'הבא בתור';
   static const shopClose = 'לסגור את החנות להיום';
   static const shopDayEnd = 'היום בחנות נגמר!';
+  static const shopDayFull = 'כולם קיבלו מה שביקשו 🛍️';
   static String shopDayTill(int shekels) => 'היום נכנסו לקופה $shekels שקלים 🪙';
   static String shopDayHappy(int customers) => '$customers יצאו מהחנות מרוצים 💖';
   static const shopAgain = 'עוד יום בחנות';
@@ -481,6 +485,26 @@ class Strings {
   static const gradeLetters = {3: 'ג', 4: 'ד', 5: 'ה', 6: 'ו', 7: 'ז', 8: 'ח', 9: 'ט'};
 
   static const shopLetters = 'מה האותיות אומרות';
+
+  // Stories to act out: the things first, and then the numbers.
+  static const storyTitle = 'רואים את הסיפור';
+  static const storyShow = 'להראות לי את הסיפור';
+  static const storyNext = 'הלאה';
+  static const storyAgain = 'מהתחלה';
+  static const storySkip = 'אפשר לענות כבר עכשיו';
+  static const storyWatch = 'מסתכלים...';
+  static const storyWatchCount = 'סופרים...';
+  static String storyFill(int each) => 'נוגעים, עד שיש $each בכל קבוצה.';
+  static String storyTake(int count) => 'נוגעים ב-$count, והם עוברים לסל.';
+  static const storyMoved = 'יופי! ככה זה נראה.';
+  static const storyCountGroups = 'נוגעים בכל קבוצה וסופרים.';
+  static const storyCountLeft = 'נוגעים במה שנשאר וסופרים.';
+  static const storyCounted = 'ספרנו הכול. כמה יצא?';
+  static String storyGroupsOf(int groups, int each) => '$groups קבוצות של $each';
+  static String storyMinus(int start, int taken) => '$start פחות $taken';
+  static String storyHolder(int which, int inside) => 'קבוצה $which. יש בה $inside';
+  static String storyShelf(int left) => 'על המדף: $left';
+  static String storyBasket(int taken) => 'בסל: $taken';
 
   // The learner's team: the second place to run, beside the shop. No sport is named, and nobody loses.
   static const teamTitle = 'הקבוצה שלי';

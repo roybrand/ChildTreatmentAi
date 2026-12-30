@@ -524,6 +524,7 @@ class ShopCustomer {
     this.thanks = '',
     this.written,
     this.meaning,
+    this.story,
   });
 
   final String kind;
@@ -549,6 +550,12 @@ class ShopCustomer {
   /// What the letters in its mathematics stand for, in the words of the request. Null when it has none.
   final String? meaning;
 
+  /// The request as a scene to act out. Null when its numbers are too many to move by hand.
+  final ShopStory? story;
+
+  /// One of a day that tells the same story again and again, with a little less help each time.
+  bool get isStory => kind.startsWith('story-');
+
   bool get byHelper => asker == 'helper';
 
   /// Whoever brings a delivery.
@@ -567,6 +574,39 @@ class ShopCustomer {
         thanks: json['thanks'] as String? ?? '',
         written: json['written'] as String?,
         meaning: json['meaning'] as String?,
+        story: json['story'] == null ? null : ShopStory.fromJson(json['story'] as Map<String, dynamic>),
+      );
+}
+
+/// A request to act out: things that the learner moves, told in three short sentences.
+class ShopStory {
+  const ShopStory({
+    required this.kind,
+    required this.numbers,
+    required this.item,
+    required this.holder,
+    required this.lines,
+    required this.math,
+  });
+
+  /// groups: numbers[0] holders with numbers[1] things in each. left: numbers[0] things on a shelf, of which
+  /// numbers[1] are taken.
+  final String kind;
+  final List<int> numbers;
+  final String item;
+  final String holder;
+  final List<String> lines;
+
+  /// The story as it is written, without its answer.
+  final String math;
+
+  factory ShopStory.fromJson(Map<String, dynamic> json) => ShopStory(
+        kind: json['kind'] as String,
+        numbers: (json['numbers'] as List<dynamic>).cast<int>(),
+        item: json['item'] as String,
+        holder: json['holder'] as String,
+        lines: (json['lines'] as List<dynamic>).cast<String>(),
+        math: json['math'] as String,
       );
 }
 
@@ -591,14 +631,20 @@ class ShopTopic {
 
 /// The topics to choose from, and the class they belong to. Empty when the class has none yet.
 class ShopTopics {
-  const ShopTopics({this.gradeName = '', this.topics = const []});
+  const ShopTopics({this.gradeName = '', this.topics = const [], this.stories = const []});
 
   final String gradeName;
   final List<ShopTopic> topics;
 
+  /// Days that act out one kind of story with small numbers. They belong to no class.
+  final List<ShopTopic> stories;
+
   factory ShopTopics.fromJson(Map<String, dynamic> json) => ShopTopics(
         gradeName: json['gradeName'] as String? ?? '',
         topics: [for (final t in json['topics'] as List<dynamic>) ShopTopic.fromJson(t as Map<String, dynamic>)],
+        stories: [
+          for (final t in json['stories'] as List<dynamic>? ?? const []) ShopTopic.fromJson(t as Map<String, dynamic>),
+        ],
       );
 }
 

@@ -9,6 +9,7 @@ One question decides what is built next: **does the child come back on a second 
 - Two or three children. At least one in grade 7, because only grade 7 has the team
 - At least one who likes a ball game and at least one who does not
 - At least one who finds mathematics hard
+- If one of them learns slowly, turn on "לראות את הסיפור" for that child and start with "כמה ביחד?". Watch whether they still need the things to move at the fourth request
 - A parent agrees first, knows what is tried, and creates the family account and gives the consent in the app. The child agrees too, and can stop at any moment with no reason
 
 ## Before

@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:child_treatment/api/models.dart';
 import 'package:child_treatment/games/shot_game.dart';
+import 'package:child_treatment/games/story_game.dart';
+import 'package:child_treatment/widgets/cartoon.dart';
 import 'package:child_treatment/api/api_client.dart';
-import 'package:child_treatment/api/models.dart' show profileSections, SolutionVisual;
 import 'package:child_treatment/api/token_store.dart';
 import 'package:child_treatment/app_state.dart';
 import 'package:child_treatment/games/towers_game.dart';
@@ -162,6 +164,42 @@ class FakeServer {
 
   /// Where the learner put the things they earned.
   List<Map<String, dynamic>> places = [];
+
+  /// Days of one story to act out, with four requests.
+  List<Map<String, String>> shopStories = [];
+  Map<String, dynamic> storyDay(String topic) {
+    final groups = topic == 'story-groups';
+    return {
+      'id': 'shop-day',
+      'place': 'סטודיו',
+      'products': [{'emoji': '💄', 'name': ''}],
+      'customers': [
+        for (final (i, n) in (groups ? [[2, 3], [3, 2], [2, 4], [4, 2]] : [[6, 2], [5, 2], [7, 3], [8, 5]]).indexed)
+          {
+            'kind': topic,
+            'asker': 'customer',
+            'face': '👩',
+            'says': groups ? 'יש ${n[0]} שקיות. בכל שקית ${n[1]} 💄. כמה 💄 ביחד?' : 'על המדף ${n[0]} 💄. קונים ${n[1]}. כמה 💄 נשארו על המדף?',
+            'subtopicId': 'g3-times',
+            'question': {'id': 'shop-story:$i:${groups ? n[0] * n[1] : n[0] - n[1]}', 'text': '', 'math': ''},
+            'product': {'emoji': '💄', 'name': ''},
+            'carry': 4,
+            'paid': 0,
+            'thanks': 'תודה!',
+            'story': {
+              'kind': groups ? 'groups' : 'left',
+              'numbers': n,
+              'item': '💄',
+              'holder': groups ? '🛍️' : '🧺',
+              'lines': groups
+                  ? ['יש ${n[0]} שקיות.', 'בכל שקית ${n[1]} 💄.', 'כמה 💄 ביחד?']
+                  : ['על המדף ${n[0]} 💄.', 'קונים ${n[1]}.', 'כמה 💄 נשארו על המדף?'],
+              'math': groups ? '${n[0]}·${n[1]}' : '${n[0]} − ${n[1]}',
+            },
+          },
+      ],
+    };
+  }
 
   /// A day with the team, in grade 7: someone asks with letters, and then the kick.
   final teamTopics = [
@@ -376,7 +414,7 @@ class FakeServer {
       return _json(204, null);
     }
     if (path.endsWith('/shop/topics')) {
-      return _json(200, {'grade': shopGrade, 'gradeName': 'כיתה ז', 'topics': shopGrade == 7 ? shopTopics : <dynamic>[]});
+      return _json(200, {'grade': shopGrade, 'gradeName': 'כיתה ז', 'topics': shopGrade == 7 ? shopTopics : <dynamic>[], 'stories': shopStories});
     }
     if (path.endsWith('/grade') && request.method == 'PUT') {
       shopGrade = body!['grade'] as int;
@@ -384,6 +422,9 @@ class FakeServer {
     }
     if (path.endsWith('/shop') && request.method == 'GET') {
       askedTopics.add(request.url.queryParameters['topic']);
+      if (request.url.queryParameters['topic']?.startsWith('story-') ?? false) {
+        return _json(200, storyDay(request.url.queryParameters['topic']!));
+      }
       return _json(200, shopDay);
     }
     if (path.endsWith('/team/topics')) {
@@ -416,7 +457,9 @@ class FakeServer {
     }
     if (path == '/api/practice/check' && (body!['questionId'] as String).startsWith('shop-')) {
       const right = {'shop-buy:1:e': '21', 'shop-q:2': '16', 'shop-gift-lid:1': '15', 'shop-gift-box:1': '52', 'shop-shot:1': '125'};
-      final answer = right[body['questionId']]!;
+      // A story's id says its answer: only this server is so careless.
+      final id = body['questionId'] as String;
+      final answer = id.startsWith('shop-story:') ? id.split(':')[2] : right[id]!;
       return _json(200, {
         'same': body['answer'] == answer,
         'answer': answer,
@@ -1718,6 +1761,158 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  for (final large in [false, true]) {
+    testWidgets('a day of one story: shown, then together, then to look at, then alone${large ? ', with large text' : ''}',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(412, 915);
+      addTearDown(tester.view.reset);
+      addTearDown(() => Support.current.value = {});
+      final server = await pumpApp(tester, ready: true, coaching: false);
+      server.shopGrade = 7;
+      server.shopStories = [
+        {'id': 'story-groups', 'symbol': '🛍️', 'title': 'כמה ביחד?', 'inShop': 'ממלאים שקיות שוות'},
+        {'id': 'story-left', 'symbol': '🧺', 'title': 'כמה נשארו?', 'inShop': 'קונים מהמדף'},
+      ];
+      Support.current.value = {Support.showStory, if (large) ...[Support.bigText, Support.calm]};
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('shop-open')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('shop-open')));
+      await tester.pumpAndSettle();
+      // First on the page, in a class far above it.
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('topic-story-groups'))).dy,
+        lessThan(tester.getTopLeft(find.byKey(const ValueKey('topic-mixed'))).dy),
+      );
+      final list = find.descendant(of: find.byKey(ShopScreen.listKey), matching: find.byType(Scrollable)).first;
+      Future<void> tap(String key) async {
+        await tester.scrollUntilVisible(find.byKey(ValueKey(key)), 100, scrollable: list);
+        await tester.ensureVisible(find.byKey(ValueKey(key)));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      Future<void> wait(int seconds) async {
+        for (var i = 0; i < seconds * 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      Future<void> answer(String text) async {
+        await tester.scrollUntilVisible(find.byKey(const ValueKey('shop-answer')), 100, scrollable: list);
+        await tester.enterText(find.byKey(const ValueKey('shop-answer')), text);
+        await tap('shop-give');
+        await tester.pumpAndSettle();
+      }
+
+      await tap('topic-story-groups');
+      await tester.pumpAndSettle();
+      // Shown: one sentence, no place for an answer yet, and the picture of the shop waits.
+      expect(find.text('יש 2 שקיות.'), findsOneWidget);
+      expect(find.text('כמה 💄 ביחד?'), findsNothing);
+      expect(find.byKey(const ValueKey('shop-answer')), findsNothing);
+      expect(find.byKey(const ValueKey('shop-stage')), findsNothing);
+      await tap('story-next');
+      expect(find.byKey(const ValueKey('story-next')), findsNothing);
+      await wait(6);
+      await tap('story-next');
+      expect(find.text('2·3'), findsOneWidget);
+      await wait(5);
+      expect(find.text(Strings.storyCounted), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await answer('6');
+      // The answer comes from the server, and the story is written whole.
+      expect(find.text('2·3 = 6'), findsOneWidget);
+      expect(find.byKey(const ValueKey('shop-stage'), skipOffstage: false), findsOneWidget);
+      await tap('shop-next');
+      await tester.pumpAndSettle();
+
+      // Together: three bags of two, filled by touch. A full bag takes no more.
+      await tap('story-next');
+      for (var i = 0; i < 3; i++) {
+        await tap('story-holder-$i');
+        await tap('story-holder-$i');
+        await tap('story-holder-$i');
+      }
+      expect(find.text(Strings.storyMoved), findsOneWidget);
+      await tap('story-next');
+      await tap('story-holder-2');
+      await tap('story-holder-0');
+      expect(find.text('4'), findsOneWidget);
+      expect(find.text('6'), findsNothing);
+      await tap('story-holder-1');
+      expect(find.text(Strings.storyCounted), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await answer('6');
+      await tap('shop-next');
+      await tester.pumpAndSettle();
+
+      // To look at: the whole request, the things in place, nothing counted.
+      expect(find.text('יש 2 שקיות. בכל שקית 4 💄. כמה 💄 ביחד?'), findsOneWidget);
+      expect(find.byKey(const ValueKey('story-math'), skipOffstage: false), findsOneWidget);
+      await answer('8');
+      await tap('shop-next');
+      await tester.pumpAndSettle();
+
+      // Alone, and the story is there for whoever wants it.
+      expect(find.byType(StoryGame, skipOffstage: false), findsNothing);
+      await tap('story-show');
+      expect(find.text('יש 4 שקיות.'), findsOneWidget);
+      await tap('story-skip');
+      await answer('8');
+      await tap('shop-next');
+      await tester.pumpAndSettle();
+      expect(find.text(Strings.shopDayFull), findsOneWidget);
+      // Small numbers say nothing about the class, so nothing is recorded.
+      expect(server.shopResults, isEmpty);
+      expect(server.daysDone, ['shop-day']);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('taking away: things go to the basket by touch or by hand, no more than were bought, and the rest are counted',
+      (tester) async {
+    var ready = 0;
+    const story = ShopStory(
+      kind: 'left',
+      numbers: [6, 2],
+      item: '💄',
+      holder: '🧺',
+      lines: ['על המדף 6 💄.', 'קונים 2.', 'כמה 💄 נשארו על המדף?'],
+      math: '6 − 2',
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: StoryGame(story: story, help: StoryHelp.together, figure: figureFor('x'), onReady: () => ready++),
+        ),
+      ),
+    ));
+    Finder item(int i) => find.byKey(ValueKey('story-item-$i'));
+    await tester.tap(find.byKey(const ValueKey('story-next')));
+    await tester.pump();
+    await tester.drag(item(0), tester.getCenter(find.byKey(const ValueKey('story-basket'))) - tester.getCenter(item(0)));
+    await tester.pumpAndSettle();
+    await tester.tap(item(5));
+    await tester.pump();
+    await tester.tap(item(3));
+    await tester.pump();
+    expect(find.bySemanticsLabel(Strings.storyShelf(4)), findsOneWidget);
+    expect(ready, 0);
+    await tester.tap(find.byKey(const ValueKey('story-next')));
+    await tester.pump();
+    expect(ready, 1);
+    for (var i = 1; i < 5; i++) {
+      await tester.tap(item(i));
+      await tester.pump();
+    }
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text(Strings.storyCounted), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   for (final supports in [<String>{}, {Support.bigText, Support.calm}]) {
     testWidgets('a day with the team: letters are explained in help, and the kick is turned with buttons, $supports',

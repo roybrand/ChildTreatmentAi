@@ -8,6 +8,7 @@ import '../games/explain_dialogue.dart';
 import '../games/gift_game.dart';
 import '../games/motion.dart';
 import '../games/shot_game.dart';
+import '../games/story_game.dart';
 import '../games/shop_stage.dart';
 import '../games/team_stage.dart';
 import '../games/tools_sheet.dart';
@@ -84,6 +85,13 @@ class _ShopScreenState extends State<ShopScreen> {
   bool _shown = false;
   bool _showHow = false;
   int _revealed = 1;
+
+  // A story to act out: how much was faded so far in this day (0 the most help, 3 none), whether it was asked
+  // for on this request, whether its question was reached, and how many answers did not fit.
+  int _faded = 0;
+  bool _storyAsked = false;
+  bool _storyReady = false;
+  int _misses = 0;
   bool _busy = false;
   int _till = 0;
   List<PlacedThing> _placed = const [];
@@ -160,6 +168,7 @@ class _ShopScreenState extends State<ShopScreen> {
       _ended = false;
       _builtAfter = null;
       _happy.clear();
+      _faded = 0;
       _reset();
     });
     try {
@@ -172,7 +181,7 @@ class _ShopScreenState extends State<ShopScreen> {
           _day = day;
           _placed = placed;
         });
-        _read(spokenSays(_customer.says));
+        _readSays();
       }
     } catch (e) {
       if (mounted) {
@@ -186,7 +195,44 @@ class _ShopScreenState extends State<ShopScreen> {
   Future<List<PlacedThing>> _places() async =>
       _team ? const [] : await widget.api.shopPlaces(widget.child.id).catchError((_) => _placed);
 
+  /// How the story of this request is shown now, or null when it is not.
+  StoryHelp? get _storyHelp => _customer.story == null
+      ? null
+      : _storyAsked
+          ? StoryHelp.together
+          : _customer.isStory && _faded < StoryHelp.values.length
+              ? StoryHelp.values[_faded]
+              : null;
+
+  /// The story is told step by step, so it takes the place of the whole request and of the picture above.
+  bool get _guided => !_solved && (_storyHelp == StoryHelp.watch || _storyHelp == StoryHelp.together);
+
+  void _showStory() {
+    setState(() {
+      _storyAsked = true;
+      _storyReady = false;
+      _showHow = false;
+      _check = null;
+      _answer.clear();
+      // Being shown the story is being shown.
+      _shown = true;
+    });
+    if (_scroll.hasClients) {
+      _scroll.jumpTo(0);
+    }
+  }
+
+  /// Reads the request aloud, unless a story does so one sentence at a time.
+  void _readSays([String? opening]) {
+    if (!_guided) {
+      _readAll([?opening, spokenSays(_customer.says)]);
+    }
+  }
+
   void _reset() {
+    _storyAsked = false;
+    _storyReady = false;
+    _misses = 0;
     _answer.clear();
     _check = null;
     _solved = false;
@@ -305,7 +351,10 @@ class _ShopScreenState extends State<ShopScreen> {
       if (!mounted) {
         return;
       }
-      setState(() => _check = check);
+      setState(() {
+        _check = check;
+        _misses += check.same ? 0 : 1;
+      });
       if (check.same) {
         _serve();
       } else if (check.hint != null && Support.on(Support.readAloud)) {
@@ -332,7 +381,10 @@ class _ShopScreenState extends State<ShopScreen> {
     Sfx.success();
     _read(customer.thanks);
     // Recorded like practice: got on their own unless they asked to be shown how.
-    widget.api.recordPractice(widget.child.id, customer.subtopicId, gotIt: !_shown).catchError((_) {});
+    // The numbers of a story day are far below those of the class, so it says nothing about the class.
+    if (!customer.isStory) {
+      widget.api.recordPractice(widget.child.id, customer.subtopicId, gotIt: !_shown).catchError((_) {});
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) {
         return;
@@ -366,6 +418,8 @@ class _ShopScreenState extends State<ShopScreen> {
     final day = _day!;
     if (_turn + 1 < day.customers.length) {
       setState(() {
+        // A little less help each time. After a hard one, the next is done together again.
+        _faded = _storyAsked || _misses > 1 ? 1 : _faded + 1;
         _turn++;
         _reset();
       });
@@ -374,7 +428,7 @@ class _ShopScreenState extends State<ShopScreen> {
       if (_scroll.hasClients) {
         _scroll.jumpTo(0);
       }
-      _readAll([if (opening != null) opening.says, spokenSays(_customer.says)]);
+      _readSays(opening?.says);
       return;
     }
     setState(() => _ended = true);
@@ -563,6 +617,17 @@ class _ShopScreenState extends State<ShopScreen> {
         );
 
     final title = _team ? Strings.teamTopicsTitle : Strings.shopTopicsTitle;
+    // Stories to act out: first for whoever chose that help, in any class. In the two youngest classes, last.
+    final storiesFirst = Support.on(Support.showStory);
+    final stories = [
+      if (_topics.stories.isNotEmpty && (storiesFirst || Support.gradeOf(widget.child) <= 4)) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
+          child: Text(Strings.storyTitle, style: theme.textTheme.titleMedium),
+        ),
+        for (final t in _topics.stories) door('topic-${t.id}', t.symbol, t.title, t.inShop, () => _load(topic: t.id)),
+      ],
+    ];
     return [
       const SizedBox(height: 8),
       Text(title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
@@ -573,6 +638,7 @@ class _ShopScreenState extends State<ShopScreen> {
         ]),
       ),
       const SizedBox(height: 8),
+      if (storiesFirst) ...[...stories, const SizedBox(height: 14)],
       door(
         'topic-mixed',
         _team ? '🏟️' : widget.world?.emoji ?? '🏪',
@@ -586,6 +652,7 @@ class _ShopScreenState extends State<ShopScreen> {
         child: Text(Strings.shopTopicsPick, style: theme.textTheme.titleMedium),
       ),
       for (final t in _topics.topics) door('topic-${t.id}', t.symbol, t.title, t.inShop, () => _load(topic: t.id)),
+      if (!storiesFirst) ...stories,
       const SizedBox(height: 8),
       Wrap(
         alignment: WrapAlignment.center,
@@ -656,9 +723,15 @@ class _ShopScreenState extends State<ShopScreen> {
     final speaker = customer.byHelper ? staff : Voice(figure: _figureOf(_turn));
     final opening = _solved ? null : _opening;
 
+    final story = customer.story;
+    final storyHelp = _storyHelp;
     return [
-      _stage(day, closed: false),
-      const SizedBox(height: 10),
+      // While a story is told there is one thing to look at. The shop comes back when it is worked out.
+      Visibility(
+        visible: !_guided,
+        maintainState: true,
+        child: Padding(padding: const EdgeInsets.only(bottom: 10), child: _stage(day, closed: false)),
+      ),
       _Queue(day: day, turn: _turn, happy: _happy, team: _team),
       const SizedBox(height: 10),
       if (_solved) Burst(symbols: _team ? '🎉${day.products.first.emoji}💚👏' : '💖${widget.world?.decor ?? '✨'}🪙'),
@@ -667,20 +740,48 @@ class _ShopScreenState extends State<ShopScreen> {
         const SizedBox(height: 10),
       ],
       // What the person at the counter says. Who it is, when it is not just a customer.
-      _Bubble(
-        key: ValueKey('says-$_turn-$_solved'),
-        label: _label,
-        text: _solved ? customer.thanks : customer.says,
-        product: customer.product,
-      ),
-      Center(
-        child: ReadAloudButton(lines: [
-          if (opening != null) SpokenLine(opening.says, 'he-IL'),
-          SpokenLine(_solved ? customer.thanks : spokenSays(customer.says), 'he-IL'),
-        ]),
-      ),
+      if (!_guided) ...[
+        _Bubble(
+          key: ValueKey('says-$_turn-$_solved'),
+          label: _label,
+          text: _solved ? customer.thanks : customer.says,
+          product: customer.product,
+        ),
+        Center(
+          child: ReadAloudButton(lines: [
+            if (opening != null) SpokenLine(opening.says, 'he-IL'),
+            SpokenLine(_solved ? customer.thanks : spokenSays(customer.says), 'he-IL'),
+          ]),
+        ),
+      ],
+      if (story != null && storyHelp != null) ...[
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow.withValues(alpha: 0.95),
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: StoryGame(
+            key: ValueKey('story-$_turn-$storyHelp'),
+            story: story,
+            help: storyHelp,
+            figure: speaker.figure,
+            solved: _solved ? check?.answer : null,
+            onReady: () => setState(() => _storyReady = true),
+          ),
+        ),
+        if (_guided && !_storyReady)
+          Center(
+            child: TextButton(
+              key: const ValueKey('story-skip'),
+              onPressed: () => setState(() => _storyReady = true),
+              child: const Text(Strings.storySkip),
+            ),
+          ),
+      ],
       // Early in a day on one topic: the same request, as it is written in class.
-      if (customer.written case final written? when !_solved) ...[
+      if (customer.written case final written? when !_solved && !_guided) ...[
         // What the letters stand for comes first, so the equation is not a riddle.
         if (customer.meaning case final meaning?) _Meaning(meaning),
         const SizedBox(height: 4),
@@ -752,7 +853,7 @@ class _ShopScreenState extends State<ShopScreen> {
           ),
         ),
       const SizedBox(height: 12),
-      if (!_solved) ...[
+      if (!_solved && (!_guided || _storyReady)) ...[
         if (choosing)
           Wrap(
             alignment: WrapAlignment.center,
@@ -821,7 +922,17 @@ class _ShopScreenState extends State<ShopScreen> {
             ),
           ],
         ],
-        if (!_showHow)
+        // The story acted out, for a request small enough. On a day of stories it is the only help needed.
+        if (story != null && !_guided)
+          Center(
+            child: TextButton.icon(
+              key: const ValueKey('story-show'),
+              onPressed: _showStory,
+              icon: const Text('🎬', style: TextStyle(fontSize: 18)),
+              label: const Text(Strings.storyShow),
+            ),
+          ),
+        if (!_showHow && !customer.isStory)
           Center(
             child: TextButton.icon(
               key: const ValueKey('shop-how'),
@@ -889,7 +1000,7 @@ class _ShopScreenState extends State<ShopScreen> {
       Text(_team ? Strings.teamDayEnd : Strings.shopDayEnd, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
       const SizedBox(height: 6),
       Text(
-        _team ? Strings.teamDayFull : Strings.shopDayTill(_till),
+        _team ? Strings.teamDayFull : (_till > 0 ? Strings.shopDayTill(_till) : Strings.shopDayFull),
         key: const ValueKey('day-till'),
         style: theme.textTheme.titleLarge,
         textAlign: TextAlign.center,

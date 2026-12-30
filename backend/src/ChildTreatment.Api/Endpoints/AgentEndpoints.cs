@@ -274,6 +274,9 @@ public static class AgentEndpoints
             // A day on one topic, chosen by the learner. What has not gone well lately comes with smaller numbers.
             if (!string.IsNullOrEmpty(topic))
             {
+                // A day of one story to act out has its own small numbers.
+                if (Shop.MakeStory(curriculum, world, products, topic, Random.Shared) is { } story)
+                    return Results.Ok(story);
                 var records = await db.PracticeRecords.Where(r => r.ChildId == childId).ToListAsync(ct);
                 var easier = PracticeProgress.Of(records, now).Where(p => p.ComeBack).Select(p => p.SubtopicId).ToHashSet();
                 return Shop.MakeTopic(curriculum, world, products, topic, Random.Shared, easier, surprises: openedBefore) is { } day

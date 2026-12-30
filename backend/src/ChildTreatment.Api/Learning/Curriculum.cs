@@ -101,10 +101,19 @@ public sealed class Curriculum
 
     /// <summary>One question made from a chosen seed, both as the app receives it and as code made it.</summary>
     /// <returns>Null when the sub-topic does not exist or has no questions yet.</returns>
-    public (PracticeQuestion Handed, Question Made)? Make(string subtopicId, int seed, Story? story = null, bool easy = false)
+    /// <param name="small">Small enough to act out with things in the hand. Only some generators have such questions.</param>
+    public (PracticeQuestion Handed, Question Made)? Make(
+        string subtopicId, int seed, Story? story = null, bool easy = false, bool small = false)
     {
         if (!_subtopics.TryGetValue(subtopicId, out var subtopic) || subtopic.Generator is null)
             return null;
+        if (small)
+        {
+            var made = QuestionBank.MakeSmall(subtopic.Generator, seed);
+            var handed = Handed(subtopicId, subtopic.Generator, seed, false, made, false);
+            // Like an easy question, a small one says so in its id. The method of the class is for bigger numbers.
+            return (handed with { Id = $"{handed.Id}:s", Method = null }, made);
+        }
         var question = QuestionBank.Make(subtopic.Generator, seed, story, easy);
         return (Handed(subtopicId, subtopic.Generator, seed, easy, question, Told(subtopic, story)), question);
     }
@@ -126,11 +135,15 @@ public sealed class Curriculum
     {
         var parts = questionId.Split(':');
         var easy = parts.Length == 3 && parts[2] == "e";
-        if ((parts.Length != 2 && !easy) || !int.TryParse(parts[1], out var seed) ||
-            !_subtopics.TryGetValue(parts[0], out var subtopic) || subtopic.Generator is null)
+        var small = parts.Length == 3 && parts[2] == "s";
+        if ((parts.Length != 2 && !easy && !small) || !int.TryParse(parts[1], out var seed) ||
+            !_subtopics.TryGetValue(parts[0], out var subtopic) || subtopic.Generator is null ||
+            (small && !QuestionBank.HasSmall(subtopic.Generator)))
             return null;
 
-        var question = QuestionBank.Make(subtopic.Generator, seed, easy: easy);
+        var question = small
+            ? QuestionBank.MakeSmall(subtopic.Generator, seed)
+            : QuestionBank.Make(subtopic.Generator, seed, easy: easy);
         // Asked for the number before x, "4x" says the same as "4".
         if (question.OfX && answer?.Trim() is { Length: > 1 } text && text[^1] is 'x' or 'X')
             answer = answer!.Trim()[..^1].TrimEnd(' ', '·', '*');

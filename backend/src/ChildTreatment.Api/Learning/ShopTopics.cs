@@ -9,7 +9,9 @@ namespace ChildTreatment.Api.Learning;
 public sealed record ShopTopic(string Id, string Symbol, string Title, string InShop);
 
 /// <summary>The topics open to a learner's class. Empty for a class whose topics are not written yet.</summary>
-public sealed record ShopTopics(int Grade, string GradeName, IReadOnlyList<ShopTopic> Topics);
+/// <param name="Stories">Days that act out one kind of story with small numbers. They belong to no class.</param>
+public sealed record ShopTopics(
+    int Grade, string GradeName, IReadOnlyList<ShopTopic> Topics, IReadOnlyList<ShopTopic>? Stories = null);
 
 /// <summary>
 /// A day on one topic: five requests in a fixed order, from first meeting to a new situation. The first is
@@ -261,7 +263,8 @@ public static partial class Shop
     public static ShopTopics TopicsFor(Curriculum curriculum, int grade) => new(
         grade,
         curriculum.File.Grades.FirstOrDefault(g => g.Grade == grade)?.Name ?? "",
-        [.. Days.Value.Where(d => d.Grade == grade).Select(d => d.Topic)]);
+        [.. Days.Value.Where(d => d.Grade == grade).Select(d => d.Topic)],
+        [.. StoryDays.Value.Select(d => d.Topic)]);
 
     /// <summary>A day on one topic.</summary>
     /// <param name="easier">The sub-topics that have not gone well lately. Their questions come with smaller

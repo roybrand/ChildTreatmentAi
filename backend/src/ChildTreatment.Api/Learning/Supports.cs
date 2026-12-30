@@ -33,8 +33,11 @@ public static class Supports
     /// <summary>A font drawn for easy reading, when the app has one.</summary>
     public const string ReadableFont = "readable-font";
 
+    /// <summary>Days in the shop that act out one kind of story with small numbers, in every class.</summary>
+    public const string ShowStory = "show-story";
+
     public static readonly IReadOnlyList<string> All =
-        [ReadAloud, BigText, Calm, ShortSets, ChooseAnswers, FrequentBreaks, Tools, StepsChecklist, ReadableFont];
+        [ReadAloud, BigText, Calm, ShortSets, ChooseAnswers, FrequentBreaks, Tools, StepsChecklist, ReadableFont, ShowStory];
 
     /// <summary>Reads what is stored, keeping only names this version knows, in a fixed order.</summary>
     public static IReadOnlyList<string> Parse(string? stored) =>

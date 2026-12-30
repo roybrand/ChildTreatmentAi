@@ -21,9 +21,11 @@ public sealed record ShopProduct(string Emoji, string Name);
 /// <param name="Thanks">What the customer says when it fits.</param>
 /// <param name="Written">How the request is written in class, shown early in a day on one topic.</param>
 /// <param name="Meaning">What the letters in its mathematics stand for, when it has any.</param>
+/// <param name="Story">The request as a scene to act out, when its numbers are small enough to move by hand.</param>
 public sealed record ShopCustomer(
     string Kind, string Asker, string Face, string Says, string SubtopicId, PracticeQuestion Question,
-    ShopProduct Product, int Carry, int Paid, string Thanks, string? Written = null, string? Meaning = null);
+    ShopProduct Product, int Carry, int Paid, string Thanks, string? Written = null, string? Meaning = null,
+    ShopStory? Story = null);
 
 /// <summary>Something that makes one day different from another.</summary>
 /// <param name="Kind">vip: a special guest. party: one order in three parts, by three who come together.
@@ -374,7 +376,7 @@ public static partial class Shop
     /// <summary>The people of a day: each request with its question, a face, and a thing from the shelves.</summary>
     private static List<ShopCustomer> Serve(
         Curriculum curriculum, IReadOnlyList<ShopProduct> products, IReadOnlyList<Request> chosen, Story? story,
-        ShopSurprise? surprise, Random random, Func<Request, int, bool> easy, string[]? thanks = null)
+        ShopSurprise? surprise, Random random, Func<Request, int, bool> easy, string[]? thanks = null, bool small = false)
     {
         thanks ??= Thanks;
         var faces = Faces.OrderBy(_ => random.Next()).ToList();
@@ -383,7 +385,7 @@ public static partial class Shop
         for (var i = 0; i < chosen.Count; i++)
         {
             var request = chosen[i];
-            var (handed, made) = Pick(curriculum, request, request.Story ? story : null, easy(request, i), random, seen);
+            var (handed, made) = Pick(curriculum, request, request.Story ? story : null, easy(request, i), random, seen, small);
             // A gift carries the numbers of the wrapping game.
             if (Gifts.FirstOrDefault(g => g.Request == request) is { Sizes: { } sizes })
                 handed = handed with { Game = new Visual("wrap", sizes(made)) };
@@ -406,7 +408,8 @@ public static partial class Shop
                 Math.Clamp(carry, 0, MostInABag),
                 Math.Max(paid, 0),
                 thanks[random.Next(thanks.Length)],
-                Meaning: MeaningOf(request.Kind, made)));
+                Meaning: MeaningOf(request.Kind, made),
+                Story: StoryOf(request.Kind, made, product.Emoji)));
         }
         return customers;
     }
@@ -440,12 +443,12 @@ public static partial class Shop
 
     /// <summary>A question of the request's sub-topic whose numbers fit it, not already asked today.</summary>
     private static (PracticeQuestion Handed, Question Made) Pick(
-        Curriculum curriculum, Request request, Story? story, bool easy, Random random, HashSet<string> seen)
+        Curriculum curriculum, Request request, Story? story, bool easy, Random random, HashSet<string> seen, bool small = false)
     {
         for (var attempt = 0; attempt < 2000; attempt++)
         {
             // Some requests have no small numbers that fit; after a while they are asked with ordinary ones.
-            var made = curriculum.Make(request.SubtopicId, random.Next(), story, easy && attempt < 1000)
+            var made = curriculum.Make(request.SubtopicId, random.Next(), story, easy && attempt < 1000, small)
                        ?? throw new InvalidOperationException($"The sub-topic {request.SubtopicId} has no questions.");
             if (request.Fits(made.Made) && seen.Add(made.Made.Ask.Text + made.Made.Ask.Math))
                 return made;

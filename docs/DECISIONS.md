@@ -2,6 +2,18 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2026-12-30: Stories to act out, before more worlds
+
+For learners who learn slowly, the shop can act out a story with things to move before any numbers are written. Asked for by the founder. Built for two kinds of story only, equal groups and taking away. Details are level 11 in [LEARNING_NEEDS.md](LEARNING_NEEDS.md).
+
+**Named for the help:** the switch is "לראות את הסיפור". No score, level or condition is asked for, shown or stored.
+
+**Not in the record:** the numbers are far below grade 3. Recording them under the grade 3 sub-topics would say that a class was learned when it was not.
+
+**An exception to the rule that the app never shows an answer:** when the learner counts the things, the last number is the answer. Counting is how it is found here, and the answer is still given by the learner and checked by the server.
+
+**Before more kinds of story:** a special education teacher reads it, and one or two children try it.
+
 ## 2026-12-30: A few well-made worlds, not one for each child, and the second is a team
 
 The founder asked whether to build an interactive place like the shop for every child's world, or a limited set such as sports and beauty. Decided: a limited set of four to six. The second is a sports team, for grade 7 mathematics only. No third world is built until children have tried the team.

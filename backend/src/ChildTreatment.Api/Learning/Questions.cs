@@ -142,6 +142,48 @@ public static class QuestionBank
             ? english(new Random(seed))
             : Makers[generator](easy ? new EasyRandom(seed) : new Random(seed), story);
 
+    /// <summary>The generators that also have questions small enough to be acted out with things in the hand.</summary>
+    public static bool HasSmall(string generator) => generator is "times-table" or "add-subtract";
+
+    /// <summary>
+    /// A question small enough to be acted out: up to four groups of up to five, or taking some away from no more
+    /// than twelve. The steps speak of what can be seen and counted, and not of a method for big numbers.
+    /// </summary>
+    public static Question MakeSmall(string generator, int seed)
+    {
+        var r = new Random(seed);
+        if (generator == "times-table")
+        {
+            int groups = r.Next(2, 5), each = r.Next(2, 6);
+            var all = groups * each;
+            return Q("כמה ביחד?", $"{groups}·{each}", all,
+                new Line($"יש {groups} קבוצות, ובכל קבוצה {each}."),
+                new Line("מוסיפים קבוצה אחרי קבוצה.", $"{string.Join(" + ", Enumerable.Repeat(each, groups))} = {all}"),
+                new Line("כותבים את זה בקצרה.", $"{groups}·{each} = {all}")) with
+            {
+                Visual = new Visual("rows", [groups, each]),
+                Slips = Slips(all,
+                    (groups + each, $"יש {groups} קבוצות, ובכל קבוצה {each}. סופרים את מה שבתוך כל הקבוצות."),
+                    (all - each, "קרוב מאוד: חסרה עוד קבוצה."),
+                    (each, "זה מה שיש בקבוצה הראשונה. סופרים גם את האחרות.")),
+            };
+        }
+        if (generator != "add-subtract")
+            throw new ArgumentException($"{generator} has no small questions.", nameof(generator));
+
+        var start = r.Next(5, 13);
+        var taken = r.Next(2, Math.Min(start - 1, 7));
+        return Q("כמה נשארו?", $"{start} {M} {taken}", start - taken,
+            new Line($"בהתחלה יש {start}."),
+            new Line($"מורידים {taken}, וסופרים את מה שנשאר.", $"{start} {M} {taken} = {start - taken}")) with
+        {
+            Slips = Slips(start - taken,
+                (start + taken, "נראה שהמספרים חוברו. כשמורידים, נשארים פחות."),
+                (taken, "זה מה שירד. סופרים את מה שנשאר."),
+                (start, "זה מה שהיה בהתחלה. סופרים את מה שנשאר.")),
+        };
+    }
+
     /// <summary>Marks a question as an easy one. Every range a generator draws from is narrowed to its low end.</summary>
     private sealed class EasyRandom(int seed) : Random(seed);
 

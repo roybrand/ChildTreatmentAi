@@ -21,8 +21,9 @@ class Support {
   static const tools = 'tools';
   static const stepsChecklist = 'steps-checklist';
   static const readableFont = 'readable-font';
+  static const showStory = 'show-story';
 
-  static const all = [readAloud, bigText, calm, shortSets, chooseAnswers, frequentBreaks, tools, stepsChecklist, readableFont];
+  static const all = [readAloud, bigText, calm, shortSets, chooseAnswers, frequentBreaks, tools, stepsChecklist, readableFont, showStory];
 
   /// The supports of the learner on screen now. Set when their home opens, and when they are changed.
   static final current = ValueNotifier<Set<String>>({});

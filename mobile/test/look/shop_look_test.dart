@@ -332,6 +332,58 @@ void main() {
     }, skip: !_look);
   }
 
+  for (final (name, kind, numbers, item, holder, lines, math) in [
+    ('groups', 'groups', [3, 4], '💄', '🛍️', ['יש 3 שקיות.', 'בכל שקית 4 💄.', 'כמה 💄 ביחד?'], '3·4'),
+    ('six', 'groups', [6, 4], '🪙', '💅', ['קונים 6 💅.', 'על כל 💅 משלמים 4 🪙.', 'כמה 🪙 משלמים ביחד?'], '6·4'),
+    ('left', 'left', [12, 5], '💄', '🧺', ['על המדף 12 💄.', 'קונים 5.', 'כמה 💄 נשארו על המדף?'], '12 − 5'),
+  ]) {
+    testWidgets('a story acted out, as it looks: $name', (tester) async {
+      tester.view.devicePixelRatio = 1.5;
+      tester.view.physicalSize = const Size(412 * 1.5, 915 * 1.5);
+      addTearDown(tester.view.reset);
+      final child = Child.fromJson({'id': 'c1', 'nickname': 'נועה', 'birthYear': 2016, 'age': 10, 'mode': 'Child'});
+      final first = (_day['customers']! as List).first as Map<String, dynamic>;
+      final day = {
+        ..._day,
+        'customers': [
+          {
+            ...first,
+            'says': lines.join(' '),
+            'product': {'emoji': '💄', 'name': ''},
+            'story': {'kind': kind, 'numbers': numbers, 'item': item, 'holder': holder, 'lines': lines, 'math': math},
+          },
+        ],
+      };
+      await tester.pumpWidget(_app(ShopScreen(api: _api(day), child: child, world: _world, guide: _guide)));
+      await tester.pumpAndSettle();
+      Future<void> tap(String key) async {
+        await tester.ensureVisible(find.byKey(ValueKey(key)));
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+      }
+
+      await tap('story-show');
+      await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/story_${name}_1.png'));
+      await tap('story-next');
+      final groups = kind == 'groups';
+      Future<void> touch(int from, int to) async {
+        for (var i = from; i < to; i++) {
+          await tap(groups ? 'story-holder-${i ~/ numbers[1]}' : 'story-item-$i');
+        }
+      }
+
+      final all = groups ? numbers[0] * numbers[1] : numbers[1];
+      await touch(0, all ~/ 2);
+      await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/story_${name}_2.png'));
+      await touch(all ~/ 2, all);
+      await tap('story-next');
+      for (var i = 0; i < (groups ? numbers[0] : numbers[0] - numbers[1]); i++) {
+        await tap(groups ? 'story-holder-$i' : 'story-item-${i + numbers[1]}');
+      }
+      await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/story_${name}_3.png'));
+    }, skip: !_look);
+  }
+
   testWidgets('a day with the team, as it looks', (tester) async {
     tester.view.devicePixelRatio = 1.5;
     tester.view.physicalSize = const Size(412 * 1.5, 1300 * 1.5);

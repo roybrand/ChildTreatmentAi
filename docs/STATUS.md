@@ -130,6 +130,8 @@ Asked for by the founder: the questions were dull and nothing pulled a learner a
     - The kick (`shot_game.dart`): the ball lies on a straight line, the learner turns the kick to the angle asked for, by hand or with buttons, and works out the angle on the other side
     - The card is on home for grade 7 only, before the shop when the learner's world is a ball game
     - 262 backend tests and 91 app tests, counting the pictures, pass, and the web build works. The real API was run against a temporary Postgres database. **Seen:** Claude looked at pictures. **Not checked:** a phone, a child, or a teacher. Review sheets for a teacher were updated, and one was made for the team, outside the repository
+  - **Stories to act out.** Built on 2026-12-30 with no model calls: level 11 of [LEARNING_NEEDS.md](LEARNING_NEEDS.md). Two story days in the shop, equal groups and taking away, where things are moved and counted before the numbers, with help that fades. In code: `Learning/ShopStories.cs`, `QuestionBank.MakeSmall` (question ids ending in `:s`), and `games/story_game.dart`
+    - 267 backend tests and 97 app tests, counting the pictures, pass. **Seen:** Claude looked at pictures. **Not checked:** a phone, a child, a special education teacher
   - **Next: children.** [PLAYTEST.md](PLAYTEST.md) is ready and not run. No third world before it
   - **The next levels of learning needs, one by one.** Asked for by the founder, in the order of [LEARNING_NEEDS.md](LEARNING_NEEDS.md), where each level says what was built.
     - Level 1: the supports page opens with a fixed list of things that may be true about learning, and marking one switches on the supports that fit

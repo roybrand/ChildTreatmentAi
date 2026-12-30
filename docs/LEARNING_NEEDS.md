@@ -1,6 +1,6 @@
 # Learning needs: one tutor for learners who learn differently
 
-Status: the supports and levels 1 to 7 and 10 are built (2026-12-28). Level 8, answering by voice, waits for a privacy decision by the founder. Level 9, the font, waits for the font file, which a script downloads. Written at the founder's request to teach children with every kind of learning difficulty. See [DECISIONS.md](DECISIONS.md).
+Status: the supports and levels 1 to 7 and 10 are built (2026-12-28), and level 11 on 2026-12-30. Level 8, answering by voice, waits for a privacy decision by the founder. Level 9, the font, waits for the font file, which a script downloads. Written at the founder's request to teach children with every kind of learning difficulty. See [DECISIONS.md](DECISIONS.md).
 
 ## The rule behind everything
 
@@ -35,6 +35,7 @@ A learner, or a parent, opens "איך נוח לי ללמוד" from the top bar. 
 | הפסקות קטנות | A pause offered after every three questions | Attention, stamina, stress |
 | כלים לחישוב | Counters, a number line, and a fraction bar beside every question (level 4) | Working memory, number sense |
 | רשימת צעדים | The steps of the method as boxes to tick (level 7) | Planning, attention, losing track |
+| לראות את הסיפור | Days in the shop that act out one kind of story with small numbers, in any class (level 11) | Seeing what happens in a question, learning at a slower pace |
 | גופן קל לקריאה | A clearer Hebrew font, offered only once the app carries one (level 9) | A preference for some readers |
 
 The three numbers to choose from are made by code next to the right answer (`AnswerOptions`), the same every time for the same question, and checked like a typed answer.
@@ -55,6 +56,14 @@ Each is code only, with no model calls, unless it says otherwise.
 8. **Answer by voice.** Saying "seven" instead of typing it. Browser speech recognition sends audio to a service, so this needs a privacy decision first. *Not built: waiting for the founder's decision.* In Chrome the recording goes to Google, and in Edge to Microsoft; it is a child's voice, which [PRIVACY.md](PRIVACY.md) treats with care. On a phone, Android and iOS can recognise speech on the device for some languages, and whether Hebrew is among them differs by phone. Choosing from three numbers (level "לבחור במקום להקליד") already removes typing.
 9. **A font chosen for readability.** Atkinson Hyperlegible or similar, as a choice. Research on special "dyslexia fonts" shows little effect, so spacing and size come first and a font is a preference, not a treatment. *Ready, waiting for the font file.* Atkinson Hyperlegible has no Hebrew letters, so the font is Alef, a Hebrew font drawn for reading on screens, free under the SIL Open Font License. This computer cannot download it. `scripts/add-readable-font.ps1`, run once on a computer that is online, downloads it, adds it to the app, and turns on the offer. Until then the support is not shown. When it is on, every text style is drawn in it at the same size (`readingTheme`), together with the spacing of large text when that is on too. The font has not been seen in the app.
 10. **Supports seen by the parent**, and a printable summary for the school: "what helps in learning", in plain words, chosen by the family. Nothing else is shared. *Built.* The parent's page opens with "מה עוזר בלמידה": each support that is on, said the way a teacher would do it in class ("להקריא בקול שאלות והוראות"), and each item of "מה עבד" that the family confirmed in the profile. Every line has a box. The supports start chosen; lines from the profile start not chosen, because the family wrote them for the app. "להעתיק סיכום לבית הספר" copies a short text: a title with the learner's name, the chosen lines, and "נכתב על ידי המשפחה". The app sends nothing; the family pastes it into a message, an email, or a page to print. Nothing about practice, scores, or the app is in it, and other profile sections are never offered.
+11. **Stories to act out.** For a learner who cannot picture what happens in a question, which stops them before the mathematics starts. *Built on 2026-12-30, for two kinds of story only:* equal groups ("כמה ביחד?") and taking away ("כמה נשארו?").
+    - A day is five short requests with the same story, word for word, and other small numbers. Each is three sentences: what there is, what happens, what is asked. They are told one at a time, and the learner says when to go on
+    - The learner moves the things by touch or by hand, then counts them by touch. Only then does the mathematics appear, `3·4`, written from what was moved
+    - The help fades: first it is shown, then done together, then the things are only there to look at, then nothing. After a hard request the next is done together again. "להראות לי את הסיפור" brings the scene back at any time
+    - With the support "לראות את הסיפור" on, these days come first in the shop in every class, so an older learner still runs a real shop. In grades 3 and 4 they are offered to everyone, last on the page. Ordinary times-table requests of up to 24 things have the scene too
+    - The numbers are below grade 3, so a story day writes nothing in the practice record. This also means that the parent does not see progress on it yet
+    - Not built: comparing, putting together, sharing into equal groups, money and clocks. They wait until this has been tried
+    - A special education teacher has not read it, and no child has tried it
 
 ## What this needs from outside
 
