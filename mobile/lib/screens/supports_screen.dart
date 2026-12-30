@@ -24,6 +24,22 @@ class SupportsScreen extends StatefulWidget {
 class _SupportsScreenState extends State<SupportsScreen> {
   bool _saving = false;
 
+  Future<void> _setGrade(int grade) async {
+    setState(() => _saving = true);
+    try {
+      final saved = await widget.api.setGrade(widget.child.id, grade);
+      Support.corrected.value = (saved.id, saved.grade);
+    } catch (e) {
+      if (mounted) {
+        showError(context, e);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
   // The lines marked as true in this visit. They are not saved: only the helps they switch on are.
   final _marked = <int>{};
 
@@ -120,7 +136,25 @@ class _SupportsScreenState extends State<SupportsScreen> {
                     onChanged: _saving ? null : (on) => _toggle(support, on),
                   ),
                 ),
+            const SizedBox(height: 20),
+            Text(Strings.gradeTitle, style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(Strings.gradeWhy, style: theme.textTheme.bodyMedium),
             const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final MapEntry(key: grade, value: letter) in Strings.gradeLetters.entries)
+                  ChoiceChip(
+                    key: ValueKey('grade-$grade'),
+                    label: Text(letter),
+                    selected: Support.gradeOf(widget.child) == grade,
+                    onSelected: _saving ? null : (_) => _setGrade(grade),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
             Text(
               Strings.supportsWhy,
               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),

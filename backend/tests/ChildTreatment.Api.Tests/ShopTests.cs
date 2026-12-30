@@ -218,8 +218,21 @@ public class ShopTests
     [Fact]
     public void Ages_map_to_grades_within_the_curriculum()
     {
-        Assert.Equal(3, Shop.GradeFor(7));
-        Assert.Equal(6, Shop.GradeFor(12));
-        Assert.Equal(9, Shop.GradeFor(17));
+        static DateTimeOffset On(int year, int month) => new(year, month, 15, 0, 0, 0, TimeSpan.Zero);
+        static int Grade(int born, DateTimeOffset now, int shift = 0) =>
+            Shop.GradeOf(new Data.ChildProfile { BirthYear = born, GradeShift = shift }, now);
+
+        // Born in 2014: the first grade in September 2020, so the seventh from September 2026 to August 2027.
+        Assert.Equal(6, Grade(2014, On(2026, 8)));
+        Assert.Equal(7, Grade(2014, On(2026, 9)));
+        Assert.Equal(7, Grade(2014, On(2026, 12)));
+        Assert.Equal(7, Grade(2014, On(2027, 1)));
+        Assert.Equal(8, Grade(2014, On(2027, 9)));
+        // A correction moves with the years.
+        Assert.Equal(6, Grade(2014, On(2026, 12), shift: -1));
+        Assert.Equal(7, Grade(2014, On(2027, 9), shift: -1));
+        // Outside the classes the shop has, the nearest one.
+        Assert.Equal(3, Grade(2020, On(2026, 12)));
+        Assert.Equal(9, Grade(2009, On(2026, 12)));
     }
 }

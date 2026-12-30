@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../api/models.dart';
+
 /// The ways the app fits how a learner learns. Each is named for the help it gives, never for a difficulty:
 /// the app does not ask why a learner finds something hard, only what helps. See docs/LEARNING_NEEDS.md.
 class Support {
   const Support._();
+
+  /// The learner's class, when it was corrected in this visit. Null: as the server gave it with the learner.
+  static final corrected = ValueNotifier<(String, int)?>(null);
+
+  static int gradeOf(Child child) => switch (corrected.value) { (final id, final grade) when id == child.id => grade, _ => child.grade };
 
   static const readAloud = 'read-aloud';
   static const bigText = 'big-text';

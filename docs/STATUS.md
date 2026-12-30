@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-29
+Last updated: 2026-12-30
 
 ## Phase
 
@@ -42,7 +42,7 @@ Redesign on 2026-10-04, after the founder called the app a mess, with no model c
 - **Questions as scenes.** A question is asked by the character from the learner's world, on a dark stage in the world's colours, and the character answers when the answer fits. Nine kinds of question are told as stories from the world, using the place and the things sold there: prices, discounts, orders, shelves, a sign, a delivery box. The other 33 are still plain mathematics inside the same scene
 - **The home page is a tree by class.** Changed on 2026-10-04 after the founder said the main page should not lead with one lesson. The page opens on the learner's own class, worked out from their age, then the subject, then the subject's areas, topics, and sub-topics. Each sub-topic shows what it has: a lesson, practice, or "בקרוב". The Mixer lesson now sits on the sub-topic it teaches, equal fractions, in grades 5 and 6. Mathematics is the only subject with content; English and science are shown as coming. The tabs are home and profile
 - Grades 5 and 6 were added with topic names only, from the Ministry's overview page. Their hours and sub-topics were not read from the Ministry's per-grade documents, so their sub-topic titles are ours. The file says so
-- The learner's class is not stored. It is taken as age minus six, which is wrong for a child who is a year ahead or behind
+- The learner's class is not stored. It is taken as age minus six, which is wrong for a child who is a year ahead or behind. (Changed on 2026-12-30: it follows the school year and can be corrected)
 - **Pictures of a solution.** Asked for by the founder on 2026-10-04: a solution should be seen, not only read. A question can now carry a picture, described by the server as numbers worked out with the answer and drawn by the app in the world's colours. Two exist. Sharing in a ratio is drawn as two shelves, with everything laid out in equal groups so the ratio is the number of groups on each shelf; the things are small bottles where the world's container is a bottle. A percentage is drawn as a hundred squares with the percent filled. The pieces arrive one after another. The other 41 kinds of question have no picture yet
 - **When a learner does not get it.** The founder could not follow the first explanation of sharing in a ratio: "equal parts" meant nothing. It is now told as dealing out in rounds, in words and in the picture: each round puts a few on the first shelf and a few on the second, and the rounds are counted. A question can also carry a second explanation, told another way and more slowly. It is one tap away after the first, and it ends by saying that moving on is fine. Only sharing in a ratio has a second explanation so far
 - **An easier question after a miss.** A question the learner did not get on their own, meaning the answer did not fit or the solution was shown, is followed by one of the same kind with smaller numbers, and says so. Every kind of question has an easy form: each range a generator draws from is narrowed to its small end. An easy question is not followed by another
@@ -112,6 +112,13 @@ Asked for by the founder: the questions were dull and nothing pulled a learner a
     - "להראות לי" covers it step by step and counts as being shown
     - Surface area of a box now recognises two known mistakes, counting three sides and giving the volume. This helps in practice too
     - 194 backend tests and 74 app tests pass, and the web build works. The largest lid and box were tested on a 412-pixel-wide phone screen with large text. **Seen:** Claude looked at pictures. Dragging has been tested by code only, not by a hand on a phone, and no child has tried it. No teacher has reviewed the wording or difficulty
+  - **A day in the shop about one topic, for grade 7 mathematics.** Asked for by the founder, who found that the shop did not follow a class or a subject. Built on 2026-12-30 with no model calls. Grade 7 mathematics only, as a trial before any other class or subject
+    - The shop opens with "מה היום בחנות?": a mixed day, as before, or a day on one topic. Another class has no topics yet and goes straight in as before
+    - Seven topics: expressions with x; order of operations, powers and roots; rectangle, triangle and box; equations; signed numbers; functions; equations with x on both sides. Each has five requests, from easy to complex. The first is always easy, and a sub-topic marked to come back to gets easy numbers
+    - Where it fits, the first three requests also show how the same thing is written in class, for example `3·x + 5 = 26`. The later ones do not, so the learner writes it alone
+    - The class can be corrected in "איך נוח לי ללמוד", or from the shop. It is stored as a shift from the class expected by age (`ChildProfile.GradeShift`, migration `LearnerGrade`), so it moves up each September. The home page and the shop both follow it
+    - Fixed on the way: from September to December the class worked out from the birth year was one too low
+    - 203 backend tests and 86 app tests, counting the pictures, pass, and the web build works. The real API was run against a temporary Postgres database: all seven topics, correcting the class, and refusing another family. **Seen:** Claude looked at pictures of the choice and of a first request. **Not checked:** it has not been seen on a phone or by a child, and no teacher has read the 35 requests or judged their difficulty. That comes before any other class or subject
   - **The next levels of learning needs, one by one.** Asked for by the founder, in the order of [LEARNING_NEEDS.md](LEARNING_NEEDS.md), where each level says what was built.
     - Level 1: the supports page opens with a fixed list of things that may be true about learning, and marking one switches on the supports that fit
     - Level 2: the word being read aloud lights up, in the browser and through `flutter_tts`

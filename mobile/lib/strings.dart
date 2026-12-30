@@ -468,6 +468,18 @@ class Strings {
   static String shopDayTill(int shekels) => 'היום נכנסו לקופה $shekels שקלים 🪙';
   static String shopDayHappy(int customers) => '$customers יצאו מהחנות מרוצים 💖';
   static const shopAgain = 'עוד יום בחנות';
+  // Choosing what a day in the shop is about.
+  static const shopTopicsTitle = 'מה היום בחנות?';
+  static const shopMixed = 'יום מעורב';
+  static const shopMixedBody = 'לקוחות עם כל מיני בקשות, ולפעמים הפתעה';
+  static const shopTopicsPick = 'או יום על נושא אחד';
+  static String shopTopicsGrade(String grade) => 'הנושאים לפי $grade';
+  static const shopWritten = 'כך כותבים את זה בכיתה';
+  static const gradeChange = 'לשנות כיתה';
+  static const gradeTitle = 'הכיתה שלי';
+  static const gradeWhy = 'לפי הכיתה נבחרים הנושאים והשאלות בחנות. אפשר לשנות בכל רגע.';
+  static const gradeLetters = {3: 'ג', 4: 'ד', 5: 'ה', 6: 'ו', 7: 'ז', 8: 'ח', 9: 'ט'};
+
   // The last order of the day: wrapping a gift.
   static const shopGift = 'ההזמנה האחרונה להיום: מתנה';
   static const shopWrapped = 'המתנה ארוזה!';

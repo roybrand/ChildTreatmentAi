@@ -8,7 +8,8 @@ class Child {
     required this.age,
     required this.isTeen,
     this.supports = const {},
-  });
+    int? grade,
+  }) : grade = grade ?? age - 6;
 
   final String id;
   final String nickname;
@@ -18,12 +19,16 @@ class Child {
   /// The ways the app fits how this learner learns, by the server's names. See widgets/supports.dart.
   final Set<String> supports;
 
+  /// The class the learner is in, by the server: from the birth year and the school year, or as corrected.
+  final int grade;
+
   factory Child.fromJson(Map<String, dynamic> json) => Child(
         id: json['id'] as String,
         nickname: json['nickname'] as String,
         age: json['age'] as int,
         isTeen: json['mode'] == 'Teen',
         supports: ((json['supports'] as List<dynamic>?) ?? const []).cast<String>().toSet(),
+        grade: json['grade'] as int?,
       );
 }
 
@@ -517,6 +522,7 @@ class ShopCustomer {
     this.carry = 0,
     this.paid = 0,
     this.thanks = '',
+    this.written,
   });
 
   final String kind;
@@ -536,6 +542,9 @@ class ShopCustomer {
   final int paid;
   final String thanks;
 
+  /// How the request is written in class, shown early in a day on one topic.
+  final String? written;
+
   bool get byHelper => asker == 'helper';
 
   /// Whoever brings a delivery.
@@ -552,6 +561,39 @@ class ShopCustomer {
         carry: json['carry'] as int? ?? 0,
         paid: json['paid'] as int? ?? 0,
         thanks: json['thanks'] as String? ?? '',
+        written: json['written'] as String?,
+      );
+}
+
+/// A topic of the learner's class that a day in the shop can be about.
+class ShopTopic {
+  const ShopTopic({required this.id, required this.symbol, required this.title, required this.inShop});
+
+  final String id;
+  final String symbol;
+  final String title;
+
+  /// What the topic does in the shop.
+  final String inShop;
+
+  factory ShopTopic.fromJson(Map<String, dynamic> json) => ShopTopic(
+        id: json['id'] as String,
+        symbol: json['symbol'] as String,
+        title: json['title'] as String,
+        inShop: json['inShop'] as String,
+      );
+}
+
+/// The topics to choose from, and the class they belong to. Empty when the class has none yet.
+class ShopTopics {
+  const ShopTopics({this.gradeName = '', this.topics = const []});
+
+  final String gradeName;
+  final List<ShopTopic> topics;
+
+  factory ShopTopics.fromJson(Map<String, dynamic> json) => ShopTopics(
+        gradeName: json['gradeName'] as String? ?? '',
+        topics: [for (final t in json['topics'] as List<dynamic>) ShopTopic.fromJson(t as Map<String, dynamic>)],
       );
 }
 

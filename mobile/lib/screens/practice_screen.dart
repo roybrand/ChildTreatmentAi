@@ -107,6 +107,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
   void initState() {
     super.initState();
     _scroll.addListener(_spy);
+    Support.corrected.addListener(_gradeCorrected);
     _load();
     _loadProgress();
     _loadPlace();
@@ -114,9 +115,19 @@ class _PracticeScreenState extends State<PracticeScreen> {
 
   @override
   void dispose() {
+    Support.corrected.removeListener(_gradeCorrected);
     _scroll.dispose();
     _changed.dispose();
     super.dispose();
+  }
+
+  // The learner corrected their class: the tree moves to it.
+  void _gradeCorrected() {
+    final subjects = _subjects;
+    if (mounted && subjects != null && Support.corrected.value?.$1 == widget.child.id) {
+      setState(() => _grade = _ownGrade(subjects[_subject].grades));
+      _changed.value++;
+    }
   }
 
   // How many things the learner's place holds. Null until read.
@@ -240,10 +251,10 @@ class _PracticeScreenState extends State<PracticeScreen> {
     }
   }
 
-  /// The learner's own class, worked out from their age: a child starts the first grade at about six.
+  /// The learner's own class, as the server gives it or as it was corrected.
   /// When that grade has no content yet, the nearest one that has is opened.
   int _ownGrade(List<CurriculumGrade> grades) {
-    final own = widget.child.age - 6;
+    final own = Support.gradeOf(widget.child);
     var nearest = 0;
     for (var i = 1; i < grades.length; i++) {
       if ((grades[i].grade - own).abs() < (grades[nearest].grade - own).abs()) {

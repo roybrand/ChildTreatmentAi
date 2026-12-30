@@ -117,14 +117,16 @@ Map<String, dynamic> _dayWith(String kind) {
   };
 }
 
-ApiClient _api([Map<String, dynamic>? day]) {
+ApiClient _api([Map<String, dynamic>? day, List<Map<String, String>> topics = const []]) {
   // A shop with every spot full but the window, and one thing in the cupboard.
   const spots = ['counter', 'counter', 'counter', 'counter', 'window', 'window', 'door', 'door', 'door', 'shelf', 'shelf', 'cupboard'];
   List<dynamic> places = [for (final (i, spot) in spots.indexed) {'thing': i, 'spot': spot}];
   final client = MockClient((request) async {
     final path = request.url.path;
     Object? body;
-    if (path.endsWith('/shop')) {
+    if (path.endsWith('/shop/topics')) {
+      body = {'grade': 7, 'gradeName': 'כיתה ז', 'topics': topics};
+    } else if (path.endsWith('/shop')) {
       body = day ?? _day;
     } else if (path.endsWith('/shop/places')) {
       if (request.method == 'PUT') {
@@ -258,6 +260,39 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('thing-11')));
     await tester.pumpAndSettle();
     await expectLater(find.byType(ArrangeShopScreen), matchesGoldenFile('goldens/arrange_2_mode.png'));
+  }, skip: !_look);
+
+  testWidgets('choosing a topic, and its first request, as they look', (tester) async {
+    tester.view.devicePixelRatio = 1.5;
+    tester.view.physicalSize = const Size(412 * 1.5, 1100 * 1.5);
+    addTearDown(tester.view.reset);
+    final child = Child.fromJson({'id': 'c1', 'nickname': 'נועה', 'birthYear': 2014, 'age': 12, 'mode': 'Teen'});
+    final day = {
+      ..._day,
+      'customers': [
+        {
+          ...(_day['customers']! as List).first as Map<String, dynamic>,
+          'asker': 'helper',
+          'says': 'ספרנו 26 כאלה 💄: 3 קופסאות מלאות ושוות, ועוד 5 מחוץ לקופסאות. כמה בכל קופסה?',
+          'written': '3·x + 5 = 26',
+        },
+      ],
+    };
+    const topics = [
+      {'id': 'a', 'symbol': '🏷️', 'title': 'ביטויים עם x', 'inShop': 'מחירים שמשתנים לפי הכמות'},
+      {'id': 'b', 'symbol': '🧮', 'title': 'סדר פעולות, חזקות ושורשים', 'inShop': 'הקופה, הארגזים והמדבקות'},
+      {'id': 'c', 'symbol': '📐', 'title': 'מלבן, משולש ותיבה', 'inShop': 'שלטים, דגלונים וקופסאות'},
+      {'id': 'd', 'symbol': '⚖️', 'title': 'משוואות', 'inShop': 'למצוא מספר שלא כתוב על התג'},
+      {'id': 'e', 'symbol': '🌡️', 'title': 'מספרים שליליים', 'inShop': 'קירור, חובות וירידות'},
+      {'id': 'f', 'symbol': '📈', 'title': 'פונקציות', 'inShop': 'מחיר לפי כלל'},
+      {'id': 'g', 'symbol': '🤝', 'title': 'משוואות עם x בשני הצדדים', 'inShop': 'מתי שתי הצעות שוות'},
+    ];
+    await tester.pumpWidget(_app(ShopScreen(api: _api(day, topics), child: child, world: _world, guide: _guide)));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/topics_1_choose.png'));
+    await tester.tap(find.byKey(const ValueKey('topic-d')));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/topics_2_first.png'));
   }, skip: !_look);
 
   for (final (name, says, sizes, answer) in [

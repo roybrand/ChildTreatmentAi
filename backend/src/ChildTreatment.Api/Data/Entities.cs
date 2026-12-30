@@ -42,6 +42,9 @@ public class ChildProfile : IFamilyOwned
     /// never a difficulty. See Learning/Supports.cs.</summary>
     public string Supports { get; set; } = "";
 
+    /// <summary>How many classes above or below the one their birth year gives, when the family corrected it.</summary>
+    public int GradeShift { get; set; }
+
     public int AgeIn(int year) => year - BirthYear;
     public ChildMode ModeIn(int year) => AgeIn(year) >= TeenModeFromAge ? ChildMode.Teen : ChildMode.Child;
 }

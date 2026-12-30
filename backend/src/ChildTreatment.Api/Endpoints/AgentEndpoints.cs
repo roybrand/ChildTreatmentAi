@@ -258,7 +258,7 @@ public static class AgentEndpoints
         // their grade. Made by code from the question generators and the world already written; no model is
         // called. Each answer is checked through /api/practice/check and recorded like any practice question.
         child.MapGet("/shop", async (
-            Guid childId, LessonService lessons, Curriculum curriculum, AppDbContext db, TimeProvider time, CancellationToken ct) =>
+            Guid childId, string? topic, LessonService lessons, Curriculum curriculum, AppDbContext db, TimeProvider time, CancellationToken ct) =>
         {
             var profile = await db.Children.FirstOrDefaultAsync(c => c.Id == childId, ct);
             var world = await lessons.WorldAsync(childId, ct);
@@ -267,11 +267,27 @@ public static class AgentEndpoints
             var stored = await lessons.StoredGuideAsync(childId, ct);
             var fits = stored is { FromTutor: true } || (stored is not null && world.World == LessonWorld.Default.World);
             var products = Shop.ProductsFor(stored?.Guide, fits, world);
-            var grade = Shop.GradeFor(profile.AgeIn(time.GetUtcNow().Year));
+            var now = time.GetUtcNow();
+            var grade = Shop.GradeOf(profile, now);
             // Surprises begin once a first day in the shop has been finished.
             var openedBefore = await db.EpisodeCompletions.AnyAsync(e => e.ChildId == childId && e.EpisodeId == Shop.DayId, ct);
+            // A day on one topic, chosen by the learner. What has not gone well lately comes with smaller numbers.
+            if (!string.IsNullOrEmpty(topic))
+            {
+                var records = await db.PracticeRecords.Where(r => r.ChildId == childId).ToListAsync(ct);
+                var easier = PracticeProgress.Of(records, now).Where(p => p.ComeBack).Select(p => p.SubtopicId).ToHashSet();
+                return Shop.MakeTopic(curriculum, world, products, topic, Random.Shared, easier, surprises: openedBefore) is { } day
+                    ? Results.Ok(day)
+                    : Results.NotFound();
+            }
             return Results.Ok(Shop.Make(curriculum, world, products, grade, Random.Shared, surprises: openedBefore));
         });
+
+        // The topics of the learner's class that a day in the shop can be about.
+        child.MapGet("/shop/topics", async (Guid childId, Curriculum curriculum, AppDbContext db, TimeProvider time, CancellationToken ct) =>
+            await db.Children.FirstOrDefaultAsync(c => c.Id == childId, ct) is { } profile
+                ? Results.Ok(Shop.TopicsFor(curriculum, Shop.GradeOf(profile, time.GetUtcNow())))
+                : Results.NotFound());
 
         // Where the things the learner earned stand in the shop. Only finished days and episodes bring things.
         child.MapGet("/shop/places", async (Guid childId, AppDbContext db, CancellationToken ct) =>

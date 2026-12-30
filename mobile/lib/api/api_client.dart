@@ -74,6 +74,10 @@ class ApiClient {
     return Child.fromJson(json as Map<String, dynamic>);
   }
 
+  /// Corrects the class the learner is in, for one who is ahead of or behind their birth year.
+  Future<Child> setGrade(String childId, int grade) async =>
+      Child.fromJson(await _send('PUT', '/api/children/$childId/grade', body: {'grade': grade}) as Map<String, dynamic>);
+
   Future<Child> addChild(String nickname, int birthYear) async {
     final json = await _send('POST', '/api/children', body: {'nickname': nickname, 'birthYear': birthYear});
     return Child.fromJson(json as Map<String, dynamic>);
@@ -210,8 +214,13 @@ class ApiClient {
       Episode.fromJson(await _send('GET', '/api/children/$childId/episode') as Map<String, dynamic>);
 
   /// A day in the learner's shop. Made by code on the server, with no model call.
-  Future<ShopDay> shop(String childId) async =>
-      ShopDay.fromJson(await _send('GET', '/api/children/$childId/shop') as Map<String, dynamic>);
+  /// With a [topic], the whole day is about it.
+  Future<ShopDay> shop(String childId, {String? topic}) async => ShopDay.fromJson(
+      await _send('GET', '/api/children/$childId/shop${topic == null ? '' : '?topic=$topic'}') as Map<String, dynamic>);
+
+  /// The topics of the learner's class that a day in the shop can be about.
+  Future<ShopTopics> shopTopics(String childId) async =>
+      ShopTopics.fromJson(await _send('GET', '/api/children/$childId/shop/topics') as Map<String, dynamic>);
 
   /// Where the things the learner earned stand in the shop.
   Future<List<PlacedThing>> shopPlaces(String childId) async =>

@@ -2,6 +2,22 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2026-12-30: The shop can teach one topic for a day, starting with grade 7 mathematics only
+
+The learner chooses a mixed day or a day on one topic of their class. The founder asked for the shop to go deep in every class and every subject, and agreed to start with grade 7 mathematics.
+
+**Why one class first:** no teacher has read the shop's questions and no child has tried them. A mistake in one class is cheap to fix; the same mistake copied to seven classes and two subjects is not. A teacher's reading and a child's trial come before the next class.
+
+**Rules chosen:** five requests from easy to complex, the first always easy. The first three show the school's way of writing the same thing where there is one, and the rest leave it to the learner. A mixed day stays the first choice, so a topic is never required.
+
+**What is left out:** angles, and the angles of a triangle. No request in a shop needs them honestly, and a forced story teaches less than plain practice, where they remain. Three geometry topics of the curriculum are joined into one day for the same reason: alone, each has too few real requests. English needs sentences written for a shop and is a separate step. Decided by Claude within what the founder approved; the founder can overrule it.
+
+## 2026-12-30: The class follows the school year, and the learner can correct it
+
+The class is worked out from the birth year and the school year, which starts in September. The learner or parent can correct it, and what is stored is the difference from the expected class.
+
+**Why:** a class by age is wrong for a child a year ahead or behind. Storing the difference means the class still moves up every September. The page says plainly what the class is for and does not ask why it differs, in line with naming the help and never the label. Before this, the class was one too low from September to December, because the calendar year was used.
+
 ## 2026-12-29: Every day in the shop ends with a gift to wrap, and covering it does not answer it
 
 The last of the five customers always asks for a gift. The learner covers a lid or an unfolded box with paper on a grid, then answers how much paper it takes.

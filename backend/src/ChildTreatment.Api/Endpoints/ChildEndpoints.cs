@@ -8,7 +8,8 @@ namespace ChildTreatment.Api.Endpoints;
 
 public sealed record CreateChildRequest(string Nickname, int BirthYear);
 public sealed record ChildResponse(
-    Guid Id, string Nickname, int BirthYear, int Age, ChildMode Mode, IReadOnlyList<string> Supports);
+    Guid Id, string Nickname, int BirthYear, int Age, ChildMode Mode, IReadOnlyList<string> Supports, int Grade);
+public sealed record GradeRequest(int Grade);
 public sealed record SupportsRequest(List<string>? Supports);
 
 public sealed record CreateProfileItemRequest(ProfileSection Section, string Text);
@@ -58,14 +59,14 @@ public static class ChildEndpoints
             };
             db.Children.Add(child);
             await db.SaveChangesAsync();
-            return Results.Created($"/api/children/{child.Id}", ToResponse(child, now.Year));
+            return Results.Created($"/api/children/{child.Id}", ToResponse(child, now));
         });
 
         children.MapGet("", async (AppDbContext db, TimeProvider time) =>
         {
-            var year = time.GetUtcNow().Year;
+            var now = time.GetUtcNow();
             var all = await db.Children.OrderBy(c => c.CreatedAt).ToListAsync();
-            return all.Select(c => ToResponse(c, year));
+            return all.Select(c => ToResponse(c, now));
         });
 
         var child = children.MapGroup("/{childId:guid}");
@@ -81,7 +82,21 @@ public static class ChildEndpoints
                 return Results.NotFound();
             profile.Supports = joined;
             await db.SaveChangesAsync();
-            return Results.Ok(ToResponse(profile, time.GetUtcNow().Year));
+            return Results.Ok(ToResponse(profile, time.GetUtcNow()));
+        });
+
+        // The class the learner is really in, for one who is ahead of or behind their birth year.
+        child.MapPut("/grade", async (Guid childId, GradeRequest request, AppDbContext db, TimeProvider time) =>
+        {
+            if (request.Grade is < Learning.Shop.FirstGrade or > Learning.Shop.LastGrade)
+                return Results.Problem("Unknown grade.", statusCode: 400);
+            var profile = await db.Children.FirstOrDefaultAsync(c => c.Id == childId);
+            if (profile is null)
+                return Results.NotFound();
+            var now = time.GetUtcNow();
+            profile.GradeShift = request.Grade - Learning.Shop.GradeByAge(profile.BirthYear, now);
+            await db.SaveChangesAsync();
+            return Results.Ok(ToResponse(profile, now));
         });
         // The parent coaching side exists only while that module is switched on.
         var coaching = child.MapGroup("").RequireFamilyCoaching();
@@ -254,8 +269,9 @@ public static class ChildEndpoints
     private static Task<bool> ChildExists(AppDbContext db, Guid childId) =>
         db.Children.AnyAsync(c => c.Id == childId);
 
-    private static ChildResponse ToResponse(ChildProfile c, int year) =>
-        new(c.Id, c.Nickname, c.BirthYear, c.AgeIn(year), c.ModeIn(year), Learning.Supports.Parse(c.Supports));
+    private static ChildResponse ToResponse(ChildProfile c, DateTimeOffset now) =>
+        new(c.Id, c.Nickname, c.BirthYear, c.AgeIn(now.Year), c.ModeIn(now.Year), Learning.Supports.Parse(c.Supports),
+            Learning.Shop.GradeOf(c, now));
 
     private static AccommodationResponse ToResponse(Accommodation a) =>
         new(a.Id, a.Description, a.Status, a.PlannedChange);

@@ -182,6 +182,9 @@ namespace ChildTreatment.Api.Data.Migrations
                     b.Property<Guid>("FamilyId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("GradeShift")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Nickname")
                         .IsRequired()
                         .HasColumnType("text");

@@ -19,9 +19,10 @@ public sealed record ShopProduct(string Emoji, string Name);
 /// <param name="Carry">How many of the thing go into the customer's bag, for the picture. At most eight.</param>
 /// <param name="Paid">Shekels that go into the till once it is worked out, by code from the same numbers.</param>
 /// <param name="Thanks">What the customer says when it fits.</param>
+/// <param name="Written">How the request is written in class, shown early in a day on one topic.</param>
 public sealed record ShopCustomer(
     string Kind, string Asker, string Face, string Says, string SubtopicId, PracticeQuestion Question,
-    ShopProduct Product, int Carry, int Paid, string Thanks);
+    ShopProduct Product, int Carry, int Paid, string Thanks, string? Written = null);
 
 /// <summary>Something that makes one day different from another.</summary>
 /// <param name="Kind">vip: a special guest. party: one order in three parts, by three who come together.
@@ -47,7 +48,7 @@ public sealed record ShopDay(
 /// Every sentence is written so that no word agrees with a noun from the world or with the customer: the
 /// things are "כאלה" with their picture, and the customers speak in forms that fit anyone.
 /// </summary>
-public static class Shop
+public static partial class Shop
 {
     public const string DayId = "shop-day";
     public const int CustomersInADay = 5;
@@ -140,6 +141,8 @@ public static class Shop
     ];
 
     // ---- Surprises. Each is told from a question's own numbers, like every request. ----
+
+    private const string VipSays = "ביקור מיוחד בחנות! פורסים את השטיח האדום.";
 
     /// <summary>A special guest, whose request takes two steps. The first grade with such a question is the fourth.</summary>
     private static readonly Request[] Vip =
@@ -290,7 +293,7 @@ public static class Shop
         var vip = Near(Vip);
         var open = new List<(string, string, List<Request>)>();
         if (vip.Count > 0)
-            open.Add(("vip", "ביקור מיוחד בחנות! פורסים את השטיח האדום.", [vip[random.Next(vip.Count)]]));
+            open.Add(("vip", VipSays, [vip[random.Next(vip.Count)]]));
 
         // Each part of the party asks something else, as near the learner's grade as there is.
         var party = new List<Request>();
@@ -303,8 +306,21 @@ public static class Shop
         return open[random.Next(open.Count)];
     }
 
-    /// <summary>The grade a learner of this age is in: a child starts the first grade at about six.</summary>
-    public static int GradeFor(int age) => Math.Clamp(age - 6, 3, 9);
+    /// <summary>The classes the shop has questions for.</summary>
+    public const int FirstGrade = 3;
+    public const int LastGrade = 9;
+
+    /// <summary>
+    /// The class of a learner by birth year alone. School years start in September, and a child starts the
+    /// first grade in the September of the year they turn six. Not limited to the classes the shop has.
+    /// </summary>
+    public static int GradeByAge(int birthYear, DateTimeOffset now) =>
+        (now.Month >= 9 ? now.Year : now.Year - 1) - birthYear - 5;
+
+    /// <summary>The class a learner is in: by birth year, moved by what the family corrected. The correction is a
+    /// distance and not a class, so it stays right when a new school year begins.</summary>
+    public static int GradeOf(Data.ChildProfile child, DateTimeOffset now) =>
+        Math.Clamp(GradeByAge(child.BirthYear, now) + child.GradeShift, FirstGrade, LastGrade);
 
     /// <param name="products">The shop's things; at least one.</param>
     /// <param name="grade">The learner's grade. No request is above it.</param>
@@ -350,15 +366,25 @@ public static class Shop
             surprise = new ShopSurprise(kind, opening, [.. Enumerable.Range(at, requests.Count)]);
         }
 
+        var customers = Serve(curriculum, products, chosen, story, surprise, random, easy: (_, i) => i == 0);
+        return new ShopDay(DayId, world.World, products, customers, surprise);
+    }
+
+    /// <summary>The people of a day: each request with its question, a face, and a thing from the shelves.</summary>
+    private static List<ShopCustomer> Serve(
+        Curriculum curriculum, IReadOnlyList<ShopProduct> products, IReadOnlyList<Request> chosen, Story? story,
+        ShopSurprise? surprise, Random random, Func<Request, int, bool> easy)
+    {
         var faces = Faces.OrderBy(_ => random.Next()).ToList();
         var customers = new List<ShopCustomer>();
         var seen = new HashSet<string>();
         for (var i = 0; i < chosen.Count; i++)
         {
             var request = chosen[i];
-            var (handed, made) = Pick(curriculum, request, request.Story ? story : null, easy: i == 0, random, seen);
-            if (request == gift.Request)
-                handed = handed with { Game = new Visual("wrap", gift.Sizes(made)) };
+            var (handed, made) = Pick(curriculum, request, request.Story ? story : null, easy(request, i), random, seen);
+            // A gift carries the numbers of the wrapping game.
+            if (Gifts.FirstOrDefault(g => g.Request == request) is { Sizes: { } sizes })
+                handed = handed with { Game = new Visual("wrap", sizes(made)) };
             // The parts of a party are about different things, as far as the shelves have them.
             var product = surprise is { Kind: "party" } && surprise.Customers.Contains(i)
                 ? products[(i - surprise.Customers[0]) % products.Count]
@@ -376,7 +402,7 @@ public static class Shop
                 Math.Max(paid, 0),
                 Thanks[random.Next(Thanks.Length)]));
         }
-        return new ShopDay(DayId, world.World, products, customers, surprise);
+        return customers;
     }
 
     /// <summary>

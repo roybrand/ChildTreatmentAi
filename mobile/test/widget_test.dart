@@ -150,6 +150,14 @@ class FakeServer {
     ],
   };
 
+  /// The learner's class in the shop, its topics, and what each day opened was about.
+  int shopGrade = 9;
+  final shopTopics = [
+    {'id': 'g7-equations', 'symbol': '⚖️', 'title': 'משוואות', 'inShop': 'למצוא מספר שלא כתוב על התג'},
+    {'id': 'g7-signed', 'symbol': '🌡️', 'title': 'מספרים שליליים', 'inShop': 'קירור, חובות וירידות'},
+  ];
+  final askedTopics = <String?>[];
+
   /// Where the learner put the things they earned.
   List<Map<String, dynamic>> places = [];
 
@@ -321,7 +329,15 @@ class FakeServer {
       episodeResults.add((path.split('/')[5], body!['gotIt'] as bool));
       return _json(204, null);
     }
+    if (path.endsWith('/shop/topics')) {
+      return _json(200, {'grade': shopGrade, 'gradeName': 'כיתה ז', 'topics': shopGrade == 7 ? shopTopics : <dynamic>[]});
+    }
+    if (path.endsWith('/grade') && request.method == 'PUT') {
+      shopGrade = body!['grade'] as int;
+      return _json(200, {...children.first, 'grade': shopGrade});
+    }
     if (path.endsWith('/shop') && request.method == 'GET') {
+      askedTopics.add(request.url.queryParameters['topic']);
       return _json(200, shopDay);
     }
     if (path.endsWith('/shop/places')) {
@@ -1586,6 +1602,95 @@ void main() {
     });
   }
 
+  for (final large in [false, true]) {
+    testWidgets('a class with topics chooses what the day is about${large ? ', with large text' : ''}', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(412, 915);
+      addTearDown(tester.view.reset);
+      addTearDown(() => Support.current.value = {});
+      final server = await pumpApp(tester, ready: true, coaching: false);
+      server.shopGrade = 7;
+      final customers = server.shopDay['customers'] as List;
+      server.shopDay['customers'] = [
+        {...customers.first as Map<String, dynamic>, 'written': '3·x + 5 = 26'},
+        customers.first,
+      ];
+      if (large) {
+        Support.current.value = {Support.bigText, Support.calm};
+      }
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('shop-open')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('shop-open')));
+      await tester.pumpAndSettle();
+
+      // Nothing is opened before the choice.
+      expect(find.text(Strings.shopTopicsTitle), findsOneWidget);
+      expect(find.byKey(const ValueKey('topic-mixed')), findsOneWidget);
+      expect(server.askedTopics, isEmpty);
+      expect(tester.takeException(), isNull);
+      final list = find.descendant(of: find.byKey(ShopScreen.listKey), matching: find.byType(Scrollable)).first;
+      Future<void> tap(String key) async {
+        await tester.scrollUntilVisible(find.byKey(ValueKey(key)), 100, scrollable: list);
+        await tester.ensureVisible(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+      }
+
+      await tap('topic-g7-equations');
+      expect(server.askedTopics, ['g7-equations']);
+      // The first request shows how it is written in class; the next does not.
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('written')), 100, scrollable: list);
+      expect(find.text('3·x + 5 = 26'), findsOneWidget);
+      for (var i = 0; i < 2; i++) {
+        if (i == 1) {
+          expect(find.byKey(const ValueKey('written')), findsNothing);
+        }
+        await tester.scrollUntilVisible(find.byKey(const ValueKey('shop-answer')), 100, scrollable: list);
+        await tester.enterText(find.byKey(const ValueKey('shop-answer')), '21');
+        await tap('shop-give');
+        await tap('shop-next');
+      }
+      // Another day asks again what it is about.
+      await tap('shop-again');
+      expect(find.text(Strings.shopTopicsTitle), findsOneWidget);
+      await tap('topic-mixed');
+      expect(server.askedTopics, ['g7-equations', null]);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('the class can be corrected, and the shop and the class tree follow', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    addTearDown(() => Support.corrected.value = null);
+    final server = await pumpApp(tester, ready: true, coaching: false);
+    await tester.tap(find.byKey(const ValueKey('open-supports')));
+    await tester.pumpAndSettle();
+    final page = find.descendant(of: find.byType(SupportsScreen), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('grade-7')), 200, scrollable: page);
+    await tester.ensureVisible(find.byKey(const ValueKey('grade-7')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('grade-6')));
+    await tester.pumpAndSettle();
+    expect(_openClass(tester), 'כיתה ו');
+    await tester.tap(find.byKey(const ValueKey('grade-7')));
+    await tester.pumpAndSettle();
+    expect(server.shopGrade, 7);
+    expect(tester.widget<ChoiceChip>(find.byKey(const ValueKey('grade-7'))).selected, isTrue);
+    expect(_openClass(tester), 'כיתה ז');
+    tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('shop-open')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('shop-open')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('topic-g7-signed')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   /// Opens a day whose only order is a gift of these sizes, and returns the page's list.
   Future<(FakeServer, Finder)> openGift(WidgetTester tester, List<int> sizes, {Set<String> supports = const {}}) async {
     tester.view.devicePixelRatio = 1;
@@ -2526,4 +2631,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(Strings.idleSignedOut), findsOneWidget);
   });
+}
+
+/// The name of the class open in the class tree, even when another page is over it.
+String? _openClass(WidgetTester tester) {
+  final tree = tester.widget<SegmentedButton<int>>(find.byType(SegmentedButton<int>, skipOffstage: false).first);
+  return (tree.segments.firstWhere((s) => s.value == tree.selected.first).label! as Text).data;
 }

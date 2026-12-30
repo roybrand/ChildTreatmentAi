@@ -25,6 +25,7 @@ import '../widgets/speaker.dart';
 import '../widgets/supports.dart';
 import '../widgets/trail.dart';
 import 'arrange_shop_screen.dart';
+import 'supports_screen.dart';
 
 /// A day in the learner's own shop, in their world.
 ///
@@ -66,6 +67,10 @@ class _ShopScreenState extends State<ShopScreen> {
   final _scroll = ScrollController();
 
   ShopDay? _day;
+
+  // What the day can be about, and whether that is being chosen now.
+  ShopTopics _topics = const ShopTopics();
+  bool _choosing = false;
   int _turn = 0;
   PracticeCheck? _check;
   bool _solved = false;
@@ -84,7 +89,7 @@ class _ShopScreenState extends State<ShopScreen> {
   void initState() {
     super.initState();
     Support.current.addListener(_onSupports);
-    _load();
+    _enter();
   }
 
   @override
@@ -102,8 +107,39 @@ class _ShopScreenState extends State<ShopScreen> {
     }
   }
 
-  Future<void> _load() async {
+  /// Opens the shop. A class with topics chooses what the day is about; the others go straight in.
+  Future<void> _enter() async {
+    setState(() => _day = null);
+    final topics = await widget.api.shopTopics(widget.child.id).catchError((_) => const ShopTopics());
+    if (!mounted) {
+      return;
+    }
+    if (topics.topics.isEmpty) {
+      setState(() => _choosing = false);
+      return _load();
+    }
     setState(() {
+      _topics = topics;
+      _choosing = true;
+    });
+    if (_scroll.hasClients) {
+      _scroll.jumpTo(0);
+    }
+    _read(Strings.shopTopicsTitle);
+  }
+
+  Future<void> _changeGrade() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => SupportsScreen(api: widget.api, child: widget.child)),
+    );
+    if (mounted) {
+      await _enter();
+    }
+  }
+
+  Future<void> _load({String? topic}) async {
+    setState(() {
+      _choosing = false;
       _day = null;
       _turn = 0;
       _till = 0;
@@ -113,7 +149,7 @@ class _ShopScreenState extends State<ShopScreen> {
       _reset();
     });
     try {
-      final day = await widget.api.shop(widget.child.id);
+      final day = await widget.api.shop(widget.child.id, topic: topic);
       final placed = await widget.api.shopPlaces(widget.child.id).catchError((_) => <PlacedThing>[]);
       if (mounted) {
         setState(() {
@@ -410,7 +446,9 @@ class _ShopScreenState extends State<ShopScreen> {
       data: themed,
       child: Builder(builder: (context) {
         final day = _day;
-        final children = day == null
+        final children = _choosing
+            ? _choose(context)
+            : day == null
             ? [
                 const SizedBox(height: 80),
                 const Center(child: CircularProgressIndicator()),
@@ -456,6 +494,69 @@ class _ShopScreenState extends State<ShopScreen> {
         );
       }),
     );
+  }
+
+  /// What the day is about: a mix, or one topic of the learner's class.
+  List<Widget> _choose(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    Widget door(String key, String symbol, String title, String body, VoidCallback onTap, {bool first = false}) => Card(
+          color: first ? scheme.primaryContainer : scheme.surface,
+          elevation: first ? 3 : 1,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: ValueKey(key),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  ExcludeSemantics(child: Text(symbol, style: const TextStyle(fontSize: 32))),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 2),
+                        Text(body, style: theme.textTheme.bodyMedium),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+    return [
+      const SizedBox(height: 8),
+      Text(Strings.shopTopicsTitle, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
+      Center(
+        child: ReadAloudButton(lines: [
+          const SpokenLine(Strings.shopTopicsTitle, 'he-IL'),
+          for (final t in _topics.topics) SpokenLine('${t.title}. ${t.inShop}.', 'he-IL'),
+        ]),
+      ),
+      const SizedBox(height: 8),
+      door('topic-mixed', widget.world?.emoji ?? '🏪', Strings.shopMixed, Strings.shopMixedBody, _load, first: true),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
+        child: Text(Strings.shopTopicsPick, style: theme.textTheme.titleMedium),
+      ),
+      for (final t in _topics.topics) door('topic-${t.id}', t.symbol, t.title, t.inShop, () => _load(topic: t.id)),
+      const SizedBox(height: 8),
+      Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(Strings.shopTopicsGrade(_topics.gradeName), style: theme.textTheme.bodyMedium),
+          TextButton(key: const ValueKey('change-grade'), onPressed: _changeGrade, child: const Text(Strings.gradeChange)),
+        ],
+      ),
+    ];
   }
 
   Widget _stage(ShopDay day, {required bool closed}) {
@@ -525,6 +626,28 @@ class _ShopScreenState extends State<ShopScreen> {
           SpokenLine(_solved ? customer.thanks : customer.says, 'he-IL'),
         ]),
       ),
+      // Early in a day on one topic: the same request, as it is written in class.
+      if (customer.written case final written? when !_solved) ...[
+        const SizedBox(height: 4),
+        Text(
+          Strings.shopWritten,
+          style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 4),
+        Center(
+          child: Container(
+            key: const ValueKey('written'),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+            decoration: BoxDecoration(
+              color: scheme.surface.withValues(alpha: 0.92),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: Text(written, textDirection: TextDirection.ltr, style: theme.textTheme.titleLarge),
+          ),
+        ),
+      ],
       if (_isGift) ...[
         const SizedBox(height: 10),
         Container(
@@ -724,7 +847,7 @@ class _ShopScreenState extends State<ShopScreen> {
       Center(
         child: FilledButton.icon(
           key: const ValueKey('shop-again'),
-          onPressed: _load,
+          onPressed: _enter,
           style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16)),
           icon: const Icon(Icons.storefront),
           label: const Text(Strings.shopAgain),
