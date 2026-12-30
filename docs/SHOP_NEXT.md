@@ -1,6 +1,6 @@
 # The shop: what to build next
 
-Status: all three steps were built on 2026-12-29, and days on one topic for grade 7 mathematics on 2026-12-30. Kept for the rules and the map of the code. Written 2026-12-28 for the next Claude session, after the first version of the learner's shop was built. Read this together with [STATUS.md](STATUS.md) (section "The learner's own shop") and [DECISIONS.md](DECISIONS.md) (entry "The learner runs a shop in their world").
+Status: all three steps were built on 2026-12-29, and days on one topic in mathematics, for every class, on 2026-12-30. Kept for the rules and the map of the code. Written 2026-12-28 for the next Claude session, after the first version of the learner's shop was built. Read this together with [STATUS.md](STATUS.md) (section "The learner's own shop") and [DECISIONS.md](DECISIONS.md) (entry "The learner runs a shop in their world").
 
 The founder's request, in their words: "if its beauty world i want to see a cosmetics store and the kid manages the customer sells, with problems relate to the kids world, more vibes animations that blow the mind, games that attract the child to open the app". The first version answers the core of this. The three steps below are what was recommended next, in order. Build them one at a time, and show the founder after each.
 
@@ -23,7 +23,9 @@ These come from [SAFETY.md](SAFETY.md), [LEARNING_NEEDS.md](LEARNING_NEEDS.md), 
 | --- | --- |
 | A day: products, customers, request kinds by grade | `backend/src/ChildTreatment.Api/Learning/Shop.cs` (`Shop.Make`, `Shop.ProductsFor`, the `Requests` table) |
 | Endpoint | `GET /api/children/{id}/shop` in `Endpoints/AgentEndpoints.cs`; a finished day is `POST /episode/shop-day/done` (`Episodes.Known`) |
-| A day on one topic | `Learning/ShopTopics.cs` (`TopicsFor`, `MakeTopic`), `GET /shop/topics` and `GET /shop?topic=`, tests in `ShopTopicsTests.cs`. Another class is added as more rows in its table, after a teacher has read grade 7 |
+| A day on one topic | `Learning/ShopTopics.cs` (`TopicsFor`, `MakeTopic`, grade 7) and `Learning/ShopTopicsByClass.cs` (the other classes), `GET /shop/topics` and `GET /shop?topic=`, tests in `ShopTopicsTests.cs`. A topic is added as a row in its class |
+| What letters stand for | `Learning/ShopMeanings.cs`. A new kind of request with a letter needs a row here, or the tests fail |
+| A day with the team | `Learning/TeamDays.cs` (`TeamTopicsFor`, `MakeTeam`, grade 7), `GET /team` and `GET /team/topics`; in the app `ShopScreen(team: true)`, `games/team_stage.dart`, `games/shot_game.dart` |
 | Backend tests | `backend/tests/ChildTreatment.Api.Tests/ShopTests.cs`: what a customer says gives exactly the checked answer, grades, till, wording |
 | Drawing | `mobile/lib/games/shop_stage.dart`: `ShopStage` (shutter, awning, lights, shelves, door with queue, counter, till, walking people, flights) and `ShopDoorCard` (the card on home) |
 | Screen | `mobile/lib/screens/shop_screen.dart`: the day, answers, hints, help conversation, end of day |
@@ -72,6 +74,19 @@ The day ends with a hands-on game, like the balance and towers in episodes (`mob
 - Use the question's own numbers from `Question.Visual` or `Question.Ask.Math`, as `Shop.cs` does now, and add the game's numbers to the request like `Game` on balance questions.
 - Keep "show me" in the game, and count using it as being shown (`gotIt: false`), as the balance does.
 - App test: the game draws on a 412-pixel-wide phone with no overflow, with large text on (`Support.bigText`).
+
+## More worlds: only after the trial
+
+The team is the second world, for grade 7 only. The next ones wait for [PLAYTEST.md](PLAYTEST.md). A world is worth building when it asks questions the shop cannot ask honestly, so these are candidates and not a plan:
+
+| World | What it could ask that the shop cannot |
+| --- | --- |
+| Kitchen | Fractions and ratio in recipes, temperature, time |
+| Music and stage | Rhythm as fractions, patterns, seats |
+| Animals | Averages and data, food by weight, growth |
+| Building and space | Scale, volume, speed and distance |
+
+Each needs its own situations, a closing game of its own, a teacher's reading, and one class first.
 
 ## How to check each step
 

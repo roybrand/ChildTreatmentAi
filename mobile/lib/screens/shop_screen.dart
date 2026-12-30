@@ -7,7 +7,9 @@ import '../api/models.dart';
 import '../games/explain_dialogue.dart';
 import '../games/gift_game.dart';
 import '../games/motion.dart';
+import '../games/shot_game.dart';
 import '../games/shop_stage.dart';
+import '../games/team_stage.dart';
 import '../games/tools_sheet.dart';
 import '../strings.dart';
 import '../widgets/calm_break.dart';
@@ -40,6 +42,9 @@ import 'supports_screen.dart';
 /// The last order of every day is a gift, wrapped by hand on a grid.
 /// At the end of the day the till shows what came in, and the learner's place gains something, which they put
 /// where they like in the shop. The till never buys anything.
+///
+/// With [team] the same day is a day with the learner's own team, on a pitch: other situations, no till, and
+/// a kick to aim in place of the gift.
 class ShopScreen extends StatefulWidget {
   const ShopScreen({
     super.key,
@@ -48,6 +53,7 @@ class ShopScreen extends StatefulWidget {
     required this.world,
     this.guide,
     this.trail = const [],
+    this.team = false,
   });
 
   final ApiClient api;
@@ -55,6 +61,7 @@ class ShopScreen extends StatefulWidget {
   final LessonWorld? world;
   final WorldGuide? guide;
   final List<Crumb> trail;
+  final bool team;
 
   static const listKey = ValueKey('shop-list');
 
@@ -107,12 +114,19 @@ class _ShopScreenState extends State<ShopScreen> {
     }
   }
 
+  bool get _team => widget.team;
+
   /// Opens the shop. A class with topics chooses what the day is about; the others go straight in.
   Future<void> _enter() async {
     setState(() => _day = null);
-    final topics = await widget.api.shopTopics(widget.child.id).catchError((_) => const ShopTopics());
+    final topics = await (_team ? widget.api.teamTopics(widget.child.id) : widget.api.shopTopics(widget.child.id))
+        .catchError((_) => const ShopTopics());
     if (!mounted) {
       return;
+    }
+    // The class was changed to one that has no team.
+    if (_team && topics.topics.isEmpty) {
+      return Navigator.of(context).pop();
     }
     if (topics.topics.isEmpty) {
       setState(() => _choosing = false);
@@ -125,7 +139,7 @@ class _ShopScreenState extends State<ShopScreen> {
     if (_scroll.hasClients) {
       _scroll.jumpTo(0);
     }
-    _read(Strings.shopTopicsTitle);
+    _read(_team ? Strings.teamTopicsTitle : Strings.shopTopicsTitle);
   }
 
   Future<void> _changeGrade() async {
@@ -149,14 +163,16 @@ class _ShopScreenState extends State<ShopScreen> {
       _reset();
     });
     try {
-      final day = await widget.api.shop(widget.child.id, topic: topic);
-      final placed = await widget.api.shopPlaces(widget.child.id).catchError((_) => <PlacedThing>[]);
+      final day = await (_team
+          ? widget.api.team(widget.child.id, topic: topic)
+          : widget.api.shop(widget.child.id, topic: topic));
+      final placed = await _places();
       if (mounted) {
         setState(() {
           _day = day;
           _placed = placed;
         });
-        _read(_customer.says);
+        _read(spokenSays(_customer.says));
       }
     } catch (e) {
       if (mounted) {
@@ -165,6 +181,10 @@ class _ShopScreenState extends State<ShopScreen> {
       }
     }
   }
+
+  /// Where the learner's things stand. They stand in the shop, so a day with the team shows none.
+  Future<List<PlacedThing>> _places() async =>
+      _team ? const [] : await widget.api.shopPlaces(widget.child.id).catchError((_) => _placed);
 
   void _reset() {
     _answer.clear();
@@ -237,15 +257,26 @@ class _ShopScreenState extends State<ShopScreen> {
       'party' => Strings.shopParty(surprise!.customers.indexOf(_turn) + 1, surprise.customers.length),
       'delivery' => Strings.shopDelivery,
       _ when _isGift => Strings.shopGift,
-      _ => _customer.byHelper ? Strings.shopFromStaff(_staff.name) : null,
+      _ when _isShot => Strings.teamShot,
+      _ => !_customer.byHelper
+          ? null
+          : _team
+              ? Strings.teamFromStaff(_staff.name)
+              : Strings.shopFromStaff(_staff.name),
     };
   }
 
   /// The last order of the day, played as a wrapping game.
   bool get _isGift => GiftGame.fits(_customer.question.game);
 
+  /// The kick that closes a day with the team, played as a game.
+  bool get _isShot => ShotGame.fits(_customer.question.game);
+
   /// What is said when it is worked out.
   String get _cheer {
+    if (_team) {
+      return Strings.teamHelped;
+    }
     final surprise = _day!.surpriseAt(_turn);
     return surprise?.kind == 'delivery'
         ? Strings.shopUnpacked
@@ -343,7 +374,7 @@ class _ShopScreenState extends State<ShopScreen> {
       if (_scroll.hasClients) {
         _scroll.jumpTo(0);
       }
-      _readAll([if (opening != null) opening.says, _customer.says]);
+      _readAll([if (opening != null) opening.says, spokenSays(_customer.says)]);
       return;
     }
     setState(() => _ended = true);
@@ -351,10 +382,10 @@ class _ShopScreenState extends State<ShopScreen> {
       _scroll.jumpTo(0);
     }
     Sfx.fanfare();
-    _read(Strings.shopDayEnd);
+    _read(_team ? Strings.teamDayEnd : Strings.shopDayEnd);
     try {
       final built = await widget.api.episodeDone(widget.child.id, day.id);
-      final placed = await widget.api.shopPlaces(widget.child.id).catchError((_) => _placed);
+      final placed = await _places();
       if (mounted) {
         setState(() {
           _builtAfter = built;
@@ -453,7 +484,7 @@ class _ShopScreenState extends State<ShopScreen> {
                 const SizedBox(height: 80),
                 const Center(child: CircularProgressIndicator()),
                 const SizedBox(height: 16),
-                Text(Strings.shopLoading, style: Theme.of(context).textTheme.titleMedium, textAlign: TextAlign.center),
+                Text(_team ? Strings.teamLoading : Strings.shopLoading, style: Theme.of(context).textTheme.titleMedium, textAlign: TextAlign.center),
               ]
             : _ended
                 ? _end(context, day)
@@ -462,7 +493,7 @@ class _ShopScreenState extends State<ShopScreen> {
           extendBodyBehindAppBar: true,
           appBar: AppBar(
             backgroundColor: Colors.transparent,
-            title: Text(world?.world ?? Strings.shopCardTitle),
+            title: Text(_team ? Strings.teamTitle : world?.world ?? Strings.shopCardTitle),
             bottom: widget.trail.isEmpty ? null : TrailBar(widget.trail),
             actions: [
               IconButton(
@@ -531,17 +562,25 @@ class _ShopScreenState extends State<ShopScreen> {
           ),
         );
 
+    final title = _team ? Strings.teamTopicsTitle : Strings.shopTopicsTitle;
     return [
       const SizedBox(height: 8),
-      Text(Strings.shopTopicsTitle, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
+      Text(title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
       Center(
         child: ReadAloudButton(lines: [
-          const SpokenLine(Strings.shopTopicsTitle, 'he-IL'),
+          SpokenLine(title, 'he-IL'),
           for (final t in _topics.topics) SpokenLine('${t.title}. ${t.inShop}.', 'he-IL'),
         ]),
       ),
       const SizedBox(height: 8),
-      door('topic-mixed', widget.world?.emoji ?? '🏪', Strings.shopMixed, Strings.shopMixedBody, _load, first: true),
+      door(
+        'topic-mixed',
+        _team ? '🏟️' : widget.world?.emoji ?? '🏪',
+        Strings.shopMixed,
+        _team ? Strings.teamMixedBody : Strings.shopMixedBody,
+        _load,
+        first: true,
+      ),
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
         child: Text(Strings.shopTopicsPick, style: theme.textTheme.titleMedium),
@@ -563,6 +602,20 @@ class _ShopScreenState extends State<ShopScreen> {
     final customer = closed ? null : _customer;
     final surprise = closed ? null : day.surpriseAt(_turn);
     final party = surprise?.kind == 'party' ? surprise!.customers : const <int>[];
+    if (_team) {
+      return TeamStage(
+        key: const ValueKey('team-stage'),
+        world: widget.world,
+        ball: day.products.first.emoji,
+        turn: closed ? day.customers.length : _turn,
+        total: day.customers.length,
+        helped: _happy.length,
+        figure: customer == null ? null : _figureOf(_turn),
+        fromBench: customer?.byHelper ?? false,
+        waiting: [for (var i = _turn + 1; !closed && i < day.customers.length; i++) _figureOf(i)],
+        served: _solved,
+      );
+    }
     return ShopStage(
       key: const ValueKey('shop-stage'),
       world: widget.world,
@@ -606,9 +659,9 @@ class _ShopScreenState extends State<ShopScreen> {
     return [
       _stage(day, closed: false),
       const SizedBox(height: 10),
-      _Queue(day: day, turn: _turn, happy: _happy),
+      _Queue(day: day, turn: _turn, happy: _happy, team: _team),
       const SizedBox(height: 10),
-      if (_solved) Burst(symbols: '💖${widget.world?.decor ?? '✨'}🪙'),
+      if (_solved) Burst(symbols: _team ? '🎉${day.products.first.emoji}💚👏' : '💖${widget.world?.decor ?? '✨'}🪙'),
       if (opening != null) ...[
         _Opening(key: const ValueKey('surprise'), surprise: opening),
         const SizedBox(height: 10),
@@ -623,11 +676,13 @@ class _ShopScreenState extends State<ShopScreen> {
       Center(
         child: ReadAloudButton(lines: [
           if (opening != null) SpokenLine(opening.says, 'he-IL'),
-          SpokenLine(_solved ? customer.thanks : customer.says, 'he-IL'),
+          SpokenLine(_solved ? customer.thanks : spokenSays(customer.says), 'he-IL'),
         ]),
       ),
       // Early in a day on one topic: the same request, as it is written in class.
       if (customer.written case final written? when !_solved) ...[
+        // What the letters stand for comes first, so the equation is not a riddle.
+        if (customer.meaning case final meaning?) _Meaning(meaning),
         const SizedBox(height: 4),
         Text(
           Strings.shopWritten,
@@ -663,6 +718,25 @@ class _ShopScreenState extends State<ShopScreen> {
             solved: _solved,
             world: widget.world,
             // Being shown in the game is being shown.
+            onShown: () => _shown = true,
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+      if (_isShot) ...[
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
+          decoration: BoxDecoration(
+            color: scheme.surface.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: ShotGame(
+            key: ValueKey('shot-$_turn'),
+            angle: customer.question.game!.numbers.first,
+            ball: customer.product.emoji,
+            solved: _solved,
+            world: widget.world,
             onShown: () => _shown = true,
           ),
         ),
@@ -720,7 +794,7 @@ class _ShopScreenState extends State<ShopScreen> {
                 key: const ValueKey('shop-give'),
                 onPressed: _busy ? null : _submit,
                 style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18)),
-                icon: const Icon(Icons.point_of_sale),
+                icon: Icon(_team ? Icons.check : Icons.point_of_sale),
                 label: const Text(Strings.shopGive),
               ),
             ],
@@ -758,7 +832,10 @@ class _ShopScreenState extends State<ShopScreen> {
           ),
       ],
       // Help: whoever asked and someone of the shop talk it through, one step at a time.
-      if (_showHow && check != null && !_solved)
+      if (_showHow && check != null && !_solved) ...[
+        // The steps speak of x, so what it is comes before them, with the equation when it was not shown above.
+        if (customer.meaning case final meaning? when customer.written == null)
+          _Meaning(meaning, math: customer.question.ask.math),
         Card(
           color: scheme.surfaceContainerLow,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -775,6 +852,7 @@ class _ShopScreenState extends State<ShopScreen> {
             ),
           ),
         ),
+      ],
       if (_solved) ...[
         CheerBanner(
           key: const ValueKey('cheer'),
@@ -788,7 +866,9 @@ class _ShopScreenState extends State<ShopScreen> {
             onPressed: _nextCustomer,
             style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16)),
             icon: Icon(_turn + 1 < day.customers.length ? Icons.waving_hand_outlined : Icons.nightlight_round),
-            label: Text(_turn + 1 < day.customers.length ? Strings.shopNext : Strings.shopClose),
+            label: Text(_turn + 1 < day.customers.length
+                ? (_team ? Strings.teamNext : Strings.shopNext)
+                : (_team ? Strings.teamClose : Strings.shopClose)),
           ),
         ),
         // Between customers, so it does not pull away from someone who is waiting.
@@ -804,17 +884,21 @@ class _ShopScreenState extends State<ShopScreen> {
     final theme = Theme.of(context);
     return [
       _stage(day, closed: true),
-      Burst(symbols: '🪙💖${widget.world?.decor ?? '✨'}'),
+      Burst(symbols: _team ? '🎉${day.products.first.emoji}💚' : '🪙💖${widget.world?.decor ?? '✨'}'),
       const SizedBox(height: 8),
-      Text(Strings.shopDayEnd, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
+      Text(_team ? Strings.teamDayEnd : Strings.shopDayEnd, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
       const SizedBox(height: 6),
       Text(
-        Strings.shopDayTill(_till),
+        _team ? Strings.teamDayFull : Strings.shopDayTill(_till),
         key: const ValueKey('day-till'),
         style: theme.textTheme.titleLarge,
         textAlign: TextAlign.center,
       ),
-      Text(Strings.shopDayHappy(_happy.length), style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
+      Text(
+        _team ? Strings.teamDayHappy(_happy.length) : Strings.shopDayHappy(_happy.length),
+        style: theme.textTheme.titleMedium,
+        textAlign: TextAlign.center,
+      ),
       if (_builtAfter != null) ...[
         const SizedBox(height: 16),
         Text(Strings.placeGrew, style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
@@ -849,13 +933,57 @@ class _ShopScreenState extends State<ShopScreen> {
           key: const ValueKey('shop-again'),
           onPressed: _enter,
           style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16)),
-          icon: const Icon(Icons.storefront),
-          label: const Text(Strings.shopAgain),
+          icon: Icon(_team ? Icons.stadium_outlined : Icons.storefront),
+          label: Text(_team ? Strings.teamAgain : Strings.shopAgain),
         ),
       ),
       const SizedBox(height: 6),
       Center(child: TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text(Strings.episodeEnough))),
     ];
+  }
+}
+
+/// What the letters of the mathematics stand for, in a card of its own, with a voice.
+class _Meaning extends StatelessWidget {
+  const _Meaning(this.text, {this.math});
+
+  final String text;
+
+  /// The equation itself, when it is not shown elsewhere.
+  final String? math;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Card(
+      key: const ValueKey('meaning'),
+      color: scheme.secondaryContainer,
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text(Strings.shopLetters, style: theme.textTheme.labelLarge)),
+                ReadAloudButton(lines: [
+                  SpokenLine(spokenSays(text), 'he-IL'),
+                  if (math != null) SpokenLine(spokenMath(math!), 'he-IL'),
+                ]),
+              ],
+            ),
+            ReadingText(text, style: theme.textTheme.bodyLarge?.copyWith(height: 1.5)),
+            if (math != null) ...[
+              const SizedBox(height: 6),
+              Text(math!, textDirection: TextDirection.ltr, style: theme.textTheme.titleLarge, textAlign: TextAlign.center),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -976,17 +1104,18 @@ class _Tail extends CustomPainter {
 
 /// The day's customers in a row: who was helped, who is at the counter, and who is still to come.
 class _Queue extends StatelessWidget {
-  const _Queue({required this.day, required this.turn, required this.happy});
+  const _Queue({required this.day, required this.turn, required this.happy, this.team = false});
 
   final ShopDay day;
   final int turn;
   final List<int> happy;
+  final bool team;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Semantics(
-      label: Strings.shopQueue(turn + 1, day.customers.length),
+      label: team ? Strings.teamQueue(turn + 1, day.customers.length) : Strings.shopQueue(turn + 1, day.customers.length),
       child: ExcludeSemantics(
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,

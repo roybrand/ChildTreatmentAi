@@ -88,9 +88,10 @@ public sealed record Story(string Place, IReadOnlyList<string> Things)
 /// towers: one tower of blocks per number, levelled until all are the same height, which is the mean.</param>
 /// <param name="Slips">Common wrong answers to this question, each worked out by code from the same numbers the
 /// way the mistake would make it, with a hint about that one mistake.</param>
+/// <param name="OfX">The answer is the number before x, so "4x" is as right as "4".</param>
 public sealed record Question(
     Line Ask, Rational Answer, IReadOnlyList<Line> Steps, Visual? Visual = null, IReadOnlyList<Line>? More = null,
-    IReadOnlyList<string>? Choices = null, Visual? Game = null, IReadOnlyList<Slip>? Slips = null);
+    IReadOnlyList<string>? Choices = null, Visual? Game = null, IReadOnlyList<Slip>? Slips = null, bool OfX = false);
 
 /// <summary>
 /// A known mistake: the wrong answer it leads to, and a hint about that step. The hint points to the step and
@@ -115,6 +116,7 @@ public sealed record Slip(Rational Wrong, string Hint);
 /// when Numbers[3] is 0.
 /// thermometer: from Numbers[0], Numbers[1] steps up.
 /// grid: a rectangle of Numbers[0] by Numbers[1] unit squares.
+/// aim: a ball on a straight line, kicked at Numbers[0] degrees from its right side, as a game.
 /// wrap: a gift to wrap, as a game: a lid of Numbers[0] by Numbers[1] squares, or a box of Numbers[0] by
 /// Numbers[1] by Numbers[2].
 /// triangle: a triangle with base Numbers[0] and height Numbers[1], as half of the rectangle around it.</param>
@@ -380,7 +382,7 @@ public static class QuestionBank
             int a = R(r, 2, 9), b = R(r, 2, 9), c = R(r, 1, a + b - 1);
             return Q("מכנסים איברים דומים. מהו המקדם של x בביטוי המכונס?", $"{a}·x + {b}·x {M} {c}·x", a + b - c,
                 new Line("לכל האיברים אותו משתנה, אז מחברים ומחסרים את המקדמים.", $"{a} + {b} {M} {c} = {a + b - c}"),
-                new Line("הביטוי המכונס:", $"{a + b - c}·x"));
+                new Line("הביטוי המכונס:", $"{a + b - c}·x")) with { OfX = true };
         },
         ["order-of-operations"] = (r, w) =>
         {
@@ -700,7 +702,7 @@ public static class QuestionBank
             int a = R(r, 2, 6), b = a + R(r, 1, 5), k = R(r, 2, 4);
             return Q($"שני משולשים דומים. במשולש הקטן צלעות באורך {a} ס\"מ ו-{b} ס\"מ. במשולש הגדול, הצלע המתאימה לראשונה היא {a * k} ס\"מ. מהו אורך הצלע המתאימה לשנייה?", null, b * k,
                 new Line("מוצאים את יחס הדמיון.", $"{a * k} : {a} = {k}"),
-                new Line("כל צלע במשולש הגדול גדולה פי אותו מספר.", $"{b}·{k} = {b * k}"));
+                new Line("כל צלע בצורה הגדולה גדולה פי אותו מספר.", $"{b}·{k} = {b * k}"));
         },
         ["system"] = (r, w) =>
         {
@@ -744,8 +746,8 @@ public static class QuestionBank
             int red = R(r, 1, 4), total = red + R(r, 1, 4);
             var answer = new Rational(red * red, total * total);
             return Q($"בשקית {total} כדורים, ומהם {red} אדומים. מוציאים כדור, מחזירים אותו, ומוציאים שוב. מהי ההסתברות ששני הכדורים אדומים? אפשר לכתוב שבר.", null, answer,
-                new Line("ההסתברות לכדור אדום בהוצאה אחת:", $"{red}/{total}"),
-                new Line("שתי ההוצאות אינן תלויות זו בזו, ולכן מכפילים.", $"{red}/{total} · {red}/{total} = {red * red}/{total * total} = {answer}"));
+                new Line("ההסתברות בפעם אחת:", $"{red}/{total}"),
+                new Line("שתי הפעמים אינן תלויות זו בזו, ולכן מכפילים.", $"{red}/{total} · {red}/{total} = {red * red}/{total * total} = {answer}"));
         },
         ["square-of-sum"] = (r, w) =>
         {
@@ -759,6 +761,7 @@ public static class QuestionBank
                 new Line("המקדם של x:", $"2·{a} = {2 * a}")) with
             {
                 Visual = new Visual("square", [a]),
+                OfX = true,
                 Slips = Slips(2 * a,
                     (a, $"יש שני מלבנים של x על {a}, ושניהם נכנסים למקדם."),
                     (a * a, "זה הריבוע הקטן, המספר שבלי x. מחפשים את המספר שליד x."),

@@ -131,6 +131,9 @@ public sealed class Curriculum
             return null;
 
         var question = QuestionBank.Make(subtopic.Generator, seed, easy: easy);
+        // Asked for the number before x, "4x" says the same as "4".
+        if (question.OfX && answer?.Trim() is { Length: > 1 } text && text[^1] is 'x' or 'X')
+            answer = answer!.Trim()[..^1].TrimEnd(' ', '·', '*');
         var read = Rational.TryParse(answer, out var given);
         var same = read && given == question.Answer;
         // A wrong answer that one known mistake leads to gets a hint about that mistake. Any other gets none.

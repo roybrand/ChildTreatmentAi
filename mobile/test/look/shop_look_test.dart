@@ -11,6 +11,7 @@ import 'package:child_treatment/api/api_client.dart';
 import 'package:child_treatment/api/models.dart';
 import 'package:child_treatment/api/token_store.dart';
 import 'package:child_treatment/games/shop_stage.dart';
+import 'package:child_treatment/games/team_stage.dart';
 import 'package:child_treatment/screens/arrange_shop_screen.dart';
 import 'package:child_treatment/screens/shop_screen.dart';
 import 'package:child_treatment/widgets/scene.dart';
@@ -124,9 +125,9 @@ ApiClient _api([Map<String, dynamic>? day, List<Map<String, String>> topics = co
   final client = MockClient((request) async {
     final path = request.url.path;
     Object? body;
-    if (path.endsWith('/shop/topics')) {
+    if (path.endsWith('/topics')) {
       body = {'grade': 7, 'gradeName': 'כיתה ז', 'topics': topics};
-    } else if (path.endsWith('/shop')) {
+    } else if (path.endsWith('/shop') || path.endsWith('/team')) {
       body = day ?? _day;
     } else if (path.endsWith('/shop/places')) {
       if (request.method == 'PUT') {
@@ -138,7 +139,7 @@ ApiClient _api([Map<String, dynamic>? day, List<Map<String, String>> topics = co
     } else if (path.endsWith('/practice/check')) {
       final answer = (jsonDecode(request.body) as Map<String, dynamic>)['answer'];
       body = {
-        'same': answer == '21' || answer == '52',
+        'same': answer == '21' || answer == '52' || answer == '125',
         'answer': '21',
         'steps': [
           {'text': 'כופלים את מספר היחידות במחיר של כל אחת.', 'math': '3·7 = 21'},
@@ -330,6 +331,80 @@ void main() {
       await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/gift_${name}_2_done.png'));
     }, skip: !_look);
   }
+
+  testWidgets('a day with the team, as it looks', (tester) async {
+    tester.view.devicePixelRatio = 1.5;
+    tester.view.physicalSize = const Size(412 * 1.5, 1300 * 1.5);
+    addTearDown(tester.view.reset);
+    final child = Child.fromJson({'id': 'c1', 'nickname': 'נועה', 'birthYear': 2014, 'age': 12, 'mode': 'Teen'});
+    const ball = {'emoji': '⚽', 'name': ''};
+    final first = {...(_day['customers']! as List).first as Map<String, dynamic>, 'product': ball, 'carry': 0, 'paid': 0};
+    final day = {
+      ..._day,
+      'id': 'team-day',
+      'products': [ball],
+      'customers': [
+        {
+          ...first,
+          'says': 'שילמתי 26 שקלים: על 3 כרטיסים למשחק, ועוד 5 שקלים על חניה. כמה עלה כל כרטיס?',
+          'question': {'id': 'shop-buy:1:e', 'text': '', 'math': '3·x + 5 = 26'},
+          'written': '3·x + 5 = 26',
+          'meaning': '\u2066x\u2069 הוא המחיר של כל כרטיס. הכרטיסים והחניה הם יחד 26 שקלים.',
+        },
+        {
+          ...first,
+          'asker': 'helper',
+          'says': 'הבעיטה המסכמת! הכדור מונח על קו ישר. הזווית בין מסלול הבעיטה לצד הימני של הקו היא 55°. בת כמה מעלות הזווית בין המסלול לצד השמאלי?',
+          'question': {'id': 'shop-shot:1', 'text': '', 'game': {'kind': 'aim', 'numbers': [55]}},
+        },
+        for (var i = 0; i < 3; i++) first,
+      ],
+    };
+    const topics = [
+      {'id': 'a', 'symbol': '📐', 'title': 'זוויות', 'inShop': 'בעיטות, מסירות ועמודים'},
+      {'id': 'b', 'symbol': '⚖️', 'title': 'משוואות', 'inShop': 'לגלות מה היה במשחק'},
+    ];
+    final world = LessonWorld.fromJson({
+      'world': 'כדורגל', 'scene': '', 'request': '', 'smallLabel': '', 'bigLabel': '', 'resultWord': '', 'whyNeeded': '',
+      'ingredientA': {'name': 'כחול', 'color': '#1E63C6'},
+      'ingredientB': {'name': 'צהוב', 'color': '#FFD23F'},
+      'emoji': '⚽', 'decor': '⚽🏆',
+    });
+    await tester.pumpWidget(_app(ShopScreen(api: _api(day, topics), child: child, world: world, guide: _guide, team: true)));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/team_1_choose.png'));
+    await tester.tap(find.byKey(const ValueKey('topic-a')));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/team_2_asks.png'));
+    Future<void> give(String answer) async {
+      await tester.enterText(find.byKey(const ValueKey('shop-answer')), answer);
+      await tester.ensureVisible(find.byKey(const ValueKey('shop-give')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('shop-give')));
+      await tester.pumpAndSettle();
+    }
+
+    await give('21');
+    await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/team_3_goal.png'));
+    await tester.ensureVisible(find.byKey(const ValueKey('shop-next')));
+    await tester.tap(find.byKey(const ValueKey('shop-next')));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 7; i++) {
+      await tester.ensureVisible(find.byKey(const ValueKey('shot-right')));
+      await tester.tap(find.byKey(const ValueKey('shot-right')));
+      await tester.pumpAndSettle();
+    }
+    await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/team_4_aim.png'));
+    await give('125');
+    await expectLater(find.byType(ShopScreen), matchesGoldenFile('goldens/team_5_kicked.png'));
+
+    await tester.pumpWidget(_app(Scaffold(body: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Align(alignment: Alignment.topCenter, child: TeamDoorCard(world: world, onOpen: () {})),
+    ))));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(TeamDoorCard), matchesGoldenFile('goldens/team_0_home.png'));
+  }, skip: !_look);
 
   testWidgets('the way in, on home', (tester) async {
     tester.view.devicePixelRatio = 1.5;

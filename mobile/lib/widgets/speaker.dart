@@ -46,6 +46,12 @@ List<SpokenLine> spokenQuestion(String text, String? math, List<String> choices,
           SpokenLine(choice, _hebrew.hasMatch(choice) || !english ? 'he-IL' : 'en-US'),
     ];
 
+/// What someone in the shop says, for the voice. The mathematics inside the sentence, which is marked to be
+/// written from the left, is said in words, and a blank in it is named.
+String spokenSays(String says) => says
+    .replaceAllMapped(RegExp('\u2066([^\u2069]*)\u2069'), (m) => spokenMath(m[1]!.replaceAll('__·', 'מספר חסר כפול ')))
+    .replaceAll('·', ' כפול ');
+
 /// What a line of mathematics sounds like in Hebrew. Fractions are said as "a over b", which is how
 /// they are first read; the signs are named so that nothing is left as a symbol.
 String spokenMath(String math) {

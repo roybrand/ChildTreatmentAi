@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace ChildTreatment.Api.Learning;
 
 /// <summary>A topic a learner can choose for a day in the shop.</summary>
@@ -27,10 +29,29 @@ public static partial class Shop
     private static Request Ask(
         string kind, string subtopic, bool byHelper, Func<Question, bool> fits,
         Func<Question, string, (string Says, int Carry, int Paid)> tell) =>
-        new(kind, subtopic, 7, byHelper, false, fits, (q, thing, _) => tell(q, thing));
+        new(kind, subtopic, subtopic[1] - '0', byHelper, false,
+            // "1 שקלים" is not Hebrew, so a question that would say it is passed over.
+            q => fits(q) && !OneOfMany().IsMatch(tell(q, "").Says), (q, thing, _) => tell(q, thing));
+
+    [GeneratedRegex(@"(?<![0-9/:.])1 \p{L}")]
+    private static partial Regex OneOfMany();
 
     private static bool Any(Question q) => true;
     private static bool Minus(Question q) => q.Ask.Math!.Contains('−');
+    /// <summary>What is called the length is not the shorter side.</summary>
+    private static bool Long(Question q) => q.Visual!.Numbers[0] >= q.Visual.Numbers[1];
+    private static bool BoxLong(Question q) => Numbers(q.Ask.Text) is var n && n[0] >= n[1];
+
+    private static Request Pennant(string subtopic) => Ask("sh-pennant", subtopic, true, Any, (q, _) =>
+    {
+        var n = q.Visual!.Numbers;
+        return ($"תולים דגלון משולש בחלון. צלע הדגלון {n[0]} ס\"מ, והגובה לצלע הזאת {n[1]} ס\"מ. מה שטח הדגלון בסמ\"ר?", 0, 0);
+    });
+    private static Request HalfSheet(string subtopic) => Ask("sh-half", subtopic, false, Long, (q, _) =>
+    {
+        var n = q.Visual!.Numbers;
+        return ($"גוזרים נייר זהב מלבני לאורך האלכסון, לשני משולשים שווים. אורך הנייר {n[0]} ס\"מ והרוחב {n[1]} ס\"מ. מה השטח של כל משולש בסמ\"ר?", 1, 0);
+    });
 
     // Where each kind of question keeps its numbers.
     private static (int A, int B, int X) Substituted(Question q) =>
@@ -45,7 +66,9 @@ public static partial class Shop
     private static int Exponent(Question q) => Numbers(q.Steps[0].Text)[1];
 
     // Made on first use: it borrows the gift from the other file of this class, which must be ready by then.
-    private static readonly Lazy<TopicDay[]> Days = new(() =>
+    private static readonly Lazy<TopicDay[]> Days = new(() => [.. ClassesThreeToSix(), .. ClassSeven(), .. ClassesEightAndNine()]);
+
+    private static TopicDay[] ClassSeven() =>
     [
         new(7, new("g7-expressions", "🏷️", "ביטויים עם x", "מחירים שמשתנים לפי הכמות"),
         [
@@ -57,12 +80,12 @@ public static partial class Shop
             Ask("ex-tower", "g7-expressions-variables", true, Any, (q, thing) =>
             {
                 var (n, row) = (Numbers(q.Ask.Math), Numbers(q.Ask.Text)[0]);
-                return ($"בונים מגדל תצוגה. בשורה מספר n עומדים {n[0]}·n + {n[1]} כאלה {thing}. כמה עומדים בשורה מספר {row}?", 0, 0);
+                return ($"בונים מגדל תצוגה. בשורה מספר {N} עומדים {Ltr($"{n[0]}·n + {n[1]}")} כאלה {thing}. כמה עומדים בשורה מספר {row}?", 0, 0);
             }),
             Ask("ex-collect", "g7-expressions-like-terms", true, Any, (q, thing) =>
             {
                 var n = Numbers(q.Ask.Math);
-                return ($"כל יחידה של {thing} עולה x שקלים. בבוקר נמכרו {n[0]}, אחר הצהריים נמכרו {n[1]}, ו-{n[2]} הוחזרו. ההכנסה היא מספר כפול x. מהו המספר?", 0, 0);
+                return ($"כל יחידה של {thing} עולה x שקלים. בבוקר נמכרו {n[0]}, אחר הצהריים נמכרו {n[1]}, ו-{n[2]} הוחזרו. ההכנסה בשקלים היא \u2066__·x\u2069. איזה מספר חסר?", 0, 0);
             }),
             Ask("ex-coupon", "g7-expressions-substitute", false, q => Minus(q) && Whole(q.Answer) > 0, (q, thing) =>
             {
@@ -101,28 +124,20 @@ public static partial class Shop
             }),
         ]),
         // Rectangles, triangles, and boxes are three topics in the file. In the shop they are one kind of work.
-        new(7, new("g7-rectangle-box", "📐", "מלבן, משולש ותיבה", "שלטים, דגלונים וקופסאות"),
+        new(7, new("g7-rectangle-box", "📐", "מלבן, משולש ותיבה", "מדבקות, דגלונים וקופסאות"),
         [
-            Ask("sh-sign", "g7-rectangle-perimeter-area", true, Any, (q, _) =>
+            Ask("sh-sign", "g7-rectangle-perimeter-area", true, Long, (q, _) =>
             {
                 var n = q.Visual!.Numbers;
-                return ($"מכינים שלט מלבני לחנות. האורך {n[0]} ס\"מ והרוחב {n[1]} ס\"מ. מה שטח השלט בסמ\"ר?", 0, 0);
+                return ($"מכינים מדבקה מלבנית לקופסה. האורך {n[0]} ס\"מ והרוחב {n[1]} ס\"מ. מה שטח המדבקה בסמ\"ר?", 0, 0);
             }),
-            Ask("sh-pennant", "g7-areas-triangle", true, Any, (q, _) =>
-            {
-                var n = q.Visual!.Numbers;
-                return ($"תולים דגלון משולש בחלון. צלע הדגלון {n[0]} ס\"מ, והגובה לצלע הזאת {n[1]} ס\"מ. מה שטח הדגלון בסמ\"ר?", 0, 0);
-            }),
-            Ask("sh-box", "g7-box-volume", false, Any, (q, thing) =>
+            Pennant("g7-areas-triangle"),
+            Ask("sh-box", "g7-box-volume", false, BoxLong, (q, thing) =>
             {
                 var n = Numbers(q.Ask.Text);
                 return ($"אפשר קופסה ל-{thing}? האורך {n[0]} ס\"מ, הרוחב {n[1]} ס\"מ והגובה {n[2]} ס\"מ. מה נפח הקופסה בסמ\"ק?", 1, 0);
             }),
-            Ask("sh-half", "g7-areas-triangle", false, Any, (q, _) =>
-            {
-                var n = q.Visual!.Numbers;
-                return ($"גוזרים נייר זהב מלבני לאורך האלכסון, לשני משולשים שווים. אורך הנייר {n[0]} ס\"מ והרוחב {n[1]} ס\"מ. מה השטח של כל משולש בסמ\"ר?", 1, 0);
-            }),
+            HalfSheet("g7-areas-triangle"),
             // The day on shapes ends with the wrapping game, on a whole box.
             Gifts[^1].Request,
         ]),
@@ -192,7 +207,7 @@ public static partial class Shop
             Ask("fn-weeks", "g7-expressions-variables", true, Any, (q, thing) =>
             {
                 var (n, week) = (Numbers(q.Ask.Math), Numbers(q.Ask.Text)[0]);
-                return ($"המכירות של {thing} גדלות לפי כלל. בשבוע מספר n נמכרים {n[0]}·n + {n[1]}. כמה יימכרו בשבוע מספר {week}?", 0, 0);
+                return ($"המכירות של {thing} גדלות לפי כלל. בשבוע מספר {N} נמכרים {Ltr($"{n[0]}·n + {n[1]}")}. כמה יימכרו בשבוע מספר {week}?", 0, 0);
             }),
             Ask("fn-stand", "g7-functions-representations", true, Any, (q, _) =>
             {
@@ -227,7 +242,7 @@ public static partial class Shop
             Ask("tw-suppliers", "g7-equations-both-sides", true, q => BothSides(q).C > 1, (q, _) =>
             {
                 var (a, b, c, d) = BothSides(q);
-                return ($"ספק ראשון: {a} שקלים ליחידה ועוד {b} על משלוח. ספק שני: {c} שקלים ליחידה ועוד {d} על משלוח. בכמה יחידות המחיר שווה?", 0, 0);
+                return ($"ספק ראשון: {a} שקלים ליחידה ועוד {b} על משלוח. ספק שני: {c} שקלים ליחידה ועוד {d} על משלוח. לכמה יחידות המחיר של שני הספקים שווה?", 0, 0);
             }),
             Ask("tw-savings", "g7-equations-both-sides", false, q => BothSides(q).C > 1, (q, _) =>
             {
@@ -240,7 +255,7 @@ public static partial class Shop
                 return ($"שני מדפים באותו אורך, וקופסאות ברוחב שווה. על העליון {a} קופסאות ונשארו {b} ס\"מ. על התחתון {c} קופסאות ונשארו {d} ס\"מ. מה הרוחב של כל קופסה בס\"מ?", 0, 0);
             }),
         ]),
-    ]);
+    ];
 
     /// <summary>The topics a class can choose from.</summary>
     public static ShopTopics TopicsFor(Curriculum curriculum, int grade) => new(
@@ -267,7 +282,10 @@ public static partial class Shop
 
         var customers = Serve(curriculum, products, day.Requests, null, surprise, random,
             easy: (request, i) => i == 0 || (easier?.Contains(request.SubtopicId) ?? false));
-        return new ShopDay(DayId, world.World, products,
-            [.. customers.Select((c, i) => i < WrittenUntil ? c with { Written = c.Question.Math } : c)], surprise);
+        return new ShopDay(DayId, world.World, products, WithWritten(customers), surprise);
     }
+
+    /// <summary>The first requests of a topic day also show how they are written in class.</summary>
+    private static IReadOnlyList<ShopCustomer> WithWritten(List<ShopCustomer> customers) =>
+        [.. customers.Select((c, i) => i < WrittenUntil ? c with { Written = c.Question.Math } : c)];
 }

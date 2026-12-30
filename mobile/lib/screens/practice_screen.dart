@@ -19,6 +19,7 @@ import '../games/explain_dialogue.dart';
 import '../games/towers_game.dart';
 import '../games/motion.dart';
 import '../games/shop_stage.dart';
+import '../games/team_stage.dart';
 import '../games/steps_checklist.dart';
 import '../games/tools_sheet.dart';
 import '../widgets/trail.dart';
@@ -159,10 +160,13 @@ class _PracticeScreenState extends State<PracticeScreen> {
     await Future.wait([_loadPlace(), _loadProgress()]);
   }
 
-  Future<void> _openShop() async {
+  Future<void> _openTeam() => _openShop(team: true);
+
+  Future<void> _openShop({bool team = false}) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ShopScreen(
+          team: team,
           api: widget.api,
           child: widget.child,
           world: widget.world,
@@ -266,6 +270,9 @@ class _PracticeScreenState extends State<PracticeScreen> {
 
   String _subjectName(int subject) =>
       Strings.subjects[_subjects![subject].subject]?.$2 ?? _subjects![subject].subject;
+
+  /// The class that tries the team, as on the server.
+  bool get _hasTeam => Support.gradeOf(widget.child) == 7;
 
   GlobalKey _keyFor(String topic) => _topicKeys.putIfAbsent(topic, GlobalKey.new);
 
@@ -509,8 +516,17 @@ class _PracticeScreenState extends State<PracticeScreen> {
             children: [
               ?widget.header,
               // The way in: the learner's own shop in their world, today's episode, and the place they build.
+              // The team is a second place to run, tried in one class. It comes first in a world of ball games.
+              if (_hasTeam && TeamDoorCard.sporty(widget.world)) ...[
+                TeamDoorCard(world: widget.world, onOpen: _openTeam),
+                const SizedBox(height: 8),
+              ],
               ShopDoorCard(world: widget.world, onOpen: _openShop),
               const SizedBox(height: 8),
+              if (_hasTeam && !TeamDoorCard.sporty(widget.world)) ...[
+                TeamDoorCard(world: widget.world, onOpen: _openTeam),
+                const SizedBox(height: 8),
+              ],
               _EpisodeCard(built: _built, world: widget.world, onStart: _openEpisode),
               const SizedBox(height: 8),
               if (grades == null)

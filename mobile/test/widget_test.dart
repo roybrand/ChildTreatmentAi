@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
+import 'package:child_treatment/games/shot_game.dart';
 import 'package:child_treatment/api/api_client.dart';
 import 'package:child_treatment/api/models.dart' show profileSections, SolutionVisual;
 import 'package:child_treatment/api/token_store.dart';
@@ -160,6 +162,50 @@ class FakeServer {
 
   /// Where the learner put the things they earned.
   List<Map<String, dynamic>> places = [];
+
+  /// A day with the team, in grade 7: someone asks with letters, and then the kick.
+  final teamTopics = [
+    {'id': 'g7-angles', 'symbol': '📐', 'title': 'זוויות', 'inShop': 'בעיטות, מסירות ועמודים'},
+  ];
+  final teamDay = <String, dynamic>{
+    'id': 'team-day',
+    'place': 'הקבוצה',
+    'products': [
+      {'emoji': '🏀', 'name': ''},
+    ],
+    'customers': [
+      {
+        'kind': 'tq-tickets',
+        'asker': 'customer',
+        'face': '👩',
+        'says': 'שילמתי 26 שקלים: על 3 כרטיסים למשחק, ועוד 5 שקלים על חניה. כמה עלה כל כרטיס?',
+        'subtopicId': 'g3-times',
+        'question': {'id': 'shop-buy:1:e', 'text': 'פתרו.', 'math': '3·x + 5 = 26'},
+        'product': {'emoji': '🏀', 'name': ''},
+        'carry': 0,
+        'paid': 0,
+        'thanks': 'תודה!',
+        'meaning': 'x הוא המחיר של כל כרטיס.',
+      },
+      {
+        'kind': 'ta-shot',
+        'asker': 'helper',
+        'face': '🧑',
+        'says': 'הבעיטה המסכמת! הזווית בצד הימני של הקו היא 55°. בת כמה מעלות הזווית בצד השמאלי?',
+        'subtopicId': 'g7-angles-adjacent',
+        'question': {
+          'id': 'shop-shot:1',
+          'text': 'זווית',
+          'game': {'kind': 'aim', 'numbers': [55]},
+        },
+        'product': {'emoji': '🏀', 'name': ''},
+        'carry': 0,
+        'paid': 0,
+        'thanks': 'כל הכבוד!',
+      },
+    ],
+  };
+  final daysDone = <String>[];
 
   /// How each request in the shop went: its sub-topic, and got it.
   final shopResults = <(String, bool)>[];
@@ -340,6 +386,13 @@ class FakeServer {
       askedTopics.add(request.url.queryParameters['topic']);
       return _json(200, shopDay);
     }
+    if (path.endsWith('/team/topics')) {
+      return _json(200, {'grade': shopGrade, 'gradeName': 'כיתה ז', 'topics': shopGrade == 7 ? teamTopics : <dynamic>[]});
+    }
+    if (path.endsWith('/team') && request.method == 'GET') {
+      askedTopics.add('team:${request.url.queryParameters['topic']}');
+      return _json(200, teamDay);
+    }
     if (path.endsWith('/shop/places')) {
       if (request.method == 'PUT') {
         places = [for (final p in jsonDecode(request.body) as List) p as Map<String, dynamic>];
@@ -350,16 +403,19 @@ class FakeServer {
           places.where((p) => p['thing'] == i).firstOrNull ?? {'thing': i, 'spot': i < 4 ? 'counter' : 'cupboard'},
       ]);
     }
-    if (path.endsWith('/episode/shop-day/done')) {
+    if (path.endsWith('/episode/shop-day/done') || path.endsWith('/episode/team-day/done')) {
+      daysDone.add(path.split('/')[5]);
       built++;
       return _json(200, {'built': built});
     }
-    if (path.endsWith('/practice/g3-times/result') || path.endsWith('/practice/g5-natural-order/result')) {
+    if (path.endsWith('/practice/g3-times/result') ||
+        path.endsWith('/practice/g5-natural-order/result') ||
+        path.endsWith('/practice/g7-angles-adjacent/result')) {
       shopResults.add((path.split('/')[5], body!['gotIt'] as bool));
       return _json(204, null);
     }
     if (path == '/api/practice/check' && (body!['questionId'] as String).startsWith('shop-')) {
-      const right = {'shop-buy:1:e': '21', 'shop-q:2': '16', 'shop-gift-lid:1': '15', 'shop-gift-box:1': '52'};
+      const right = {'shop-buy:1:e': '21', 'shop-q:2': '16', 'shop-gift-lid:1': '15', 'shop-gift-box:1': '52', 'shop-shot:1': '125'};
       final answer = right[body['questionId']]!;
       return _json(200, {
         'same': body['answer'] == answer,
@@ -1612,7 +1668,7 @@ void main() {
       server.shopGrade = 7;
       final customers = server.shopDay['customers'] as List;
       server.shopDay['customers'] = [
-        {...customers.first as Map<String, dynamic>, 'written': '3·x + 5 = 26'},
+        {...customers.first as Map<String, dynamic>, 'written': '3·x + 5 = 26', 'meaning': 'x הוא המחיר של כל אחד.'},
         customers.first,
       ];
       if (large) {
@@ -1643,6 +1699,8 @@ void main() {
       // The first request shows how it is written in class; the next does not.
       await tester.scrollUntilVisible(find.byKey(const ValueKey('written')), 100, scrollable: list);
       expect(find.text('3·x + 5 = 26'), findsOneWidget);
+      // With what x stands for, so the equation is not a riddle.
+      expect(find.text('x הוא המחיר של כל אחד.'), findsOneWidget);
       for (var i = 0; i < 2; i++) {
         if (i == 1) {
           expect(find.byKey(const ValueKey('written')), findsNothing);
@@ -1660,6 +1718,121 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  for (final supports in [<String>{}, {Support.bigText, Support.calm}]) {
+    testWidgets('a day with the team: letters are explained in help, and the kick is turned with buttons, $supports',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(412, 915);
+      addTearDown(tester.view.reset);
+      addTearDown(() {
+        Support.current.value = {};
+        Support.corrected.value = null;
+      });
+      final server = await pumpApp(tester, ready: true, coaching: false);
+      server.shopGrade = 7;
+      // Only the class that tries it has a team.
+      Support.corrected.value = (server.children.first['id'] as String, 6);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('team-open')), findsNothing);
+      Support.corrected.value = (server.children.first['id'] as String, 7);
+      Support.current.value = supports;
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('team-open')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('team-open')));
+      await tester.pumpAndSettle();
+      expect(find.text(Strings.teamTopicsTitle), findsOneWidget);
+      final list = find.descendant(of: find.byKey(ShopScreen.listKey), matching: find.byType(Scrollable)).first;
+      Future<void> tap(String key) async {
+        await tester.scrollUntilVisible(find.byKey(ValueKey(key)), 100, scrollable: list);
+        await tester.ensureVisible(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+      }
+
+      await tap('topic-g7-angles');
+      expect(server.askedTopics, ['team:g7-angles']);
+      expect(find.byKey(const ValueKey('team-stage')), findsOneWidget);
+      expect(find.byKey(const ValueKey('meaning')), findsNothing);
+      await tap('shop-how');
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('meaning')), -100, scrollable: list);
+      expect(find.text('x הוא המחיר של כל כרטיס.'), findsOneWidget);
+      expect(find.text('3·x + 5 = 26'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('shop-answer')), 100, scrollable: list);
+      await tester.enterText(find.byKey(const ValueKey('shop-answer')), '21');
+      await tap('shop-give');
+      expect(find.textContaining(Strings.teamHelped), findsOneWidget);
+      await tap('shop-next');
+
+      // The kick: with buttons it stops at the angle, and the other angle is only asked for.
+      expect(find.text(Strings.teamShot), findsOneWidget);
+      for (var i = 0; i < 7; i++) {
+        await tap('shot-right');
+      }
+      expect(find.text(Strings.shotAsk), findsOneWidget);
+      expect(find.textContaining('125'), findsNothing);
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('shop-answer')), 100, scrollable: list);
+      await tester.enterText(find.byKey(const ValueKey('shop-answer')), '125');
+      await tap('shop-give');
+      expect(find.text(Strings.shotDone), findsOneWidget);
+      expect(server.shopResults, [('g3-times', false), ('g7-angles-adjacent', true)]);
+      await tap('shop-next');
+      expect(find.text(Strings.teamDayEnd), findsOneWidget);
+      expect(find.text(Strings.teamDayHappy(2)), findsOneWidget);
+      // No money, and nothing of the shop to arrange.
+      expect(find.textContaining('₪'), findsNothing);
+      expect(find.byKey(const ValueKey('shop-arrange')), findsNothing);
+      expect(server.daysDone, ['team-day']);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('the kick is turned by hand, settles near the angle, and showing how leaves the sum to the learner',
+      (tester) async {
+    var shown = 0;
+    Widget game({bool solved = false}) => MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ShotGame(angle: 55, ball: '⚽', solved: solved, onShown: () => shown++),
+            ),
+          ),
+        );
+    await tester.pumpWidget(game());
+    final pitch = tester.getRect(find.byKey(const ValueKey('shot-pitch')));
+    final spot = pitch.bottomCenter - const Offset(0, 34);
+    Offset at(double degrees) => spot + Offset(math.cos(degrees * math.pi / 180), -math.sin(degrees * math.pi / 180)) * 100;
+    final hand = await tester.startGesture(at(90));
+    await hand.moveTo(at(120));
+    await tester.pump();
+    expect(find.text(Strings.shotTurn(55)), findsOneWidget);
+    await hand.moveTo(at(56.4));
+    await hand.up();
+    await tester.pump();
+    expect(find.text(Strings.shotAsk), findsOneWidget);
+    expect(shown, 0);
+
+    await tester.tap(find.byKey(const ValueKey('shot-show')));
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(shown, 1);
+    expect(find.textContaining(Strings.shotShowLeft), findsOneWidget);
+    expect(find.textContaining('125'), findsNothing);
+    await tester.pumpWidget(game(solved: true));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.shotDone), findsOneWidget);
+    expect(find.byKey(const ValueKey('shot-show')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('a blank in what a customer says is named by the voice', () {
+    expect(spokenSays('ההכנסה בשקלים היא \u2066__·x\u2069. איזה מספר חסר?'), 'ההכנסה בשקלים היא מספר חסר כפול איקס. איזה מספר חסר?');
+    expect(spokenSays('בשורה \u2066n\u2069 יש \u20663·n + 2\u2069 מושבים'), 'בשורה n יש 3 n ועוד 2 מושבים');
+    expect(spokenSays('אפשר 3 כאלה?'), 'אפשר 3 כאלה?');
+  });
 
   testWidgets('the class can be corrected, and the shop and the class tree follow', (tester) async {
     tester.view.devicePixelRatio = 1;

@@ -523,6 +523,7 @@ class ShopCustomer {
     this.paid = 0,
     this.thanks = '',
     this.written,
+    this.meaning,
   });
 
   final String kind;
@@ -545,6 +546,9 @@ class ShopCustomer {
   /// How the request is written in class, shown early in a day on one topic.
   final String? written;
 
+  /// What the letters in its mathematics stand for, in the words of the request. Null when it has none.
+  final String? meaning;
+
   bool get byHelper => asker == 'helper';
 
   /// Whoever brings a delivery.
@@ -562,6 +566,7 @@ class ShopCustomer {
         paid: json['paid'] as int? ?? 0,
         thanks: json['thanks'] as String? ?? '',
         written: json['written'] as String?,
+        meaning: json['meaning'] as String?,
       );
 }
 

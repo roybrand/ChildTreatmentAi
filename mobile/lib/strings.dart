@@ -480,6 +480,34 @@ class Strings {
   static const gradeWhy = 'לפי הכיתה נבחרים הנושאים והשאלות בחנות. אפשר לשנות בכל רגע.';
   static const gradeLetters = {3: 'ג', 4: 'ד', 5: 'ה', 6: 'ו', 7: 'ז', 8: 'ח', 9: 'ט'};
 
+  static const shopLetters = 'מה האותיות אומרות';
+
+  // The learner's team: the second place to run, beside the shop. No sport is named, and nobody loses.
+  static const teamTitle = 'הקבוצה שלי';
+  static const teamCardBody = 'האימון מתחיל. מי שמנהל את הקבוצה יודע לחשב נקודות, זוויות ומגרשים.';
+  static const teamOpen = 'למגרש!';
+  static const teamLoading = 'מדליקים את האורות במגרש...';
+  static const teamTopicsTitle = 'מה היום בקבוצה?';
+  static const teamMixedBody = 'כל מיני שאלות מהמגרש, ובסוף בעיטה מסכמת';
+  static String teamFromStaff(String? name) => name == null ? 'מהצוות של הקבוצה' : '$name, מהצוות של הקבוצה';
+  static const teamShot = 'הבעיטה המסכמת';
+  static const teamHelped = 'הכדור בפנים, והיציע מתמלא!';
+  static const teamNext = 'מי הבא?';
+  static const teamClose = 'לסיים את היום במגרש';
+  static const teamDayEnd = 'היום במגרש נגמר!';
+  static const teamDayFull = 'היציע מלא 🏟️';
+  static String teamDayHappy(int people) => '$people קיבלו עזרה היום 💚';
+  static const teamAgain = 'עוד יום במגרש';
+  static String teamQueue(int at, int of) => 'שאלה $at מתוך $of';
+  static String shotTurn(int angle) => 'מסובבים את הבעיטה עד $angle° מהצד הימני של הקו.';
+  static const shotAsk = 'הזווית מימין מוכנה. ומה הזווית משמאל?';
+  static const shotDone = 'איזו בעיטה!';
+  static const shotLeft = 'לסובב שמאלה';
+  static const shotRight = 'לסובב ימינה';
+  static const shotShowLine = 'קו ישר הוא חצי סיבוב: 180°.';
+  static String shotShowTurn(int angle) => 'הבעיטה מחלקת אותו לשתי זוויות. מימין: $angle°.';
+  static const shotShowLeft = 'משמאל נשאר מה שחסר עד 180°.';
+
   // The last order of the day: wrapping a gift.
   static const shopGift = 'ההזמנה האחרונה להיום: מתנה';
   static const shopWrapped = 'המתנה ארוזה!';

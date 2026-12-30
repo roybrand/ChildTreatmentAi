@@ -27,7 +27,7 @@ public static class Episodes
     public const string BigOrder = "big-order";
 
     /// <summary>What can be finished: the episodes, and a day in the learner's shop. Each adds to their place.</summary>
-    public static readonly IReadOnlySet<string> Known = new HashSet<string> { BigOrder, Shop.DayId };
+    public static readonly IReadOnlySet<string> Known = new HashSet<string> { BigOrder, Shop.DayId, Shop.TeamDayId };
 
     public const string EquationSubtopic = "g7-equations-solve";
     public const string MeanSubtopic = "g6-data-mean";

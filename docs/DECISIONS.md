@@ -2,6 +2,36 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2026-12-30: A few well-made worlds, not one for each child, and the second is a team
+
+The founder asked whether to build an interactive place like the shop for every child's world, or a limited set such as sports and beauty. Decided: a limited set of four to six. The second is a sports team, for grade 7 mathematics only. No third world is built until children have tried the team.
+
+**Why a limited set:** a place is not a new picture on the same questions. Each needs its own situations, wording, tests, and a teacher's reading. The team earns its place with angles, which the shop left out because no customer asks for them.
+
+**Why wait:** no child has tried the shop yet. If nobody comes back a second day, more worlds will not help. [PLAYTEST.md](PLAYTEST.md) says how to find out, and what each result leads to. The founder agreed to the order.
+
+**No score:** the board has a lamp for each person who was helped. Nobody loses, and no sport is named, so it fits any ball game.
+
+## 2026-12-30: A letter is always explained
+
+Every request whose mathematics has a letter now says what the letter stands for, in the words of the request, beside the equation and again when help is opened.
+
+**Why:** the founder did not understand a grade 9 request that showed `x² − 3·x + 2 = 0` under a story about a sticker. Nothing said what x was or how the story became the equation. A test now fails if a request with a letter has no explanation.
+
+## 2026-12-30: Days on one topic for every class in mathematics, before a teacher has read them
+
+Every class from 3 to 9 can now choose a day on one topic. This replaces the earlier plan to wait for a teacher and a child after grade 7. The founder read the grade 7 requests and asked for all classes.
+
+**What this means:** 155 requests are checked by code for right answers, whole wording and sensible numbers, and by nobody else. Review sheets for a mathematics teacher exist for every class. A request a teacher rejects is one row to change.
+
+**What is left out:** comparing fractions, because the shop's screen has no question of choosing. Angles, congruent triangles, absolute value, rules of powers and proofs, because no request in a shop needs them honestly. Sub-topics that have no questions made by code, such as decimals. What plain practice already had of these stays there. Decided by Claude within what the founder asked for; the founder can overrule it.
+
+## 2026-12-30: The number before x may be answered with its x
+
+When the answer is the number before x, "4x" and "4·x" are accepted like "4", in the shop and in practice. The founder read the grade 7 request about income and expected 4x.
+
+**Why:** the learner who writes 4x has done the mathematics. The request now also shows a blank before the x, so it is clear what is asked. "5x" is still not 4, and an x is not accepted where the answer is a plain number.
+
 ## 2026-12-30: The shop can teach one topic for a day, starting with grade 7 mathematics only
 
 The learner chooses a mixed day or a day on one topic of their class. The founder asked for the shop to go deep in every class and every subject, and agreed to start with grade 7 mathematics.
