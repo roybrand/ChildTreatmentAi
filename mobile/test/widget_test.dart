@@ -3776,10 +3776,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(Strings.labTryHints[kind]), findsOneWidget);
       final painter = tester.widgetList<CustomPaint>(find.byType(CustomPaint)).map((p) => p.painter).whereType<LabTryPainter>().single;
-      final middle = tester.getCenter(key('lab-try-area'));
+      final area = tester.getRect(key('lab-try-area'));
+      final middle = kind == 1 ? area.topLeft + fingers[2].toBoard(fingers[2].rect.center) * (area.width / handBoard.width) : area.center;
       await tester.tapAt(middle);
       await tester.pumpAndSettle();
-      expect(painter.scene.puffs, isNotEmpty);
+      expect(kind == 1 ? painter.scene.wet : painter.scene.puffs, isNotEmpty);
       if (kind == 2) {
         // The same bubble is popped by a second touch.
         await tester.tapAt(middle);
@@ -3788,6 +3789,54 @@ void main() {
       }
       expect(key('lab-back'), findsOneWidget);
     }
+  });
+
+  testWidgets('gel is spread on the nails, by a mouse that only moves or by a touch, and it stays there', (tester) async {
+    const mix = LabMix(kind: 1, first: 0, second: 2, topping: 2);
+    await tester.pumpWidget(const MaterialApp(home: LabTryScreen(mix: mix)));
+    await tester.pumpAndSettle();
+    final scene = tester.widgetList<CustomPaint>(find.byType(CustomPaint)).map((p) => p.painter).whereType<LabTryPainter>().single.scene;
+    final area = tester.getRect(key('lab-try-area'));
+    Offset on(int nail, double u, double v) {
+      final r = fingers[nail].rect;
+      return area.topLeft + fingers[nail].toBoard(r.topLeft + Offset(r.width * u, r.height * v)) * (area.width / handBoard.width);
+    }
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    // The skin takes no gel, and the hint stays.
+    await mouse.addPointer(location: area.topLeft + const Offset(2, 2));
+    await mouse.moveTo(area.center);
+    await tester.pumpAndSettle();
+    await tester.tapAt(area.center);
+    await tester.pumpAndSettle();
+    expect(scene.wet, isEmpty);
+    expect(find.text(Strings.labTryHints[1]), findsOneWidget);
+
+    // One pass begins a nail, and more of them finish it.
+    await mouse.moveTo(on(2, 0.5, 0.1));
+    await mouse.moveTo(on(2, 0.5, 0.2));
+    await tester.pumpAndSettle();
+    expect(scene.wet.keys, [2]);
+    expect(scene.done(2), isFalse);
+    for (final v in [0.35, 0.5, 0.65, 0.8]) {
+      await mouse.moveTo(on(2, 0.1, v));
+      await mouse.moveTo(on(2, 0.9, v));
+    }
+    await tester.pumpAndSettle();
+    expect(scene.done(2), isTrue);
+    expect(scene.wet[2]!.after.color, mixedColor(mix.first, mix.second));
+    expect(scene.covered, isFalse);
+
+    for (final i in [0, 1, 3, 4]) {
+      expect(key('lab-gel-done'), findsNothing);
+      await tester.tapAt(on(i, 0.5, 0.5));
+      await tester.pumpAndSettle();
+    }
+    expect(key('lab-gel-done'), findsOneWidget);
+    // Long after, the gel is still there.
+    scene.step(10);
+    expect(scene.covered, isTrue);
   });
 
   testWidgets('the lab fits larger text and a small screen, and moves without a finger', (tester) async {

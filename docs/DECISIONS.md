@@ -20,11 +20,11 @@ The founder read the explanation of a grade 9 question, the x of a parabola's ve
 
 Asked for by the founder, who liked what the arena became: the same in the nail studio, with mathematics used to mix cosmetics and lotions, and as inviting as it can be made.
 
-**What it is:** the learner makes a polish, a hand cream, a bubble bath or a perfume. Each needs three ingredients. The amount of each is a question of the class, and the answer is measured in a glass. After each one the learner chooses: a colour, a second colour to mix with it, and what is sprinkled on top. Then the pot is stirred by hand. In English the recipe itself is what is read.
+**What it is:** the learner makes a polish, a nail gel, a bubble bath or a perfume. Each needs three ingredients. The amount of each is a question of the class, and the answer is measured in a glass. After each one the learner chooses: a colour, a second colour to mix with it, and what is sprinkled on top. Then the pot is stirred by hand. In English the recipe itself is what is read.
 
 **The questions are written for the lab:** the studio could only ask what comes out as 1 to 5, since nails were painted as the answer. A glass holds up to 100, so 26 sub-topics, some in every class, fit. They are new recipes and not the questions of the practice page in other words: amounts are what fractions, ratios, percentages, equations and powers are really used for here. Numbers, answers, steps and known mistakes are made by code, and each is tested by working it out again another way.
 
-**What is made is real in the app:** the polish stands in the studio and paints nails, the cream is rubbed into a hand, the bubbles can be popped. It is kept on a shelf. The 15 colours that come out of five are shown as they are found. They mix as paints do, so this is true too.
+**What is made is real in the app:** the polish stands in the studio and paints nails, the gel is spread on the nails, the bubbles can be popped. (The gel was a hand cream at first. The founder expected it on the nails, so it was changed on 2026-12-31.) It is kept on a shelf. The 15 colours that come out of five are shown as they are found. They mix as paints do, so this is true too.
 
 **No free mixing without a recipe:** by the rule below, a lab with nothing to work out would be decoration. The freedom is in what is made, and in every colour and topping.
 

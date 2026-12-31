@@ -559,11 +559,11 @@ class Strings {
 
   // The lab of the studio. All four things it makes take the same form of a colour's name.
   static const labTitle = 'מעבדת הקסם';
-  static const labCardBody = 'לחשב, למדוד, לערבב צבעים, וליצור לק, קרם, קצף ובושם';
+  static const labCardBody = 'לחשב, למדוד, לערבב צבעים, וליצור לק, ג׳ל, קצף ובושם';
   static const labOpen = 'להיכנס למעבדה';
   static const labFromStudio = 'למעבדה: לערבב לק חדש';
   static const labWhat = 'מה מכינים היום?';
-  static const labKinds = ['לק', 'קרם ידיים', 'קצף אמבטיה', 'בושם'];
+  static const labKinds = ['לק', 'ג׳ל לציפורניים', 'קצף אמבטיה', 'בושם'];
   static const labPretend = 'זו מעבדת דמיון. בבית לא מערבבים חומרים בלי מבוגר.';
   static const labItems = ['דבש', 'חלב', 'נענע', 'ורד', 'לימון', 'קוקוס', 'לבנדר', 'וניל'];
   static const labItemsEnglish = ['honey', 'milk', 'mint', 'rose', 'lemon', 'coconut', 'lavender', 'vanilla'];
@@ -587,8 +587,9 @@ class Strings {
   static String labName(int kind, int color, int topping) => '${labKinds[kind]} ${colorNames[color]} עם ${labToppings[topping]}';
   static const labWow = ['נוצר משהו חדש! ✨', 'איזה ריח של קסם! 🌸', 'יצירה אחת ויחידה! 💖', 'ישר למדף של המעבדה! 🧪'];
   static const labNewColor = 'צבע חדש בספר הצבעים!';
-  static const labTry = ['לצבוע ציפורניים', 'למרוח על היד', 'להפריח בועות', 'להתיז'];
-  static const labTryHints = ['', 'מעבירים אצבע על היד, והקרם נספג', 'נגיעה מפריחה בועה. נגיעה בבועה מפוצצת אותה', 'נוגעים איפה שרוצים ענן של בושם'];
+  static const labTry = ['לצבוע ציפורניים', 'למרוח על הציפורניים', 'להפריח בועות', 'להתיז'];
+  static const labGelDone = 'כל הציפורניים נוצצות! ✨';
+  static const labTryHints = ['', 'מעבירים אצבע או עכבר על כל ציפורן, והג׳ל נמרח', 'נגיעה מפריחה בועה. נגיעה בבועה מפוצצת אותה', 'נוגעים איפה שרוצים ענן של בושם'];
   static const labMore = 'ליצור עוד משהו';
   static const labBack = 'חזרה למעבדה';
   static const labNotSaved = 'היצירה לא נשמרה הפעם, אבל אפשר לשחק איתה עכשיו.';

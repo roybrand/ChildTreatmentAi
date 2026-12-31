@@ -1280,7 +1280,7 @@ class NailPaint {
 class LabMix {
   const LabMix({required this.kind, required this.first, required this.second, required this.topping});
 
-  /// 0 polish, 1 hand cream, 2 bubble bath, 3 perfume.
+  /// 0 polish, 1 nail gel, 2 bubble bath, 3 perfume.
   final int kind;
   final int first;
   final int second;

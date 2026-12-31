@@ -59,7 +59,7 @@ mixin _Moving<T extends StatefulWidget> on State<T>, SingleTickerProviderStateMi
   }
 }
 
-/// The lab of the nail studio: the learner makes a polish, a cream, a bubble bath or a perfume.
+/// The lab of the nail studio: the learner makes a polish, a nail gel, a bubble bath or a perfume.
 ///
 /// Mathematics is the recipe. The amount of each ingredient is worked out and measured in a glass, or, in English,
 /// the recipe is read. Every ingredient that is right brings a choice: the first colour, the second one that it
@@ -863,7 +863,7 @@ class _RaysPainter extends CustomPainter {
   bool shouldRepaint(_RaysPainter old) => old.color != color;
 }
 
-/// What was made is used: cream on a hand, bubbles to pop, or clouds of perfume. There is nothing to reach here.
+/// What was made is used: gel on the nails, bubbles to pop, or clouds of perfume. There is nothing to reach here.
 class LabTryScreen extends StatefulWidget {
   const LabTryScreen({super.key, required this.mix});
 
@@ -878,6 +878,46 @@ class _LabTryScreenState extends State<LabTryScreen> with SingleTickerProviderSt
   late final _sparks = Sparkles(moves: () => moves);
   double _lastDab = -1;
   bool _started = false;
+  Offset? _lastRub;
+  final _finished = <int>{};
+
+  /// Gel is spread on the nails all along the way of the finger, however fast it moves. A touch fills a whole nail.
+  void _rub(Offset at, {bool drag = false, bool tap = false}) {
+    final from = drag ? _lastRub ?? at : at;
+    final steps = math.max(1, ((at - from).distance / 8).ceil());
+    var spread = false;
+    for (var i = 1; i <= steps; i++) {
+      final nail = _scene.rub(Offset.lerp(from, at, i / steps)!, whole: tap, moves: moves);
+      if (nail == null || _finished.contains(nail)) {
+        continue;
+      }
+      spread = true;
+      if (_scene.done(nail)) {
+        setState(() => _finished.add(nail));
+        Sfx.nail(nail);
+        _sparks.burst(fingers[nail].toBoard(fingers[nail].rect.center), count: 18, speed: 150);
+        if (_scene.covered) {
+          Sfx.unlock();
+        }
+      }
+    }
+    _lastRub = at;
+    if (!spread) {
+      return;
+    }
+    if (!_started) {
+      setState(() => _started = true);
+    }
+    if (clock.value - _lastDab > 0.12) {
+      _lastDab = clock.value;
+      Sfx.brush();
+    }
+  }
+
+  void _lift() {
+    _lastRub = null;
+    _scene.lift();
+  }
 
   @override
   void step(double dt) {
@@ -892,21 +932,21 @@ class _LabTryScreenState extends State<LabTryScreen> with SingleTickerProviderSt
     super.dispose();
   }
 
-  void _at(Offset at, Size size, {bool drag = false}) {
+  void _at(Offset at, Size size, {bool drag = false, bool tap = false}) {
+    if (widget.mix.kind == 1) {
+      _rub(at, drag: drag, tap: tap);
+      return;
+    }
     if (!_started) {
       setState(() => _started = true);
     }
     // While the finger moves, a few times a second is enough.
-    if (drag && moves && clock.value - _lastDab < (widget.mix.kind == 1 ? 0.035 : 0.13)) {
+    if (drag && moves && clock.value - _lastDab < 0.13) {
       return;
     }
     _lastDab = clock.value;
     final color = nailColors[mixedColor(widget.mix.first, widget.mix.second)];
     switch (widget.mix.kind) {
-      case 1:
-        if (_scene.rub(at)) {
-          Sfx.brush();
-        }
       case 2:
         if (_scene.pop(at) case final bubble?) {
           Sfx.pop();
@@ -929,8 +969,10 @@ class _LabTryScreenState extends State<LabTryScreen> with SingleTickerProviderSt
           key: const ValueKey('lab-try-area'),
           behavior: HitTestBehavior.opaque,
           dragStartBehavior: DragStartBehavior.down,
-          onTapUp: (d) => _at(d.localPosition, size),
+          onTapUp: (d) => _at(d.localPosition, size, tap: true),
+          onPanStart: (d) => _at(d.localPosition, size),
           onPanUpdate: (d) => _at(d.localPosition, size, drag: true),
+          onPanEnd: (_) => _lift(),
           child: child,
         );
     return Theme(
@@ -954,7 +996,11 @@ class _LabTryScreenState extends State<LabTryScreen> with SingleTickerProviderSt
                   padding: const EdgeInsets.only(top: 60),
                   child: FittedBox(
                     alignment: Alignment.bottomCenter,
-                    child: touch(
+                    // A mouse spreads the gel by moving over a nail, with or without its button.
+                    child: MouseRegion(
+                      onHover: (d) => _rub(d.localPosition, drag: true),
+                      onExit: (_) => _lift(),
+                      child: touch(
                       handBoard,
                       SizedBox.fromSize(
                         size: handBoard,
@@ -962,12 +1008,13 @@ class _LabTryScreenState extends State<LabTryScreen> with SingleTickerProviderSt
                           fit: StackFit.expand,
                           children: [
                             const RepaintBoundary(child: CustomPaint(painter: HandPainter(1))),
+                            CustomPaint(painter: NailsPainter(design: const NailDesign(), clock: clock, wet: _scene.wet, repaint: _scene)),
                             CustomPaint(painter: LabTryPainter(_scene)),
-                            RepaintBoundary(child: CustomPaint(painter: NailsPainter(design: const NailDesign()))),
                             IgnorePointer(child: CustomPaint(painter: SparklesPainter(_sparks))),
                           ],
                         ),
                       ),
+                    ),
                     ),
                   ),
                 ),
@@ -995,7 +1042,20 @@ class _LabTryScreenState extends State<LabTryScreen> with SingleTickerProviderSt
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   child: _started
-                      ? FilledButton.tonal(key: const ValueKey('lab-back'), onPressed: () => Navigator.of(context).pop(), child: const Text(Strings.labBack))
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            FilledButton.tonal(key: const ValueKey('lab-back'), onPressed: () => Navigator.of(context).pop(), child: const Text(Strings.labBack)),
+                            if (_scene.covered)
+                              Semantics(
+                                liveRegion: true,
+                                child: const Padding(
+                                  padding: EdgeInsets.only(top: 8),
+                                  child: Text(Strings.labGelDone, key: ValueKey('lab-gel-done'), textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFFFE08A), fontSize: 22, fontWeight: FontWeight.w900, shadows: [Shadow(blurRadius: 10)])),
+                                ),
+                              ),
+                          ],
+                        )
                       : IgnorePointer(
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),

@@ -553,7 +553,7 @@ class ToppingPainter extends CustomPainter {
   bool shouldRepaint(ToppingPainter old) => old.topping != topping;
 }
 
-/// What was made: a bottle of polish, a jar of cream, a bottle of bubbles, or perfume, full of the real mix.
+/// What was made: a bottle of polish, a jar of nail gel, a bottle of bubbles, or perfume, full of the real mix.
 class ProductPainter extends CustomPainter {
   ProductPainter(this.mix, {this.clock}) : super(repaint: clock);
 
@@ -581,7 +581,7 @@ void paintProduct(Canvas canvas, Size size, LabMix mix, double t) {
 
   switch (mix.kind) {
     case 1:
-      // A low jar with a curl of cream above it.
+      // A low jar with a curl of gel above it.
       final jar = Rect.fromLTWH(w * 0.08, h * 0.52, w * 0.84, h * 0.42);
       final curl = Path()
         ..moveTo(w * 0.18, h * 0.52)
@@ -657,7 +657,7 @@ void paintBubble(Canvas canvas, Offset c, double r, Color color, double t, {doub
 
 // ---- Trying it ----
 
-/// One dab of cream, one bubble, or one puff of mist.
+/// One bubble, or one puff of mist.
 class Puff {
   Puff(this.at, this.size, {this.speed = Offset.zero, this.life = 3});
 
@@ -668,35 +668,68 @@ class Puff {
   double age = 0;
 }
 
-/// What was made is tried here: cream on a hand, bubbles to pop, or a cloud of perfume.
+/// What was made is tried here: gel on the nails, bubbles to pop, or a cloud of perfume.
 class LabTryScene extends ChangeNotifier {
   LabTryScene(this.mix);
 
   final LabMix mix;
+
   final _random = math.Random();
   final puffs = <Puff>[];
   double time = 0;
 
-  /// How much the hand shines, from 0 to 1.
-  double glow = 0;
-
   static const most = 90;
 
-  static bool onHand(Offset board) => fingers.any((f) {
-        final p = f.toLocal(board);
-        return p.dy > -4 && p.dx.abs() < f.width * 0.5;
-      });
+  /// The gel on each nail that was touched: where it already is, and how far it has spread. It stays there.
+  final wet = <int, WetPaint>{};
+  final _reached = <int, Set<int>>{};
+  int? _onNail;
 
-  /// Cream is rubbed in at a place of the hand.
-  bool rub(Offset at) {
-    if (!onHand(at)) {
-      return false;
+  /// The gel spreads to a little more than the whole nail, so that it covers it from any place.
+  static const full = 1.2;
+
+  bool done(int nail) => (wet[nail]?.spread ?? 0) > 0;
+
+  /// Every nail has its gel.
+  bool get covered => [for (var i = 0; i < fingers.length; i++) i].every(done);
+
+  /// Gel is spread at a place of the hand, and only a nail takes it. The answer is the nail, or null.
+  /// When most of a nail has gel, or with [whole], the rest of it fills by itself, at once when nothing [moves].
+  int? rub(Offset at, {bool whole = false, bool moves = true}) {
+    final i = nailAt(at);
+    final before = _onNail;
+    _onNail = i;
+    if (i == null || done(i)) {
+      return i;
     }
-    _add(Puff(at, 17 + _random.nextDouble() * 13, life: 2.6));
-    glow = math.min(1, glow + 0.02);
+    final f = fingers[i];
+    final local = f.toLocal(at);
+    final paint = wet.putIfAbsent(i, () => WetPaint(const NailPaint(), mixPaint(mix)));
+    if (before != i || paint.strokes.isEmpty) {
+      paint.strokes.add([local]);
+    } else {
+      paint.strokes.last.add(local);
+    }
+    const across = 5;
+    const along = 9;
+    final reached = _reached.putIfAbsent(i, () => {});
+    for (var c = 0; c < across * along; c++) {
+      final p = f.rect.topLeft + Offset(f.rect.width * (c % across + 0.5) / across, f.rect.height * (c ~/ across + 0.5) / along);
+      if ((p - local).distance < brushWidth * 0.55) {
+        reached.add(c);
+      }
+    }
+    if (whole || reached.length > across * along * 0.7) {
+      paint
+        ..spreadFrom = local
+        ..spread = moves ? 0.02 : full;
+    }
     notifyListeners();
-    return true;
+    return i;
   }
+
+  /// The finger left the hand, and its next touch begins a new line.
+  void lift() => _onNail = null;
 
   void blow(Offset at, Size size) {
     final r = 14 + _random.nextDouble() * 34;
@@ -733,6 +766,11 @@ class LabTryScene extends ChangeNotifier {
 
   void step(double dt) {
     time += dt;
+    for (final paint in wet.values) {
+      if (paint.spread > 0) {
+        paint.spread = math.min(full, paint.spread + dt * 2.2);
+      }
+    }
     for (final p in puffs) {
       p.age += dt;
       p.at += p.speed * dt + (mix.kind == 2 ? Offset(math.sin(time * 1.6 + p.size) * 16 * dt, 0) : Offset.zero);
@@ -757,29 +795,17 @@ class LabTryPainter extends CustomPainter {
     final topping = scene.mix.topping;
     switch (scene.mix.kind) {
       case 1:
-        // The hand shines more and more, and what was sprinkled in glitters on it.
-        final hand = Path();
-        for (final f in fingers) {
-          hand.addPath(Path()..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(-f.width * 0.47, 2, f.width * 0.94, 520), Radius.circular(f.width * 0.45))), Offset.zero,
-              matrix4: (Matrix4.translationValues(f.tip.dx, f.tip.dy, 0)..rotateZ(f.angle)).storage);
+        // A drop of gel waits on every nail that was not touched yet. The gel itself is painted with the nails.
+        for (final (i, f) in fingers.indexed) {
+          if (scene.wet.containsKey(i)) {
+            continue;
+          }
+          final beat = 1 + 0.06 * math.sin(t * 3 + i);
+          for (final (k, r) in const [12.0, 8.5, 4.5].indexed) {
+            final at = f.toBoard(f.rect.center - Offset(0, k * 3.0));
+            canvas.drawOval(Rect.fromCenter(center: at, width: r * 2 * beat, height: r * 1.6 * beat), Paint()..color = _mix(color, Colors.white, k * 0.28));
+          }
         }
-        canvas.save();
-        canvas.clipRect(Offset.zero & size);
-        canvas.clipPath(hand);
-        canvas.drawRect(Offset.zero & size, Paint()..blendMode = BlendMode.softLight..color = _mix(color, Colors.white, 0.6).withValues(alpha: 0.75 * scene.glow));
-        for (final p in scene.puffs) {
-          final left = 1 - p.age / p.life;
-          final s = p.size * (1.5 - 0.5 * left);
-          canvas.drawCircle(p.at, s, _soft(_mix(color, Colors.white, 0.5).withValues(alpha: 0.85 * left), 5 * (1.4 - left)));
-          canvas.drawArc(Rect.fromCircle(center: p.at, radius: s * 0.5), p.size, math.pi * 1.4, false, Paint()..style = PaintingStyle.stroke..strokeWidth = s * 0.2..strokeCap = StrokeCap.round..color = Colors.white.withValues(alpha: 0.6 * left));
-        }
-        final random = math.Random(4);
-        final many = (scene.glow * 70).round();
-        for (var i = 0; i < many; i++) {
-          final p = Offset(random.nextDouble() * size.width, 90 + random.nextDouble() * (size.height - 90));
-          paintTopping(canvas, topping, p, 5 + random.nextDouble() * 5, t, alpha: 0.45 + 0.5 * math.sin(t * 3 + i).abs());
-        }
-        canvas.restore();
       case 2:
         for (final p in scene.puffs) {
           final r = p.size * math.min(1, 0.3 + p.age * 1.5);
