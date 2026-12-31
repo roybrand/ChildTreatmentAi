@@ -1012,3 +1012,85 @@ class LogEntryResult {
   /// True when the entry's text matched the crisis rules and the crisis screen should be shown.
   final bool crisis;
 }
+
+/// A gem on a nail: which one, and where, in hundredths of the nail's width and length from its tip.
+class NailGem {
+  const NailGem(this.kind, this.x, this.y);
+
+  final int kind;
+  final int x;
+  final int y;
+
+  factory NailGem.fromJson(Map<String, dynamic> json) => NailGem(json['kind'] as int, json['x'] as int, json['y'] as int);
+
+  Map<String, dynamic> toJson() => {'kind': kind, 'x': x, 'y': y};
+}
+
+/// One nail as the learner made it. Every value is a place in one of the studio's lists; a colour of -1 is bare.
+class NailPaint {
+  const NailPaint({this.color = -1, this.finish = 0, this.pattern = 0, this.gems = const []});
+
+  final int color;
+  final int finish;
+  final int pattern;
+  final List<NailGem> gems;
+
+  bool get bare => color < 0;
+
+  NailPaint copyWith({int? color, int? finish, int? pattern, List<NailGem>? gems}) => NailPaint(
+        color: color ?? this.color,
+        finish: finish ?? this.finish,
+        pattern: pattern ?? this.pattern,
+        gems: gems ?? this.gems,
+      );
+
+  factory NailPaint.fromJson(Map<String, dynamic> json) => NailPaint(
+        color: json['color'] as int,
+        finish: json['finish'] as int,
+        pattern: json['pattern'] as int,
+        gems: [for (final g in json['gems'] as List<dynamic>? ?? const []) NailGem.fromJson(g as Map<String, dynamic>)],
+      );
+
+  Map<String, dynamic> toJson() => {
+        'color': color,
+        'finish': finish,
+        'pattern': pattern,
+        'gems': [for (final g in gems) g.toJson()],
+      };
+}
+
+/// A set of nails made in the studio: choices only, never a picture and never words.
+class NailDesign {
+  const NailDesign({this.shape = 0, this.skin = 1, this.backdrop = 0, this.nails = const [NailPaint(), NailPaint(), NailPaint(), NailPaint(), NailPaint()]});
+
+  final int shape;
+  final int skin;
+  final int backdrop;
+
+  /// The thumb first.
+  final List<NailPaint> nails;
+
+  NailDesign copyWith({int? shape, int? skin, int? backdrop, List<NailPaint>? nails}) => NailDesign(
+        shape: shape ?? this.shape,
+        skin: skin ?? this.skin,
+        backdrop: backdrop ?? this.backdrop,
+        nails: nails ?? this.nails,
+      );
+
+  NailDesign withNail(int index, NailPaint nail) =>
+      copyWith(nails: [for (final (i, n) in nails.indexed) i == index ? nail : n]);
+
+  factory NailDesign.fromJson(Map<String, dynamic> json) => NailDesign(
+        shape: json['shape'] as int,
+        skin: json['skin'] as int,
+        backdrop: json['backdrop'] as int,
+        nails: [for (final n in json['nails'] as List<dynamic>) NailPaint.fromJson(n as Map<String, dynamic>)],
+      );
+
+  Map<String, dynamic> toJson() => {
+        'shape': shape,
+        'skin': skin,
+        'backdrop': backdrop,
+        'nails': [for (final n in nails) n.toJson()],
+      };
+}

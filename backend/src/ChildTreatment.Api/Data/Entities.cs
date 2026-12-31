@@ -219,6 +219,16 @@ public class ShopPlacement : IFamilyOwned
     public string Spot { get; set; } = "";
 }
 
+/// <summary>A set of nails the learner made in the studio and kept in their album: choices, as numbers.</summary>
+public class NailLook : IFamilyOwned
+{
+    public Guid Id { get; set; }
+    public Guid FamilyId { get; set; }
+    public Guid ChildId { get; set; }
+    public string Design { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
 // Stored as numbers: add new values at the end only.
 public enum SafetySource
 {

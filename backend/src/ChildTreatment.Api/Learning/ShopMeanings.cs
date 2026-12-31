@@ -31,6 +31,11 @@ public static partial class Shop
 
     private static readonly Dictionary<string, Func<Question, string>> Meanings = new()
     {
+        ["st-equation"] = q => $"{X} הוא מספר המ\"ל בכל בקבוק.",
+        ["st-rule"] = q => $"{X} הוא מספר הציפורניים.",
+        ["st-album"] = q => $"{X} הוא מספר התמונות בכל עמוד.",
+        ["st-dry"] = q => $"{X} הוא מספר הטיפות.",
+        ["st-frame"] = q => TwoSides(q, $"אם האורך הוא {X}, הרוחב הוא", "השטח הוא אורך כפול רוחב:"),
         ["unit-price"] = UnitPrice, ["vip-unit"] = UnitPrice, ["party-unit"] = UnitPrice,
         ["eq-price"] = UnitPrice, ["tw-price"] = UnitPrice,
         ["party-boxes"] = InEachBox, ["delivery-boxes"] = InEachBox, ["eq-boxes"] = InEachBox,

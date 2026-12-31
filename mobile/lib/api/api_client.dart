@@ -230,6 +230,17 @@ class ApiClient {
   Future<ShopTopics> teamTopics(String childId) async =>
       ShopTopics.fromJson(await _send('GET', '/api/children/$childId/team/topics') as Map<String, dynamic>);
 
+  /// A day in the nail studio of a beauty world: a question of the learner's class for each treat.
+  Future<ShopDay> studio(String childId) async =>
+      ShopDay.fromJson(await _send('GET', '/api/children/$childId/studio') as Map<String, dynamic>);
+
+  /// What the learner made in the studio, the newest first.
+  Future<List<NailDesign>> studioAlbum(String childId) async =>
+      _list(await _send('GET', '/api/children/$childId/studio/album'), NailDesign.fromJson);
+
+  Future<void> addToAlbum(String childId, NailDesign design) =>
+      _send('POST', '/api/children/$childId/studio/album', body: design.toJson());
+
   /// Where the things the learner earned stand in the shop.
   Future<List<PlacedThing>> shopPlaces(String childId) async =>
       _list(await _send('GET', '/api/children/$childId/shop/places'), PlacedThing.fromJson);

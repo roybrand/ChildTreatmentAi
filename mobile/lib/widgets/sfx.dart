@@ -30,6 +30,21 @@ class Sfx {
   /// The end of an episode: a short tune.
   static void fanfare() => _play([(523, 0.12), (659, 0.12), (784, 0.12), (1047, 0.3)], strong: true);
 
+  /// A nail is finished: each one a step higher, so a hand is a little tune.
+  static void nail(int index) => _play([(const [523.0, 587.0, 659.0, 784.0, 880.0][index % 5], 0.1), (const [784.0, 880.0, 988.0, 1175.0, 1319.0][index % 5], 0.22)], volume: 0.12, buzz: true);
+
+  /// The brush on a nail: hardly heard.
+  static void brush() => _play([(1200, 0.03)], volume: 0.025, wave: 'triangle');
+
+  /// A gem set in its place.
+  static void gem() => _play([(1568, 0.05), (2093, 0.05), (2637, 0.16)], volume: 0.08, buzz: true);
+
+  /// Something that was closed opens.
+  static void unlock() => _play([(523, 0.09), (659, 0.09), (784, 0.09), (1047, 0.09), (1319, 0.09), (1568, 0.4)], volume: 0.15, strong: true);
+
+  /// The camera.
+  static void shutter() => _play([(2400, 0.02), (900, 0.05), (1047, 0.12), (1568, 0.3)], volume: 0.12, buzz: true);
+
   static void _play(
     List<(double, double)> notes, {
     double volume = 0.18,

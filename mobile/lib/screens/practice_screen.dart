@@ -28,6 +28,7 @@ import '../widgets/my_place.dart';
 import 'episode_screen.dart';
 import 'gap_probe_screen.dart';
 import 'lesson_screen.dart';
+import 'nail_studio_screen.dart';
 import 'shop_screen.dart';
 import 'topic_map.dart';
 
@@ -156,6 +157,13 @@ class _PracticeScreenState extends State<PracticeScreen> {
           trail: [Crumb(Strings.tabHome, onTap: _home)],
         ),
       ),
+    );
+    await Future.wait([_loadPlace(), _loadProgress()]);
+  }
+
+  Future<void> _openStudio() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => NailStudioScreen(api: widget.api, child: widget.child, world: widget.world)),
     );
     await Future.wait([_loadPlace(), _loadProgress()]);
   }
@@ -515,6 +523,11 @@ class _PracticeScreenState extends State<PracticeScreen> {
             controller: _scroll,
             children: [
               ?widget.header,
+              // In a world of beauty the studio comes first: a game of making something by hand.
+              if (NailStudioScreen.fits(widget.world)) ...[
+                StudioDoorCard(onOpen: _openStudio),
+                const SizedBox(height: 8),
+              ],
               // The way in: the learner's own shop in their world, today's episode, and the place they build.
               // The team is a second place to run, tried in one class. It comes first in a world of ball games.
               if (_hasTeam && TeamDoorCard.sporty(widget.world)) ...[

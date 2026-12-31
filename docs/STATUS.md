@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 
 ## Phase
 
@@ -132,6 +132,12 @@ Asked for by the founder: the questions were dull and nothing pulled a learner a
     - 262 backend tests and 91 app tests, counting the pictures, pass, and the web build works. The real API was run against a temporary Postgres database. **Seen:** Claude looked at pictures. **Not checked:** a phone, a child, or a teacher. Review sheets for a teacher were updated, and one was made for the team, outside the repository
   - **Stories to act out.** Built on 2026-12-30 with no model calls: level 11 of [LEARNING_NEEDS.md](LEARNING_NEEDS.md). Two story days in the shop, equal groups and taking away, where things are moved and counted before the numbers, with help that fades. In code: `Learning/ShopStories.cs`, `QuestionBank.MakeSmall` (question ids ending in `:s`), and `games/story_game.dart`
     - 267 backend tests and 97 app tests, counting the pictures, pass. **Seen:** Claude looked at pictures. **Not checked:** a phone, a child, a special education teacher
+  - **The nail studio, a game of making in the beauty world.** Built on 2026-12-31 with no model calls, after the founder found the world unattractive and not a game. See [SHOP_NEXT.md](SHOP_NEXT.md) and [DECISIONS.md](DECISIONS.md)
+    - The learner paints five large nails with a brush that follows the finger, adds patterns and gems, chooses a backdrop, takes a picture, and keeps it in an album. Real photographs and famous paintings can be worn as polish, each with one fact
+    - Three questions of the class open the magic polishes, the gems and the photo corner. Help opens them too. Classes 3 to 9 have their own questions
+    - New table `NailLooks`, with a migration that the API applies when it starts
+    - 277 backend tests and 103 app tests, counting the pictures, pass. **Seen:** pictures of every step, and the studio running in Edge at about 57 frames a second on the work computer. **Not checked:** a phone, where it may be slower; a child; a teacher for the 21 new questions
+    - The shop itself, the team, and every other world still have the older, simpler look
   - **Next: children.** [PLAYTEST.md](PLAYTEST.md) is ready and not run. No third world before it
   - **The next levels of learning needs, one by one.** Asked for by the founder, in the order of [LEARNING_NEEDS.md](LEARNING_NEEDS.md), where each level says what was built.
     - Level 1: the supports page opens with a fixed list of things that may be true about learning, and marking one switches on the supports that fit

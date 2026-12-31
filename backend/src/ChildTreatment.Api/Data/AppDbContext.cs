@@ -32,6 +32,7 @@ public class AppDbContext(
     public DbSet<PracticeRecord> PracticeRecords => Set<PracticeRecord>();
     public DbSet<EpisodeCompletion> EpisodeCompletions => Set<EpisodeCompletion>();
     public DbSet<ShopPlacement> ShopPlacements => Set<ShopPlacement>();
+    public DbSet<NailLook> NailLooks => Set<NailLook>();
 
     // Read by the query filters below on every query, so each request sees only its own family.
     private Guid CurrentFamilyId => currentFamily.FamilyId ?? Guid.Empty;
@@ -74,6 +75,7 @@ public class AppDbContext(
         builder.Entity<PracticeRecord>().HasIndex(p => new { p.ChildId, p.SubtopicId, p.CreatedAt });
         builder.Entity<EpisodeCompletion>().HasIndex(e => e.ChildId);
         builder.Entity<ShopPlacement>().HasIndex(p => new { p.ChildId, p.Thing }).IsUnique();
+        builder.Entity<NailLook>().HasIndex(l => new { l.ChildId, l.CreatedAt });
     }
 
     // Builds: e => e.FamilyId == this.CurrentFamilyId

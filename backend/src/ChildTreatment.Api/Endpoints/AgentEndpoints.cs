@@ -314,6 +314,33 @@ public static class AgentEndpoints
                 ? Results.Ok(Shop.TeamTopicsFor(curriculum, Shop.GradeOf(profile, time.GetUtcNow())))
                 : Results.NotFound());
 
+        // A day in the nail-art studio of a beauty world: three questions of the class, each opening a treat. Made
+        // by code; no model is called.
+        child.MapGet("/studio", async (
+            Guid childId, LessonService lessons, Curriculum curriculum, AppDbContext db, TimeProvider time, CancellationToken ct) =>
+        {
+            var profile = await db.Children.FirstOrDefaultAsync(c => c.Id == childId, ct);
+            var world = await lessons.WorldAsync(childId, ct);
+            if (profile is null || world is null)
+                return Results.NotFound();
+            var now = time.GetUtcNow();
+            var records = await db.PracticeRecords.Where(r => r.ChildId == childId).ToListAsync(ct);
+            var easier = PracticeProgress.Of(records, now).Where(p => p.ComeBack).Select(p => p.SubtopicId).ToHashSet();
+            return Shop.MakeStudio(curriculum, world, Shop.GradeOf(profile, now), Random.Shared, easier) is { } day
+                ? Results.Ok(day)
+                : Results.NotFound();
+        });
+
+        // The album of what the learner made in the studio.
+        child.MapGet("/studio/album", async (Guid childId, AppDbContext db, CancellationToken ct) =>
+            await NailAlbum.GetAsync(db, childId, ct) is { } album ? Results.Ok(album) : Results.NotFound());
+
+        child.MapPost("/studio/album", async (
+            Guid childId, NailDesign design, AppDbContext db, TimeProvider time, CancellationToken ct) =>
+            !NailAlbum.IsFine(design) ? Results.BadRequest()
+            : await NailAlbum.AddAsync(db, childId, design, time.GetUtcNow(), ct) ? Results.NoContent()
+            : Results.NotFound());
+
         // Where the things the learner earned stand in the shop. Only finished days and episodes bring things.
         child.MapGet("/shop/places", async (Guid childId, AppDbContext db, CancellationToken ct) =>
             await ShopPlaces.GetAsync(db, childId, ct) is { } placed ? Results.Ok(placed) : Results.NotFound());

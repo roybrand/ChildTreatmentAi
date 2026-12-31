@@ -70,6 +70,7 @@ public static class FamilyEndpoints
                 practice = await db.PracticeRecords.OrderBy(p => p.CreatedAt).ToListAsync(),
                 episodes = await db.EpisodeCompletions.OrderBy(e => e.CreatedAt).ToListAsync(),
                 shop = await db.ShopPlacements.OrderBy(p => p.Thing).ToListAsync(),
+                nails = await db.NailLooks.OrderBy(l => l.CreatedAt).ToListAsync(),
                 safetyEvents = await db.SafetyEvents.ToListAsync(),
             });
         });

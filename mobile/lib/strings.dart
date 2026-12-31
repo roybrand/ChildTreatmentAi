@@ -462,6 +462,70 @@ class Strings {
   static const shopAnswerHint = 'כמה?';
   static const shopGive = 'זה יוצא';
   static const shopNotYet = 'יש זמן. אפשר לבדוק שוב, או לבקש עזרה 🙂';
+  // The nail studio.
+  static const studioTitle = 'סטודיו הקסם';
+  static const studioCardTitle = 'סטודיו הקסם פתוח';
+  static const studioCardBody = 'לצבוע, לקשט, לצלם ולשמור באלבום';
+  static const studioOpen = 'להיכנס לסטודיו';
+  static const studioTabs = ['צורה', 'לק', 'קסם', 'קישוטים', 'צילום'];
+  static const studioHints = [
+    'איזו צורה וגוון יד לבחור?',
+    'בוחרים בקבוק, ומעבירים את האצבע על ציפורן',
+    'לק עם סודות. נגיעה בבקבוק מגלה איך הוא עובד',
+    'בוחרים קישוט, ונוגעים במקום על הציפורן',
+    'בוחרים רקע, ומצלמים',
+  ];
+  static const studioShape = ['שקד', 'סגלגל', 'מרובע', 'בלרינה', 'מחודד'];
+  static String studioSkin(int number) => 'גוון יד $number';
+  static String studioColor(int number) => 'לק מספר $number';
+  static const studioRemover = 'מסיר לק';
+  static String studioNail(int number) => 'ציפורן $number';
+  static String studioPattern(int number) => 'דוגמה $number';
+  static const studioGems = ['יהלום', 'לב', 'כוכב', 'פנינה', 'ברקת', 'פרח', 'פרפר', 'ירח', 'אמטיסט'];
+  static const studioFinishes = [
+    'מבריק', 'נצנצים', 'כרום', 'הולוגרפי', 'עין חתול', //
+    'ורד', 'פריחת הדובדבן', 'גבישים', 'זוהר הקוטב', 'טווס', 'שיש', 'ליל כוכבים', 'הגל הגדול', 'חבצלות מים', 'חלל',
+  ];
+  static const studioFacts = [
+    '',
+    'נצנצים הם פיסות קטנטנות ושטוחות. כל פיסה מחזירה אור לכיוון אחר, ולכן הן מהבהבות כשהיד זזה.',
+    'כרום מבריק כמו מראה, כי הוא חלק מאוד והאור חוזר ממנו בצורה מסודרת.',
+    'אור לבן הוא תערובת של צבעים. לק הולוגרפי מפריד ביניהם, ורואים קשת.',
+    'בלק עין חתול יש אבקה שנמשכת למגנט. המגנט מסדר אותה לפס של אור.',
+    'תצלום של ורד אמיתי. הצבע והריח של פרחים עוזרים להם למשוך חרקים.',
+    'תצלום של פריחת הדובדבן ביפן. היא נמשכת רק שבוע או שבועיים, ורבים יוצאים לראות אותה.',
+    'תצלום של אמטיסט, קוורץ סגול. הגבישים גדלים לאט מאוד בתוך חלל בסלע.',
+    'תצלום של זוהר הקוטב. חלקיקים מהשמש פוגשים את האוויר הגבוה, והוא זוהר.',
+    'תצלום של נוצות טווס. הכחול שלהן נוצר ממבנה זעיר שמחזיר אור, ולא מצבע כחול.',
+    'שיש היה פעם אבן גיר. חום ולחץ בתוך האדמה שינו אותו.',
+    'הציור "ליל כוכבים" של וינסנט ואן גוך, משנת 1889.',
+    'ההדפס "הגל הגדול" של הוקוסאי מיפן, מלפני כמעט 200 שנה.',
+    'הציור "חבצלות מים" של קלוד מונה, משנת 1906. מונה צייר את הבריכה הזאת שוב ושוב.',
+    'צילום של טלסקופ החלל האבל. בעננים האלה של גז ואבק נולדים כוכבים.',
+  ];
+  static const studioIdeas = [
+    '💃 לנשף תחת הכוכבים', '🌊 ליום בים', '🎤 להופעה על הבמה', '🌌 למסע בחלל', '🌸 לגינה באביב', '❄️ לארמון של קרח', '🎂 ליום הולדת', '⚡ לגיבורי על', //
+  ];
+  static const studioIdea = 'רעיון להיום';
+  static const studioDice = 'הפתעה: עיצוב אקראי';
+  static const studioAlbum = 'האלבום שלי';
+  static const studioAlbumEmpty = 'כאן יופיעו התמונות מהסטודיו.';
+  static const studioTreats = ['לק הקסם', 'קופסת האבנים', 'פינת הצילום'];
+  static const studioTreatWhy = ['פותחים יחד את לק הקסם', 'פותחים יחד את קופסת האבנים', 'מדליקים יחד את פינת הצילום'];
+  static const studioLocked = 'נפתח עם שאלה, ותמיד אפשר לקבל עזרה';
+  static const studioTry = 'לפתוח';
+  static const studioSolved = 'נפתח!';
+  static const studioGotIt = 'הבנתי, פותחים!';
+  static const studioGo = 'לעיצוב!';
+  static const studioLater = 'אחר כך';
+  static const studioShoot = 'לצלם';
+  static const studioPaintFirst = 'קודם צובעים לפחות ציפורן אחת, ואז מצלמים.';
+  static const studioWow = ['איזה עיצוב! ✨', 'ממש יצירת אמנות! 🎨', 'וואו! 💖', 'מגיע לזה שער של מגזין! 📸'];
+  static const studioSaved = 'התמונה נשמרה באלבום';
+  static const studioNotSaved = 'התמונה לא נשמרה הפעם. אפשר לצלם שוב.';
+  static const studioAgain = 'עוד עיצוב';
+  static const studioKeep = 'להמשיך לעצב';
+
   static const shopHow = 'איך מחשבים את זה?';
   static String shopPaid(int shekels) => 'נכנסו לקופה $shekels שקלים!';
   static const shopHelped = 'עוד בעיה של החנות נפתרה!';

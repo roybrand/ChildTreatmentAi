@@ -75,6 +75,17 @@ The day ends with a hands-on game, like the balance and towers in episodes (`mob
 - Keep "show me" in the game, and count using it as being shown (`gotIt: false`), as the balance does.
 - App test: the game draws on a 412-pixel-wide phone with no overflow, with large text on (`Support.bigText`).
 
+## The nail studio: a game of making, in a beauty world
+
+Built on 2026-12-31. The first card on the home page when the world is about beauty (`NailStudioScreen.fits`).
+
+- **Drawn in code** in `mobile/lib/games/nail_art.dart`: the hand, 16 colours, 14 magic finishes, 8 patterns, 9 gems, 11 backdrops. An album points into these lists by number, so add to their ends only. The server accepts numbers below 64
+- **Pictures** in `mobile/assets/studio/`, with their sources in `CREDITS.md`. Only public domain or CC0, and no recognisable people
+- **The questions** are in `Learning/StudioDays.cs`, three for each class from 3 to 9: magic polish, gems, photo corner. Each has its own sum in `StudioTests.cs`
+- **The album** is `Learning/NailAlbum.cs`
+- **Every nail can be painted with one tap**, not only with the brush, and by a screen reader. With calm on, nothing moves and nothing waits
+- **To do the same for another world**, start from what the learner makes with their hands there, not from the questions
+
 ## More worlds: only after the trial
 
 The team is the second world, for grade 7 only. The next ones wait for [PLAYTEST.md](PLAYTEST.md). A world is worth building when it asks questions the shop cannot ask honestly, so these are candidates and not a plan:

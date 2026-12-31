@@ -326,6 +326,34 @@ namespace ChildTreatment.Api.Data.Migrations
                     b.ToTable("InterviewMessages");
                 });
 
+            modelBuilder.Entity("ChildTreatment.Api.Data.NailLook", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChildId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Design")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("FamilyId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FamilyId");
+
+                    b.HasIndex("ChildId", "CreatedAt");
+
+                    b.ToTable("NailLooks");
+                });
+
             modelBuilder.Entity("ChildTreatment.Api.Data.ParentLogEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -714,6 +742,15 @@ namespace ChildTreatment.Api.Data.Migrations
                 });
 
             modelBuilder.Entity("ChildTreatment.Api.Data.InterviewMessage", b =>
+                {
+                    b.HasOne("ChildTreatment.Api.Data.Family", null)
+                        .WithMany()
+                        .HasForeignKey("FamilyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ChildTreatment.Api.Data.NailLook", b =>
                 {
                     b.HasOne("ChildTreatment.Api.Data.Family", null)
                         .WithMany()

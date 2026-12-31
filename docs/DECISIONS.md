@@ -2,6 +2,18 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2026-12-31: A game to make something beautiful, in the beauty world
+
+The founder found the beauty world unattractive: symbols that wobble, and no game. The world now has a nail studio, where the learner paints, decorates and photographs a hand. It deepens a world that exists; it is not a third world, so the decision of 2026-12-30 to wait for the trial stands.
+
+**Making first, questions second:** painting is open from the first moment. Three questions of the class each open something more to make with. What was made is the reason to come back, not a score.
+
+**A treat is not a prize for being right:** talking the solution through to its end opens it too. A learner who finds the question hard ends with the same studio.
+
+**Free pictures only:** real photographs and paintings are used as polish and as backdrops, all public domain or CC0, listed in `mobile/assets/studio/CREDITS.md`. None shows a recognisable person. Each comes with one fact about how it works or who made it.
+
+**The album holds choices, not images:** numbers from short lists, checked by the server. Nothing personal can be written in it, and it is part of the family's export and deletion. It keeps the latest 60.
+
 ## 2026-12-30: Stories to act out, before more worlds
 
 For learners who learn slowly, the shop can act out a story with things to move before any numbers are written. Asked for by the founder. Built for two kinds of story only, equal groups and taking away. Details are level 11 in [LEARNING_NEEDS.md](LEARNING_NEEDS.md).

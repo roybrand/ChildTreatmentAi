@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:child_treatment/games/nail_art.dart';
+import 'package:child_treatment/screens/nail_studio_screen.dart';
 import 'package:child_treatment/api/models.dart';
 import 'package:child_treatment/games/shot_game.dart';
 import 'package:child_treatment/games/story_game.dart';
@@ -244,6 +246,7 @@ class FakeServer {
     ],
   };
   final daysDone = <String>[];
+  final album = <Map<String, dynamic>>[];
 
   /// How each request in the shop went: its sub-topic, and got it.
   final shopResults = <(String, bool)>[];
@@ -434,6 +437,33 @@ class FakeServer {
       askedTopics.add('team:${request.url.queryParameters['topic']}');
       return _json(200, teamDay);
     }
+    if (path.endsWith('/studio')) {
+      return _json(200, {
+        'id': 'studio-day',
+        'place': 'סטודיו',
+        'products': [{'emoji': '💅', 'name': ''}],
+        'customers': [
+          for (final kind in ['st-drops', 'st-gems', 'st-lights'])
+            {
+              'kind': kind,
+              'asker': 'helper',
+              'face': '👩',
+              'says': 'ממלאים 3 בקבוקים, ובכל בקבוק 7 כפיות נצנצים. כמה ביחד?',
+              'subtopicId': 'g3-times',
+              'question': {'id': 'shop-$kind:1', 'text': 'חשבו.', 'math': '3·7', 'options': ['20', '21', '22']},
+              'product': {'emoji': '💅', 'name': ''},
+              'thanks': '',
+            },
+        ],
+      });
+    }
+    if (path.endsWith('/studio/album')) {
+      if (request.method == 'POST') {
+        album.insert(0, body!);
+        return _json(204, null);
+      }
+      return _json(200, album);
+    }
     if (path.endsWith('/shop/places')) {
       if (request.method == 'PUT') {
         places = [for (final p in jsonDecode(request.body) as List) p as Map<String, dynamic>];
@@ -444,7 +474,7 @@ class FakeServer {
           places.where((p) => p['thing'] == i).firstOrNull ?? {'thing': i, 'spot': i < 4 ? 'counter' : 'cupboard'},
       ]);
     }
-    if (path.endsWith('/episode/shop-day/done') || path.endsWith('/episode/team-day/done')) {
+    if (path.endsWith('/episode/shop-day/done') || path.endsWith('/episode/team-day/done') || path.endsWith('/episode/studio-day/done')) {
       daysDone.add(path.split('/')[5]);
       built++;
       return _json(200, {'built': built});
@@ -459,7 +489,7 @@ class FakeServer {
       const right = {'shop-buy:1:e': '21', 'shop-q:2': '16', 'shop-gift-lid:1': '15', 'shop-gift-box:1': '52', 'shop-shot:1': '125'};
       // A story's id says its answer: only this server is so careless.
       final id = body['questionId'] as String;
-      final answer = id.startsWith('shop-story:') ? id.split(':')[2] : right[id]!;
+      final answer = id.startsWith('shop-story:') ? id.split(':')[2] : id.startsWith('shop-st-') ? '21' : right[id]!;
       return _json(200, {
         'same': body['answer'] == answer,
         'answer': answer,
@@ -2766,6 +2796,7 @@ void main() {
     expect(find.textContaining(Strings.wordsTitle), findsOneWidget);
     expect(find.text(Strings.wordsLater), findsNWidgets(2));
 
+    await tester.ensureVisible(find.byKey(const ValueKey('words-1')));
     await tester.tap(find.byKey(const ValueKey('words-1')));
     await tester.pumpAndSettle();
     // A person of the world asks, by name. A word question is not a situation in the shop, so no role is said.
@@ -2998,6 +3029,208 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text(Strings.idleSignedOut), findsOneWidget);
+  });
+
+  /// Opens the studio from the home page of a beauty world.
+  Future<FakeServer> openStudio(WidgetTester tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    final server = await pumpApp(tester, ready: true, coaching: false);
+    await tester.ensureVisible(find.byKey(const ValueKey('studio-open')));
+    await tester.tap(find.byKey(const ValueKey('studio-open')));
+    await tester.pumpAndSettle();
+    return server;
+  }
+
+  Finder key(String name) => find.byKey(ValueKey(name));
+  NailDesign shown(WidgetTester tester) => tester
+      .widgetList<CustomPaint>(find.descendant(of: key('studio-hand'), matching: find.byType(CustomPaint)))
+      .map((p) => p.painter)
+      .whereType<NailsPainter>()
+      .single
+      .design;
+
+  testWidgets('a nail is painted by the brush, and by one tap', (tester) async {
+    await openStudio(tester);
+    expect(shown(tester).nails.every((n) => n.bare), isTrue);
+
+    // A tap paints the whole nail.
+    await tester.tapAt(tester.getCenter(key('nail-1')));
+    await tester.pumpAndSettle();
+    expect(shown(tester).nails[1].color, 1);
+
+    // A short touch of the brush is not a whole nail yet; going over it is.
+    await tester.tap(key('color-9'));
+    await tester.pumpAndSettle();
+    final nail = tester.getRect(key('nail-2'));
+    final brush = await tester.startGesture(nail.topCenter + const Offset(-10, 8));
+    await brush.moveBy(const Offset(0, 20));
+    await tester.pumpAndSettle();
+    expect(shown(tester).nails[2].bare, isTrue);
+    for (final x in [-10.0, 2.0, 12.0]) {
+      for (var y = 8.0; y < nail.height; y += 12) {
+        await brush.moveTo(nail.topCenter + Offset(x, y));
+      }
+    }
+    await brush.up();
+    await tester.pumpAndSettle();
+    expect(shown(tester).nails[2].color, 9);
+    expect(shown(tester).nails[1].color, 1);
+
+    // The remover takes it off.
+    await tester.ensureVisible(key('color--1'));
+    await tester.tap(key('color--1'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getCenter(key('nail-2')));
+    await tester.pumpAndSettle();
+    expect(shown(tester).nails[2].bare, isTrue);
+  });
+
+  testWidgets('questions open the treats, and a picture is kept in the album', (tester) async {
+    final server = await openStudio(tester);
+
+    // A wrong answer is met with a hint; the treat waits.
+    await tester.tap(key('studio-tab-magic'));
+    await tester.pumpAndSettle();
+    expect(key('studio-question'), findsOneWidget);
+    await tester.enterText(key('studio-answer'), '10');
+    await tester.tap(key('studio-try'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('נראה שהמספרים חוברו'), findsOneWidget);
+    expect(key('studio-go'), findsNothing);
+    expect(find.text('21'), findsNothing);
+    await tester.enterText(key('studio-answer'), '21');
+    await tester.tap(key('studio-try'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('studio-go'));
+    await tester.pumpAndSettle();
+    expect(server.shopResults, [('g3-times', true)]);
+
+    // The magic polish tells how it works, and paints.
+    await tester.tap(key('finish-3'));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.studioFacts[3]), findsOneWidget);
+    await tester.tapAt(tester.getCenter(key('nail-3')));
+    await tester.pumpAndSettle();
+    expect(shown(tester).nails[3].finish, 3);
+
+    // Talking the solution through opens a treat too, and is written down as shown.
+    await tester.tap(key('studio-tab-gems'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(key('studio-how'));
+    await tester.tap(key('studio-how'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(key('studio-got-it'));
+    await tester.tap(key('studio-got-it'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('studio-go'));
+    await tester.pumpAndSettle();
+    expect(server.shopResults, [('g3-times', true), ('g3-times', false)]);
+
+    // A gem is set where the nail was touched, and a second touch takes it off.
+    await tester.tap(key('gem-6'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getCenter(key('nail-3')));
+    await tester.pumpAndSettle();
+    expect(shown(tester).nails[3].gems.single.kind, 6);
+    await tester.tapAt(tester.getCenter(key('nail-3')));
+    await tester.pumpAndSettle();
+    expect(shown(tester).nails[3].gems, isEmpty);
+    await tester.ensureVisible(key('pattern-1'));
+    await tester.tap(key('pattern-1'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getCenter(key('nail-3')));
+    await tester.pumpAndSettle();
+    expect(shown(tester).nails[3].pattern, 1);
+
+    // A question can wait.
+    await tester.tap(key('studio-tab-photo'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('studio-later'));
+    await tester.pumpAndSettle();
+    expect(key('studio-shoot'), findsNothing);
+    await tester.tap(key('studio-tab-photo'));
+    await tester.pumpAndSettle();
+    await tester.enterText(key('studio-answer'), '21');
+    await tester.tap(key('studio-try'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('studio-go'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(key('backdrop-4'));
+    await tester.tap(key('backdrop-4'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(key('studio-shoot'));
+    await tester.tap(key('studio-shoot'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(Strings.studioSaved), findsOneWidget);
+    expect(server.album.single['backdrop'], 4);
+    expect((server.album.single['nails'] as List)[3], {'color': 1, 'finish': 3, 'pattern': 1, 'gems': <dynamic>[]});
+    expect(server.daysDone, ['studio-day']);
+
+    // Another look: the treats stay open, and the day is not done twice.
+    await tester.ensureVisible(key('studio-again'));
+    await tester.tap(key('studio-again'));
+    await tester.pumpAndSettle();
+    expect(shown(tester).nails.every((n) => n.bare), isTrue);
+    await tester.tap(key('studio-dice'));
+    await tester.pumpAndSettle();
+    expect(shown(tester).nails.any((n) => n.bare), isFalse);
+    await tester.tap(key('studio-tab-photo'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('studio-shoot'));
+    await tester.pumpAndSettle();
+    expect(server.daysDone, ['studio-day']);
+    await tester.ensureVisible(key('studio-to-album'));
+    await tester.tap(key('studio-to-album'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Polaroid), findsNWidgets(2));
+  });
+
+  testWidgets('the studio fits larger text, a still screen, and answers to choose from', (tester) async {
+    addTearDown(() => Support.current.value = {});
+    await openStudio(tester);
+    Support.current.value = {'big-text', 'calm', 'choose-answers'};
+    await tester.pumpAndSettle();
+    await tester.tap(key('studio-tab-magic'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(key('studio-option-21'));
+    await tester.tap(key('studio-option-21'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(key('studio-go'));
+    await tester.tap(key('studio-go'));
+    await tester.pumpAndSettle();
+    expect(key('finish-1'), findsOneWidget);
+    // Whoever does not touch the picture can still paint every nail.
+    final handle = tester.ensureSemantics();
+    tester.semantics.tap(find.semantics.byLabel(Strings.studioNail(5)));
+    await tester.pumpAndSettle();
+    expect(shown(tester).nails[4].finish, 1);
+    handle.dispose();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('while things move, the polish spreads and dries', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    await pumpApp(tester, ready: true, coaching: false);
+    await tester.ensureVisible(key('studio-open'));
+    Scene.animate = true;
+    addTearDown(() => Scene.animate = false);
+    await tester.tap(key('studio-open'));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await tester.tapAt(tester.getCenter(key('nail-0')));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(shown(tester).nails[0].bare, isTrue);
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    expect(shown(tester).nails[0].color, 1);
+    Scene.animate = false;
+    await tester.pumpWidget(const SizedBox());
   });
 }
 
