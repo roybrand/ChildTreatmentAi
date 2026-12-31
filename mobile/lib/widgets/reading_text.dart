@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../games/help_ladder.dart';
 import '../learning/glossary.dart';
 import '../strings.dart';
 import 'read_aloud_button.dart';
@@ -121,7 +122,7 @@ Future<void> showMeaning(BuildContext context, GlossaryEntry entry) => showModal
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(entry.emoji, style: const TextStyle(fontSize: 44), textAlign: TextAlign.center),
+                Center(child: ExcludeSemantics(child: WordPicture(entry))),
                 const SizedBox(height: 4),
                 Text(entry.term, key: const ValueKey('meaning-term'), style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
                 const SizedBox(height: 12),

@@ -44,6 +44,10 @@ public static class AgentEndpoints
             return check is null ? Results.NotFound() : Results.Ok(check);
         });
 
+        // Another kind of help, for after a solution that did not make it clear. Made by code; no model is called.
+        learning.MapGet("/practice/help/{questionId}", (string questionId, Curriculum curriculum) =>
+            curriculum.Help(questionId, Random.Shared) is { } help ? Results.Ok(help) : Results.NotFound());
+
         var child = app.MapGroup("/api/children/{childId:guid}").RequireAuthorization().RequireFamily();
 
         var coaching = child.MapGroup("").RequireFamilyCoaching();
@@ -380,7 +384,7 @@ public static class AgentEndpoints
         // What is learned inside the arena, the studio and the lab: an explanation, and rounds that are answered by playing.
         // Made by code from the question generators and the words already written; no model is called.
         child.MapGet("/play/{game}", async (
-            Guid childId, string game, string? subject, string? not, LessonService lessons, Curriculum curriculum, AppDbContext db,
+            Guid childId, string game, string? subject, string? not, string? before, LessonService lessons, Curriculum curriculum, AppDbContext db,
             TimeProvider time, CancellationToken ct) =>
         {
             var profile = await db.Children.FirstOrDefaultAsync(c => c.Id == childId, ct);
@@ -392,7 +396,7 @@ public static class AgentEndpoints
             var easier = PracticeProgress.Of(records, now).Where(p => p.ComeBack).Select(p => p.SubtopicId).ToHashSet();
             var stored = await lessons.StoredGuideAsync(childId, ct);
             return PlaySets.Make(curriculum, stored?.Guide ?? WorldGuide.Default, game, subject ?? PlaySets.Math,
-                    Shop.GradeOf(profile, now), Random.Shared, easier, not, await lessons.OpenCircleAsync(childId, ct)) is { } set
+                    Shop.GradeOf(profile, now), Random.Shared, easier, not, await lessons.OpenCircleAsync(childId, ct), before) is { } set
                 ? Results.Ok(set)
                 : Results.NotFound();
         });

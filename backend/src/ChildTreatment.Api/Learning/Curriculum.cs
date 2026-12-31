@@ -133,17 +133,8 @@ public sealed class Curriculum
     /// <returns>Null when the question id is not one this curriculum handed out.</returns>
     public PracticeCheck? Check(string questionId, string? answer)
     {
-        var parts = questionId.Split(':');
-        var easy = parts.Length == 3 && parts[2] == "e";
-        var small = parts.Length == 3 && parts[2] == "s";
-        if ((parts.Length != 2 && !easy && !small) || !int.TryParse(parts[1], out var seed) ||
-            !_subtopics.TryGetValue(parts[0], out var subtopic) || subtopic.Generator is null ||
-            (small && !QuestionBank.HasSmall(subtopic.Generator)))
+        if (Rebuild(questionId) is not var (_, question))
             return null;
-
-        var question = small
-            ? QuestionBank.MakeSmall(subtopic.Generator, seed)
-            : QuestionBank.Make(subtopic.Generator, seed, easy: easy);
         // Asked for the number before x, "4x" says the same as "4".
         if (question.OfX && answer?.Trim() is { Length: > 1 } text && text[^1] is 'x' or 'X')
             answer = answer!.Trim()[..^1].TrimEnd(' ', '·', '*');
@@ -152,5 +143,38 @@ public sealed class Curriculum
         // A wrong answer that one known mistake leads to gets a hint about that mistake. Any other gets none.
         var hint = read && !same ? question.Slips?.FirstOrDefault(s => s.Wrong == given)?.Hint : null;
         return new PracticeCheck(same, question.Answer.ToString(), question.Steps, question.Visual, question.More, hint);
+    }
+
+    /// <summary>Help for a learner who read the solution of a question and still does not see it.</summary>
+    /// <returns>Null when the question id is not one this curriculum handed out, or the question is in English.</returns>
+    public Help? Help(string questionId, Random random)
+    {
+        if (Rebuild(questionId) is not var (generator, question) || !HelpBank.Generators.Contains(generator))
+            return null;
+        var id = questionId.Split(':')[0];
+        var small = questionId.EndsWith(":s", StringComparison.Ordinal);
+        var (move, step) = HelpBank.For(generator, question);
+        // A similar question, with gentle numbers. It is not the one that was just explained.
+        PracticeQuestion similar;
+        var tries = 0;
+        do
+            similar = Make(id, random.Next(), easy: !small, small: small)!.Value.Handed;
+        while (similar.Text == question.Ask.Text && similar.Math == question.Ask.Math && question.Choices is null && ++tries < 20);
+        return new Help(question.Ask, move, question.More, step, similar);
+    }
+
+    /// <summary>The question an id was given to, made again from its seed.</summary>
+    private (string Generator, Question Question)? Rebuild(string questionId)
+    {
+        var parts = questionId.Split(':');
+        var easy = parts.Length == 3 && parts[2] == "e";
+        var small = parts.Length == 3 && parts[2] == "s";
+        if ((parts.Length != 2 && !easy && !small) || !int.TryParse(parts[1], out var seed) ||
+            !_subtopics.TryGetValue(parts[0], out var subtopic) || subtopic.Generator is null ||
+            (small && !QuestionBank.HasSmall(subtopic.Generator)))
+            return null;
+        return (subtopic.Generator, small
+            ? QuestionBank.MakeSmall(subtopic.Generator, seed)
+            : QuestionBank.Make(subtopic.Generator, seed, easy: easy));
     }
 }

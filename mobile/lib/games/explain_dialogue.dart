@@ -36,6 +36,7 @@ class ExplainDialogue extends StatelessWidget {
     required this.helper,
     this.picture,
     this.english = false,
+    this.onStuck,
   });
 
   final List<MathLine> steps;
@@ -53,6 +54,9 @@ class ExplainDialogue extends StatelessWidget {
   /// A picture of the problem, shown after the first step, which says what it is a picture of.
   final Widget? picture;
   final bool english;
+
+  /// Opens other kinds of help, when there are any. It is offered all along, and saying it is as welcome as asking.
+  final VoidCallback? onStuck;
 
   bool get _done => revealed >= steps.length;
 
@@ -108,14 +112,13 @@ class ExplainDialogue extends StatelessWidget {
           after: answerAfter,
           text: Strings.practiceTheAnswer(answer),
           strong: true,
-        ))
-        ..add(_Line(
-          key: const ValueKey('clear'),
-          voice: asker,
-          after: answerAfter * 2,
-          text: Strings.explainClear,
-          asks: true,
         ));
+      // The conversation does not end by declaring that all is clear, since for the one who reads it may not be.
+      if (onStuck != null) {
+        beats
+          ..add(_Line(key: const ValueKey('still'), voice: asker, after: answerAfter * 2, text: Strings.explainStill, asks: true))
+          ..add(_Line(key: const ValueKey('still-answer'), voice: helper, after: answerAfter * 3, text: Strings.explainStillAnswer));
+      }
     }
 
     return Column(
@@ -129,6 +132,18 @@ class ExplainDialogue extends StatelessWidget {
               onPressed: onNext,
               icon: const Icon(Icons.forum_outlined),
               label: const Text(Strings.practiceNextStep),
+            ),
+          ),
+        if (onStuck != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Center(
+              child: OutlinedButton.icon(
+                key: const ValueKey('explain-stuck'),
+                onPressed: onStuck,
+                icon: const Text('🤔', style: TextStyle(fontSize: 18)),
+                label: const Text(Strings.helpStuck),
+              ),
             ),
           ),
         Center(

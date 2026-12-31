@@ -16,6 +16,7 @@ import '../widgets/supports.dart';
 import '../games/answer_choices.dart';
 import '../games/balance_game.dart';
 import '../games/explain_dialogue.dart';
+import '../games/help_ladder.dart';
 import '../games/towers_game.dart';
 import '../games/motion.dart';
 import '../games/shop_stage.dart';
@@ -1146,7 +1147,6 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
   int _index = 0;
   PracticeCheck? _check;
   bool _showSteps = false;
-  bool _showMore = false;
   bool _busy = false;
 
   // Questions in a row that were not got on their own. After two, a pause is offered once.
@@ -1245,7 +1245,6 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
     _answer.clear();
     _check = null;
     _showSteps = false;
-    _showMore = false;
     _revealed = 1;
     _gameShown = false;
   }
@@ -1746,47 +1745,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                         helper: helper,
                         english: _english,
                         picture: check.visual == null ? null : SolutionPicture(visual: check.visual!, world: world),
-                      ),
-                    ),
-                  ),
-                // The first explanation does not reach everyone. A second one tells it another way,
-                // and after that the learner is told plainly that moving on is fine.
-                if (_showSteps && check != null && check.more.isNotEmpty && !_showMore && _revealed >= check.steps.length)
-                  TextButton.icon(
-                    onPressed: () => setState(() => _showMore = true),
-                    icon: const Icon(Icons.alt_route),
-                    label: const Text(Strings.practiceAnotherWay),
-                  ),
-                if (_showMore && check != null)
-                  Card(
-                    color: scheme.surfaceContainerHigh,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            Strings.practiceAnotherWayTitle,
-                            style: theme.textTheme.titleMedium?.copyWith(color: scheme.primary),
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 10),
-                          for (final step in check.more) ...[
-                            Text(
-                              step.text,
-                              style: theme.textTheme.bodyLarge?.copyWith(height: 1.5),
-                              textAlign: TextAlign.center,
-                            ),
-                            if (step.math != null) ...[const SizedBox(height: 6), _Board(step.math!, write: true)],
-                            const SizedBox(height: 10),
-                          ],
-                          Text(
-                            Strings.practiceComeBack,
-                            style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
+                        onStuck: hasHelp(question.id) ? () => showHelp(context, api: widget.api, questionId: question.id) : null,
                       ),
                     ),
                   ),
@@ -1831,13 +1790,10 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
 
 /// Mathematics on a board: written left to right, large, on its own lit panel.
 class _Board extends StatelessWidget {
-  const _Board(this.math, {this.large = false, this.write = false});
+  const _Board(this.math, {this.large = false});
 
   final String math;
   final bool large;
-
-  /// Written out as it appears, as if worked out on a board in front of the learner.
-  final bool write;
 
   @override
   Widget build(BuildContext context) {
@@ -1852,9 +1808,7 @@ class _Board extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
-      child: write
-          ? WriteOnText(math, style: style)
-          : Text(math, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: style),
+      child: Text(math, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: style),
     );
   }
 }

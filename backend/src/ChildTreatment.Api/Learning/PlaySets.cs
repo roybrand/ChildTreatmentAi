@@ -14,14 +14,18 @@ public sealed record PlayTarget(int Nail, IReadOnlyList<int> Colors, string Hint
 /// and the other answers are the known mistakes. Without them it is a recipe to read in English.</param>
 /// <param name="Most">In the lab: how much the glass holds.</param>
 /// <param name="Hint">In the lab: what helps with an amount that no known mistake explains.</param>
+/// <param name="HelpId">The question to ask help about. In the lab it is another question on the same idea, since a recipe is
+/// not a question of the bank. Null in English.</param>
 public sealed record PlayRound(
     string Text, string? Math, IReadOnlyList<PlayAnswer> Answers, IReadOnlyList<Line> Steps, Visual? Visual = null,
-    IReadOnlyList<PlayTarget>? Targets = null, IReadOnlyList<PlayPour>? Pours = null, int? Most = null, string? Hint = null);
+    IReadOnlyList<PlayTarget>? Targets = null, IReadOnlyList<PlayPour>? Pours = null, int? Most = null, string? Hint = null,
+    string? HelpId = null);
 
 /// <summary>What is shown before the playing starts: one worked example, or the words that will be used.</summary>
 /// <param name="Words">True when each step is a word: its meaning, and the English.</param>
 public sealed record PlayTeach(
-    string Text, string? Math, IReadOnlyList<Line> Steps, Visual? Visual = null, bool Words = false, string? Answer = null);
+    string Text, string? Math, IReadOnlyList<Line> Steps, Visual? Visual = null, bool Words = false, string? Answer = null,
+    string? HelpId = null);
 
 /// <summary>A set of rounds on one sub-topic: an explanation, and then rounds that use it.</summary>
 /// <param name="SubtopicId">Where the rounds are recorded. Null when they belong to no sub-topic.</param>
@@ -66,13 +70,15 @@ public static class PlaySets
 
     /// <param name="easier">Sub-topics worth coming back to. They are chosen more often, with smaller numbers.</param>
     /// <param name="not">The sub-topic that was just played, so that another one comes.</param>
+    /// <param name="before">A sub-topic that is still too hard: the set is on one it builds on, when there is one to play,
+    /// and its numbers are small either way.</param>
     /// <param name="openCircle">How many circles of the world's words are open to this learner.</param>
     /// <returns>Null when there is no such game or subject, or the class has nothing for it.</returns>
     public static PlaySet? Make(
         Curriculum curriculum, WorldGuide guide, string game, string subject, int grade, Random random,
-        IReadOnlySet<string>? easier = null, string? not = null, int openCircle = 1) => (game, subject) switch
+        IReadOnlySet<string>? easier = null, string? not = null, int openCircle = 1, string? before = null) => (game, subject) switch
     {
-        (Arena or Studio or Lab, Math) => FromClass(curriculum, game, subject, grade, random, easier, not),
+        (Arena or Studio or Lab, Math) => FromClass(curriculum, game, subject, grade, random, easier, not ?? before, Under(curriculum, game, before), before is not null),
         // Grammar is taught from grade 5. Words are for every class.
         (Arena, English) => (random.Next(2) == 0 ? FromClass(curriculum, game, subject, grade, random, easier, not) : null)
                             ?? Words(guide, random.Next(1, System.Math.Clamp(openCircle, 1, WorldGuide.Circles) + 1), random),
@@ -90,8 +96,27 @@ public static class PlaySets
             .Where(s => Take(curriculum, game, s.Id, Rounds, false, new Random(1), []).Count == Rounds)
             .Select(s => s.Id).ToList();
 
+    /// <summary>The nearest sub-topic that <paramref name="topic"/> builds on and that this game can ask.</summary>
+    private static string? Under(Curriculum curriculum, string game, string? topic)
+    {
+        if (topic is null)
+            return null;
+        var next = new Queue<string>(curriculum.Requires(topic));
+        var seen = new HashSet<string>();
+        while (next.TryDequeue(out var id))
+        {
+            if (!seen.Add(id))
+                continue;
+            if (curriculum.HasQuestions(id) && Take(curriculum, game, id, Rounds, false, new Random(1), []).Count == Rounds)
+                return id;
+            foreach (var under in curriculum.Requires(id))
+                next.Enqueue(under);
+        }
+        return null;
+    }
+
     private static PlaySet? FromClass(
-        Curriculum curriculum, string game, string subject, int grade, Random random, IReadOnlySet<string>? easier, string? not)
+        Curriculum curriculum, string game, string subject, int grade, Random random, IReadOnlySet<string>? easier, string? not, string? chosen = null, bool gently = false)
     {
         var all = Playable(curriculum, game, subject, grade);
         if (all.Count == 0)
@@ -101,8 +126,8 @@ public static class PlaySets
             other = [.. all];
         List<string> again = [.. other.Where(id => easier?.Contains(id) ?? false)];
         var from = again.Count > 0 && random.Next(2) == 0 ? again : other;
-        var id = from[random.Next(from.Count)];
-        var gentle = easier?.Contains(id) ?? false;
+        var id = chosen ?? from[random.Next(from.Count)];
+        var gentle = gently || (easier?.Contains(id) ?? false);
 
         // The example is not asked again in the rounds.
         var seen = new HashSet<string>();
@@ -118,7 +143,7 @@ public static class PlaySets
         var easy = subject == Math ? Take(curriculum, game, id, EasierRounds, true, random, seen) : [];
         var first = example[0];
         return new PlaySet(subject, id, curriculum.Find(id)!.Title, new PlayTeach(first.Text, first.Math, first.Steps, first.Visual,
-            Answer: first.Answers.Single(a => a.Right).Text), rounds, easy);
+            Answer: first.Answers.Single(a => a.Right).Text, HelpId: first.HelpId), rounds, easy);
     }
 
     private static List<PlayRound> Take(Curriculum curriculum, string game, string id, int count, bool easy, Random random, HashSet<string> seen)
@@ -130,14 +155,14 @@ public static class PlaySets
             {
                 // One ingredient after another, and not the same one twice.
                 if (LabRecipes.Make(id, random, easy) is { } recipe && recipe.Pours![0].Item != rounds.LastOrDefault()?.Pours![0].Item && seen.Add(recipe.Text + recipe.Math))
-                    rounds.Add(recipe);
+                    rounds.Add(recipe with { HelpId = curriculum.Make(id, random.Next(), easy: true)?.Handed.Id });
                 continue;
             }
-            var (_, made) = curriculum.Make(id, random.Next(), easy: easy)!.Value;
+            var (handed, made) = curriculum.Make(id, random.Next(), easy: easy)!.Value;
             var round = game == Arena ? InTheGoal(made, random) : OnTheHand(made);
             // Two fractions to compare are asked in the same words, and only the answers tell the questions apart.
             if (round is not null && seen.Add(round.Text + round.Math + (made.Choices is null ? "" : string.Join('|', made.Choices))))
-                rounds.Add(round);
+                rounds.Add(HelpBank.Generators.Contains(curriculum.Find(id)!.Generator!) ? round with { HelpId = handed.Id } : round);
         }
         return rounds;
     }

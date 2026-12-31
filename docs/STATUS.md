@@ -152,6 +152,12 @@ Asked for by the founder: the questions were dull and nothing pulled a learner a
     - The learner works out the amount of each ingredient, measures it in a glass, mixes colours, stirs, and makes a polish, a cream, a bubble bath or a perfume. The polish paints nails in the studio, and the others can be tried too. In English the recipe is read
     - Recipes for 26 sub-topics, some in every class from 3 to 9. What is made is kept in a new table, `LabCreations`
     - 334 backend tests and 117 app tests, counting the pictures, pass. The real API was run on a temporary database for every class. The heaviest moment runs at about 59 frames a second in Edge on the work computer. **Not checked:** a phone; the sounds, by ear; a child; a teacher for the new recipes and their English
+  - **"I still don't get it", in every explanation of mathematics.** Built on 2026-12-31 with no model calls, after the founder could not follow the explanation of a parabola's vertex. See [DECISIONS.md](DECISIONS.md)
+    - Four kinds of help: the words, a picture to move, a smaller question, a similar question. Then something easier. All 50 kinds of mathematics questions, grades 3 to 9, in the arena, the studio, the lab, the shop and the practice page
+    - The server makes it (`Learning/HelpBank.cs`, `GET /api/practice/help/{questionId}`), the app draws it (`games/help_pictures.dart`, `games/help_ladder.dart`). 30 words were added to the glossary
+    - 401 backend tests and 127 app tests pass, and the web build works. The tests work out every sum in the help again, for 120 questions of each topic. The real API was run on a temporary database for grades 3 to 9
+    - **Seen:** Claude looked at a picture of every topic. That found scales leaning the wrong way, now fixed
+    - **Not checked:** a phone in the hand, a mathematics teacher reading the Hebrew, and above all a child who did not understand. English has no such help. Questions to act out in the shop have only the words and a similar question
   - **Next: children.** [PLAYTEST.md](PLAYTEST.md) is ready and not run. No third world before it
   - **The next levels of learning needs, one by one.** Asked for by the founder, in the order of [LEARNING_NEEDS.md](LEARNING_NEEDS.md), where each level says what was built.
     - Level 1: the supports page opens with a fixed list of things that may be true about learning, and marking one switches on the supports that fit

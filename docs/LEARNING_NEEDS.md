@@ -16,6 +16,7 @@ These are the teaching practices with the best evidence for learners who struggl
 | Explicit, step-by-step teaching | Show each step, one at a time, and say why | The two-person conversation, one step per tap, each line written out |
 | Worked examples before practice | See it solved before trying alone | "Show me" plays the moves; the answer stays the learner's to give |
 | Low load on memory | Keep what is needed in view | The question stays on screen; the equation changes with each move |
+| More than one way in | When an explanation does not land, change the kind of help, not the volume | "עדיין לא הבנתי" in every explanation of mathematics: words, a picture to move, a smaller question, a similar one |
 | Errors as information | No red marks, no score | "Not yet", an easier question after a miss, "not clear to me yet" |
 | Rebuild from the gap | Go back to the first skill that did not hold | "Where do I start?" |
 | No time pressure | Thinking is not a race | No timers, nothing measured in seconds |

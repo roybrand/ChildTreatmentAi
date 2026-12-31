@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:child_treatment/games/help_ladder.dart';
 import 'package:child_treatment/games/lab_art.dart';
 import 'package:child_treatment/games/nail_art.dart';
 import 'package:child_treatment/games/sport_art.dart';
@@ -541,6 +542,9 @@ class FakeServer {
     }
     if (path.contains('/play/') && plays != null) {
       askedPlays.add('${path.split('/').last}:${request.url.queryParameters['subject']}:${request.url.queryParameters['not']}');
+      if (request.url.queryParameters['before'] case final before?) {
+        askedPlays.add('before:$before');
+      }
       return _json(200, plays![request.url.queryParameters['subject']]);
     }
     if (path.endsWith('/studio') || path.endsWith('/arena')) {
@@ -624,6 +628,23 @@ class FakeServer {
       const right = {'ep-balance:1:e': '4', 'ep-towers:1:e': '4', 'ep-notebook:1:e': '2'};
       final answer = right[body['questionId']]!;
       return _json(200, {'same': body['answer'] == answer, 'answer': answer, 'steps': <dynamic>[]});
+    }
+    if (path.startsWith('/api/practice/help/')) {
+      return _json(200, {
+        'ask': {'text': 'חשבו.', 'math': '3·7'},
+        'try': {
+          'kind': 'grid',
+          'numbers': [3],
+          'task': 'הוסיפו שורות עד שיהיו 2.',
+          'found': 'שתי שורות של 3 הן 6.',
+          'start': 0,
+          'goal': 2,
+          'frames': [for (var i = 0; i < 4; i++) {'math': '3·$i = ${3 * i}', 'say': 'שורות: $i.'}],
+        },
+        'more': null,
+        'small': {'text': 'כמה יש בשתי שורות?', 'math': null, 'answer': '6', 'options': ['5', '6', '7'], 'why': {'text': 'פעמיים אותה שורה.', 'math': '3 + 3 = 6'}},
+        'similar': {'id': 'g3-times:9:e', 'text': 'חשבו.', 'math': '3·1', 'options': ['2', '3', '4']},
+      });
     }
     if (path == '/api/practice/check') {
       return _json(200, {
@@ -1016,15 +1037,7 @@ void main() {
     expect(find.text('2·x = 6'), findsOneWidget);
     expect(find.text(Strings.practiceTheAnswer('3')), findsOneWidget);
 
-    // A second explanation is one tap away, and it ends by saying that moving on is fine.
-    await tester.dragUntilVisible(find.text(Strings.practiceAnotherWay), find.byType(ListView), const Offset(0, -200));
-    await tester.ensureVisible(find.text(Strings.practiceAnotherWay));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(Strings.practiceAnotherWay));
-    await tester.pumpAndSettle();
-    expect(find.text('2·3 + 1 = 7'), findsOneWidget);
     await tester.dragUntilVisible(find.text(Strings.practiceNextQuestion), find.byType(ListView), const Offset(0, -200));
-    expect(find.text(Strings.practiceComeBack), findsOneWidget);
     await tester.ensureVisible(find.text(Strings.practiceNextQuestion));
     await tester.pumpAndSettle();
 
@@ -2550,10 +2563,10 @@ void main() {
     expect(find.text('x = 3'), findsOneWidget);
     expect(find.text(Strings.practiceNextStep), findsNothing);
     expect(find.text(Strings.practiceTheAnswer('3')), findsOneWidget);
-    // It is told as a conversation: someone asks how to start and what comes next, and is glad at the end.
+    // It is told as a conversation: someone asks how to start and what comes next. It does not end by saying that all is clear.
     expect(find.text(Strings.explainAskFirst), findsOneWidget);
     expect(find.text(Strings.explainAskMore[0]), findsOneWidget);
-    expect(find.text(Strings.explainClear), findsOneWidget);
+    expect(find.textContaining('עכשיו זה ברור'), findsNothing);
   });
 
   testWidgets('the mean can be answered at once, and the right number levels the days to show why', (tester) async {
@@ -3418,6 +3431,96 @@ void main() {
     await tester.tapAt(tester.getCenter(key('aim-0')) + const Offset(70, 0));
     await tester.pumpAndSettle();
     expect(said(tester), Strings.arenaRim);
+  });
+
+  testWidgets('a learner who still does not see it gets another kind of help each time, and then something easier', (tester) async {
+    addTearDown(() => plays = null);
+    askedPlays.clear();
+    final set = jsonDecode(jsonEncode(timesSet())) as Map<String, dynamic>;
+    (set['teach'] as Map<String, dynamic>)['helpId'] = 'g3-times:1:e';
+    plays = {'math': set, 'english': timesSet()};
+    final server = await openArena(tester);
+    expect(find.textContaining('עכשיו זה ברור'), findsNothing);
+
+    // First the words, each in a plain sentence.
+    await press(tester, 'explain-stuck');
+    expect(key('help'), findsOneWidget);
+    expect(key('help-word-0'), findsOneWidget);
+
+    // Then something to move. What was found is said when the learner stops there.
+    await press(tester, 'help-still');
+    expect(tester.widget<Text>(key('help-say')).data, 'שורות: 0.');
+    await press(tester, 'help-forward');
+    expect(key('help-found'), findsNothing);
+    await press(tester, 'help-forward');
+    expect(find.text('3·2 = 6'), findsOneWidget);
+    expect(key('help-found'), findsOneWidget);
+    // Dragging on the picture moves it as well.
+    await tester.drag(key('help-picture'), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(key('help-say')).data, isNot('שורות: 2.'));
+
+    // A smaller question. Any choice brings the reason.
+    await press(tester, 'help-still');
+    await press(tester, 'help-option-0');
+    expect(key('help-why'), findsOneWidget);
+    expect(find.text('3 + 3 = 6'), findsOneWidget);
+
+    // A similar one, checked by the server. After an answer that is not it, another can be tried.
+    await press(tester, 'help-still');
+    await press(tester, 'help-option-0');
+    expect(key('help-solved'), findsNothing);
+    await press(tester, 'help-option-1');
+    expect(key('help-solved'), findsOneWidget);
+    expect(key('help-still'), findsNothing);
+    // It is clear, so the game goes on, and nothing was recorded for asking.
+    await press(tester, 'help-got-it');
+    expect(key('play-explain'), findsNothing);
+    expect(server.shopResults, isEmpty);
+
+    // The next time it does not help at all: that is fine, and an easier topic comes.
+    await tester.pumpWidget(const SizedBox());
+    plays = {'math': set, 'english': timesSet()};
+    final again = await openArena(tester);
+    await press(tester, 'explain-stuck');
+    await press(tester, 'help-way-similar');
+    await press(tester, 'help-still');
+    expect(key('help-rest'), findsOneWidget);
+    await press(tester, 'help-easier');
+    expect(askedPlays.last, 'before:g3-times');
+    expect(again.shopResults, [('g3-times', false)]);
+    expect(key('play-explain'), findsOneWidget);
+  });
+
+  testWidgets('in English, and where there is no help to give, there is no button for it', (tester) async {
+    addTearDown(() => plays = null);
+    plays = {'math': timesSet(), 'english': timesSet()};
+    await openArena(tester);
+    expect(key('play-explain'), findsOneWidget);
+    expect(key('explain-stuck'), findsNothing);
+    expect(hasHelp('g9-quadratic-equations:12:e'), isTrue);
+    expect(hasHelp('en5-be:3'), isFalse);
+  });
+
+  testWidgets('the help fits a small phone with large letters, and stands still on a calm screen', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.reset);
+    final api = ApiClient(baseUrl: 'http://test', tokens: MemoryTokenStore()..write(const Tokens(access: 'a', refresh: 'r')), httpClient: (FakeServer()..consented = true).client);
+    await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.6), disableAnimations: true), child: child!),
+      home: Builder(builder: (context) => TextButton(onPressed: () => showHelp(context, api: api, questionId: 'g3-times:1'), child: const Text('open'))),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 4; i++) {
+      expect(tester.takeException(), isNull);
+      await press(tester, 'help-still');
+    }
+    // Opened where there is no other topic to go to, it does not offer one.
+    expect(key('help-rest'), findsOneWidget);
+    expect(key('help-easier'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('in the arena a question is answered by sending the ball to its answer', (tester) async {

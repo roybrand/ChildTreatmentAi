@@ -11,6 +11,7 @@ import '../widgets/speaker.dart';
 import '../widgets/supports.dart';
 import '../widgets/visuals.dart';
 import 'explain_dialogue.dart';
+import 'help_ladder.dart';
 
 /// What is learned inside a game of making: a set of rounds on one sub-topic, answered by playing.
 ///
@@ -57,8 +58,8 @@ class PlayLearning extends ChangeNotifier {
   /// Something is being asked now, on the pitch or on the hand.
   bool get asking => round != null && !solved;
 
-  /// [other]: another sub-topic than the one before.
-  Future<void> load({String? subject}) async {
+  /// Another sub-topic comes than the one before. [easier]: one that it builds on.
+  Future<void> load({String? subject, bool easier = false}) async {
     if (loading) {
       return;
     }
@@ -67,7 +68,7 @@ class PlayLearning extends ChangeNotifier {
     this.subject = subject ?? this.subject;
     _changed();
     try {
-      final next = await api.playSet(childId, game, this.subject, not: before);
+      final next = await api.playSet(childId, game, this.subject, not: easier ? null : before, before: easier ? before : null);
       set = next;
       _rounds = [...next.rounds];
       _easier = 0;
@@ -127,6 +128,15 @@ class PlayLearning extends ChangeNotifier {
       _rounds[turn + 1] = easier[_easier++];
     }
     _changed();
+  }
+
+  /// Everything was tried and it is still not clear. The sub-topic comes back another day, and now comes an easier one.
+  Future<void> ease() {
+    final id = set?.subtopicId;
+    if (id != null) {
+      api.recordPractice(childId, id, gotIt: false).catchError((_) {});
+    }
+    return load(easier: true);
   }
 
   void explain(bool open) {
@@ -376,6 +386,20 @@ class _PlayExplainState extends State<PlayExplain> {
     }
   }
 
+  Future<void> _stuck(String helpId) async {
+    final end = await showHelp(context, api: play.api, questionId: helpId, example: play.game == 'lab', canEase: true);
+    if (!mounted) {
+      return;
+    }
+    switch (end) {
+      case HelpEnd.easier:
+        await play.ease();
+      case HelpEnd.goOn:
+        play.teaching ? play.start() : play.explain(false);
+      case null:
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -387,6 +411,7 @@ class _PlayExplainState extends State<PlayExplain> {
         : (play.round!.text, play.round!.math, play.round!.steps, play.round!.visual);
     final words = teaching && set.teach.words;
     final place = widget.world?.world ?? '';
+    final helpId = teaching ? set.teach.helpId : play.round!.helpId;
     final told = words || _revealed >= steps.length;
 
     return Card(
@@ -459,6 +484,7 @@ class _PlayExplainState extends State<PlayExplain> {
                 helper: Voice(figure: figureOf(place, 0, '👩')),
                 picture: visual == null ? null : SolutionPicture(visual: visual, world: widget.world),
                 english: english,
+                onStuck: helpId == null || play.loading ? null : () => _stuck(helpId),
               ),
             ],
             const SizedBox(height: 10),

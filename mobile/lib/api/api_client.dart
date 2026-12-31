@@ -249,8 +249,9 @@ class ApiClient {
 
   /// Rounds on one sub-topic, to be answered by playing: [game] is arena, studio or lab, [subject] math or english.
   /// [not] is the sub-topic that was just played.
-  Future<PlaySet> playSet(String childId, String game, String subject, {String? not}) async => PlaySet.fromJson(
-      await _send('GET', '/api/children/$childId/play/$game?subject=$subject${not == null ? '' : '&not=$not'}') as Map<String, dynamic>);
+  /// [before] is a sub-topic that is still too hard: the set is on one it builds on.
+  Future<PlaySet> playSet(String childId, String game, String subject, {String? not, String? before}) async => PlaySet.fromJson(
+      await _send('GET', '/api/children/$childId/play/$game?subject=$subject${not == null ? '' : '&not=$not'}${before == null ? '' : '&before=$before'}') as Map<String, dynamic>);
 
   /// A day in the arena of a sports world: a question of the learner's class for each treat.
   Future<ShopDay> arena(String childId) async =>
@@ -301,6 +302,10 @@ class ApiClient {
   /// The sub-topics learned before that come back today, at most three, most overdue first.
   Future<List<String>> review(String childId) async =>
       _list(await _send('GET', '/api/children/$childId/review'), (json) => json['subtopicId'] as String);
+
+  /// Other kinds of help for a question whose solution did not make it clear.
+  Future<Help> help(String questionId) async =>
+      Help.fromJson(await _send('GET', '/api/practice/help/${Uri.encodeComponent(questionId)}') as Map<String, dynamic>);
 
   Future<PracticeCheck> checkAnswer(String questionId, String answer) async {
     final json = await _send('POST', '/api/practice/check', body: {'questionId': questionId, 'answer': answer});

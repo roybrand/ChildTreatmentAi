@@ -14,6 +14,7 @@ import '../widgets/speaker.dart';
 import '../widgets/supports.dart';
 import '../widgets/visuals.dart';
 import 'explain_dialogue.dart';
+import 'help_ladder.dart';
 import 'tools_sheet.dart';
 
 /// Opening a treat of the studio: one question of the learner's class, about what is done here.
@@ -266,6 +267,7 @@ class _StudioQuestionState extends State<StudioQuestion> {
                         asker: Voice(figure: figureOf(place, 3, '👧')),
                         helper: Voice(figure: figureOf(place, 0, '👩')),
                         picture: check.visual == null ? null : SolutionPicture(visual: check.visual!, world: widget.world),
+                        onStuck: hasHelp(customer.question.id) ? () => showHelp(context, api: widget.api, questionId: customer.question.id) : null,
                       ),
                       // The solution was talked through: that opens the treat as well.
                       if (_revealed >= check.steps.length)

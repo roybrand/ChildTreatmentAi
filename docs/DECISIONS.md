@@ -2,6 +2,20 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2026-12-31: "I still don't get it" brings another kind of help each time
+
+The founder read the explanation of a grade 9 question, the x of a parabola's vertex, and still did not understand it. The explanation used words it did not explain, showed no picture, and ended with a figure saying "now it's clear". When an explanation does not reach a learner, the explanation is at fault, and saying it again does not help.
+
+**What it does:** every explanation in mathematics now has the button "עדיין לא הבנתי". It opens four kinds of help, in any order: the words of the question, each with a picture and a plain sentence; a picture to move until the idea shows itself, such as a point on the parabola that is brought to the lowest place; a smaller question, on the idea underneath; and a similar question to try. A learner for whom none of it worked is told that this is fine, and in the arena, the studio and the lab can go on to a topic this one builds on. The topic comes back another day.
+
+**For all classes at once:** the plan was to begin with grade 9 and go down class by class. Topics turned out to share kinds of pictures, so all 50 kinds of questions have help written for them.
+
+**Made by code:** the pictures and small questions use the numbers of the very question the learner is on. No model is called. In the lab a recipe is not a question of the bank, so the help shows another one with the same idea, and says so.
+
+**No declaration of understanding:** the explanation no longer ends with "אה, עכשיו זה ברור!". The curious figure asks instead what to do if it is still not clear, so asking is shown as ordinary.
+
+**Not in English:** its help is the list of words, as before.
+
 ## 2026-12-31: A lab in the nail studio, where mathematics is the recipe
 
 Asked for by the founder, who liked what the arena became: the same in the nail studio, with mathematics used to mix cosmetics and lotions, and as inviting as it can be made.

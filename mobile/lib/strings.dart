@@ -242,9 +242,6 @@ class Strings {
   static const practiceComeBackWhy = 'נושאים שעוד לא התיישבו. אין לחץ: אפשר לנסות שוב מתי שרוצים.';
   static const practiceComeBackMark = 'לחזור לזה';
   static const practiceSteadyMark = 'הולך טוב';
-  static const practiceAnotherWay = 'עדיין לא ברור? להראות בדרך אחרת';
-  static const practiceAnotherWayTitle = 'דרך אחרת';
-  static const practiceComeBack = 'אם זה עדיין לא מסתדר, זה בסדר. אפשר לעבור הלאה ולחזור לזה בפעם אחרת.';
   static String practiceTheAnswer(String answer) => 'התשובה: $answer';
   static const practiceNextQuestion = 'שאלה הבאה';
   static const practiceNextStep = 'הצעד הבא';
@@ -253,7 +250,35 @@ class Strings {
   static const explainAskFirst = 'רגע, איך פותרים את זה?';
   static const explainAskMore = ['ואז?', 'ולמה ככה?', 'ומה עושים עכשיו?', 'ואיך ממשיכים?'];
   static const explainAskAnswer = 'אז מה יוצא?';
-  static const explainClear = 'אה, עכשיו זה ברור!';
+  static const explainStill = 'ואם זה עדיין לא ברור לי?';
+  static const explainStillAnswer = 'אז מסבירים אחרת. יש עוד דרכים, וכל אחת מהן שונה.';
+
+  // Another kind of help each time, for after a solution that did not make it clear. No line here says that
+  // something should have been understood by now, and all fit a boy and a girl alike.
+  static const helpStuck = 'עדיין לא הבנתי';
+  static const helpTitle = 'בואו נסתכל על זה אחרת';
+  static const helpExample = 'אותו רעיון, בתרגיל אחר:';
+  static const helpWords = 'המילים';
+  static const helpWordsWhy = 'לפעמים רק מילה אחת חוסמת את הדרך.';
+  static const helpMove = 'להזיז ולראות';
+  static const helpMore = 'דוגמה אחרת';
+  static const helpSmall = 'צעד קטן';
+  static const helpSmallWhy = 'שאלה קטנה יותר, על הרעיון שמתחת.';
+  static const helpSimilar = 'שאלה דומה';
+  static const helpSimilarWhy = 'אותו רעיון, מספרים אחרים. אפשר לנסות.';
+  static const helpNext = 'לדרך הבאה';
+  static const helpGotIt = 'הבנתי!';
+  static const helpBack = 'צעד אחורה';
+  static const helpForward = 'צעד קדימה';
+  static const helpYes = 'כן, בדיוק.';
+  static const helpNotThis = 'זו עוד לא התשובה. הנה למה:';
+  static const helpAnother = 'זו עוד לא התשובה. אפשר לנסות אחרת.';
+  static const helpSolved = 'זה הסתדר! אותו רעיון עובד גם בשאלה הקודמת.';
+  static const helpDone = 'להמשיך';
+  static const helpRestTitle = 'זה בסדר גמור';
+  static const helpRest = 'יש רעיונות שצריכים עוד יום. נחזור לזה בפעם אחרת, בלי לחץ.';
+  static const helpEasier = 'לעבור למשהו קל יותר';
+  static const helpNone = 'העזרה לא נפתחה. אפשר לנסות שוב.';
 
   // Pictures of an expression as an area. Every number is passed in by code.
   static String squareCaption(int a) => 'שני המלבנים שווים, ויחד הם ${2 * a} פעמים x.';

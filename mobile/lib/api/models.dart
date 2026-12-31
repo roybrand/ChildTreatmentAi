@@ -861,7 +861,7 @@ SolutionVisual? _visual(Object? json) => json == null ? null : SolutionVisual.fr
 
 /// One thing to work out by playing. Everything in it was made and checked by the server.
 class PlayRound {
-  const PlayRound({required this.text, this.math, this.answers = const [], required this.steps, this.visual, this.targets = const [], this.pours = const [], this.most, this.hint});
+  const PlayRound({required this.text, this.math, this.answers = const [], required this.steps, this.visual, this.targets = const [], this.pours = const [], this.most, this.hint, this.helpId});
 
   final String text;
   final String? math;
@@ -877,6 +877,9 @@ class PlayRound {
   final int? most;
   final String? hint;
 
+  /// The question to ask help about, when there is help.
+  final String? helpId;
+
   factory PlayRound.fromJson(Map<String, dynamic> json) => PlayRound(
         text: json['text'] as String,
         math: json['math'] as String?,
@@ -887,12 +890,13 @@ class PlayRound {
         pours: _each(json['pours'], PlayPour.fromJson),
         most: json['most'] as int?,
         hint: json['hint'] as String?,
+        helpId: json['helpId'] as String?,
       );
 }
 
 /// What is shown before the playing starts: a worked example, or the words that will be used.
 class PlayTeach {
-  const PlayTeach({required this.text, this.math, required this.steps, this.visual, this.words = false, this.answer});
+  const PlayTeach({required this.text, this.math, required this.steps, this.visual, this.words = false, this.answer, this.helpId});
 
   final String text;
   final String? math;
@@ -902,6 +906,7 @@ class PlayTeach {
 
   /// The answer of the example.
   final String? answer;
+  final String? helpId;
 
   factory PlayTeach.fromJson(Map<String, dynamic> json) => PlayTeach(
         text: json['text'] as String,
@@ -910,6 +915,89 @@ class PlayTeach {
         visual: _visual(json['visual']),
         words: json['words'] as bool? ?? false,
         answer: json['answer'] as String?,
+        helpId: json['helpId'] as String?,
+      );
+}
+
+/// One place of a picture that is moved: what is written there, and what is said about it.
+class HelpFrame {
+  const HelpFrame({this.math, required this.say, this.left, this.right});
+
+  final String? math;
+  final String say;
+
+  /// The two weights on scales, or what goes into a machine and what comes out.
+  final int? left;
+  final int? right;
+
+  factory HelpFrame.fromJson(Map<String, dynamic> json) => HelpFrame(
+        math: json['math'] as String?,
+        say: json['say'] as String? ?? '',
+        left: json['left'] as int?,
+        right: json['right'] as int?,
+      );
+}
+
+/// A picture to move until the idea shows itself. What it shows is decided by the server; the app draws it.
+class HelpTry {
+  const HelpTry({required this.kind, required this.numbers, required this.task, required this.found, required this.start, required this.goal, required this.frames, this.labels = const []});
+
+  final String kind;
+  final List<int> numbers;
+  final List<String> labels;
+  final String task;
+  final String found;
+  final int start;
+  final int goal;
+  final List<HelpFrame> frames;
+
+  factory HelpTry.fromJson(Map<String, dynamic> json) => HelpTry(
+        kind: json['kind'] as String,
+        numbers: (json['numbers'] as List<dynamic>).cast<int>(),
+        labels: (json['labels'] as List<dynamic>? ?? const []).cast<String>(),
+        task: json['task'] as String,
+        found: json['found'] as String,
+        start: json['start'] as int,
+        goal: json['goal'] as int,
+        frames: _each(json['frames'], HelpFrame.fromJson),
+      );
+}
+
+/// A smaller question on the idea under the one that was not understood.
+class HelpSmall {
+  const HelpSmall({required this.text, this.math, required this.answer, required this.options, required this.why});
+
+  final String text;
+  final String? math;
+  final String answer;
+  final List<String> options;
+  final MathLine why;
+
+  factory HelpSmall.fromJson(Map<String, dynamic> json) => HelpSmall(
+        text: json['text'] as String,
+        math: json['math'] as String?,
+        answer: json['answer'] as String,
+        options: (json['options'] as List<dynamic>).cast<String>(),
+        why: MathLine.fromJson(json['why'] as Map<String, dynamic>),
+      );
+}
+
+/// Other kinds of help for one question, for after its solution did not make it clear.
+class Help {
+  const Help({required this.ask, this.move, this.more = const [], this.small, required this.similar});
+
+  final MathLine ask;
+  final HelpTry? move;
+  final List<MathLine> more;
+  final HelpSmall? small;
+  final PracticeQuestion similar;
+
+  factory Help.fromJson(Map<String, dynamic> json) => Help(
+        ask: MathLine.fromJson(json['ask'] as Map<String, dynamic>),
+        move: json['try'] == null ? null : HelpTry.fromJson(json['try'] as Map<String, dynamic>),
+        more: _each(json['more'], MathLine.fromJson),
+        small: json['small'] == null ? null : HelpSmall.fromJson(json['small'] as Map<String, dynamic>),
+        similar: PracticeQuestion.fromJson(json['similar'] as Map<String, dynamic>),
       );
 }
 

@@ -1,0 +1,156 @@
+using System.Data;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using ChildTreatment.Api.Learning;
+
+namespace ChildTreatment.Api.Tests;
+
+public class HelpTests
+{
+    private static readonly Curriculum Curriculum =
+        new(Path.Combine(Path.GetDirectoryName(TestSupport.PromptsRoot)!, "curriculum"));
+
+    private static readonly string[] Kinds =
+    [
+        "graph", "square-cut", "factors", "ladder", "pairs", "parallelogram", "angle", "midsegment", "median", "deal", "walk", "corners", "scales",
+        "cut-rect", "percent", "towers", "bag", "twins", "side-squares", "machine", "dots", "square", "faces", "half", "cuts", "parts", "grid",
+        "layers", "groups", "two-fractions",
+    ];
+
+    public static TheoryData<string> Topics() =>
+        new(Curriculum.File.Grades.SelectMany(g => g.Topics).SelectMany(t => t.Subtopics).Where(s => s.Generator is not null).Select(s => s.Id));
+
+    [Fact]
+    public void Every_kind_of_mathematics_question_has_help() =>
+        Assert.Empty(Curriculum.File.Grades.SelectMany(g => g.Topics).SelectMany(t => t.Subtopics)
+            .Select(s => s.Generator).OfType<string>().Except(HelpBank.Generators));
+
+    [Theory]
+    [MemberData(nameof(Topics))]
+    public void Help_is_about_the_question_itself_and_its_sums_are_right(string topic)
+    {
+        for (var seed = 0; seed < 120; seed++)
+        {
+            var id = $"{topic}:{seed}{(seed % 2 == 0 ? "" : ":e")}";
+            var check = Curriculum.Check(id, "")!;
+            var help = Curriculum.Help(id, new Random(seed))!;
+            var made = help.Try!;
+            Assert.Contains(made.Kind, Kinds);
+            Assert.InRange(made.Goal, 0, made.Frames.Count - 1);
+            Assert.InRange(made.Start, 0, made.Frames.Count - 1);
+            Assert.NotEqual(made.Start, made.Goal);
+            Assert.All(made.Frames, f => Assert.False(string.IsNullOrWhiteSpace(f.Say)));
+            var numbers = made.Kind switch
+            {
+                "graph" => made.Frames.Count + 1,
+                "walk" or "dots" or "angle" or "parallelogram" => made.Frames.Count,
+                "towers" => 1 + made.Numbers[0] * made.Frames.Count,
+                _ => made.Numbers.Count,
+            };
+            Assert.Equal(numbers, made.Numbers.Count);
+            if (made.Kind == "scales")
+                Assert.All(made.Frames.Select((f, i) => (f, i)), x => Assert.Equal(x.i == made.Goal, x.f.Left == x.f.Right));
+
+            // What was found by moving is the answer to the question.
+            var answer = check.Answer.Replace("-", "−");
+            if (help.Similar.Choices is null && !answer.Contains('/'))
+                Assert.Matches($@"(?<![\d−]){Regex.Escape(answer)}(?!\d)", made.Found);
+
+            var small = help.Small!;
+            Assert.InRange(small.Options.Count, 2, 3);
+            Assert.Equal(small.Options.Count, small.Options.Distinct().Count());
+            Assert.Contains(small.Answer, small.Options);
+            Assert.NotEqual((help.Ask.Text, help.Ask.Math), (small.Text, small.Math));
+
+            foreach (var math in made.Frames.Select(f => f.Math).Append(small.Why.Math).OfType<string>())
+                Right(math);
+            // The missing number of the small question is its answer.
+            if (small.Math is { } asked && asked.Contains('□') && !asked.EndsWith('□'))
+                Right(asked.Replace("□", small.Answer));
+
+            // The similar question can be asked and checked like any other.
+            Assert.Equal(topic, help.Similar.Id.Split(':')[0]);
+            Assert.True(help.Similar.Options is not null || help.Similar.Choices is not null);
+            if (help.Similar.Choices is null)
+                Assert.NotEqual((help.Ask.Text, help.Ask.Math), (help.Similar.Text, help.Similar.Math));
+        }
+    }
+
+    /// <summary>Works out both sides of every sum that has only numbers in it.</summary>
+    private static void Right(string line)
+    {
+        foreach (var math in line.Split(" ,  "))
+        {
+            if (Regex.IsMatch(math, "[a-zA-Zא-ת□|/%]") || !Regex.IsMatch(math, "[=<>]"))
+                continue;
+            var values = Regex.Split(math, "[=<>]").Select(Value).ToList();
+            if (math.Contains('='))
+                Assert.True(values.All(v => System.Math.Abs(v - values[0]) < 1e-9), math);
+            else
+                Assert.True(math.Contains('>') ? values[0] > values[1] : values[0] < values[1], math);
+        }
+    }
+
+    private static double Value(string side)
+    {
+        var plain = Regex.Replace(side.Replace('−', '-').Replace('·', '*').Replace(':', '/'), @"(\([^()]*\)|\d+)([⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)", m =>
+        {
+            var power = int.Parse(string.Concat(m.Groups[2].Value.Select(c => c == '⁻' ? '-' : (char)('0' + "⁰¹²³⁴⁵⁶⁷⁸⁹".IndexOf(c)))), CultureInfo.InvariantCulture);
+            return System.Math.Pow(Value(m.Groups[1].Value), power).ToString("0.##########", CultureInfo.InvariantCulture);
+        });
+        return Convert.ToDouble(new DataTable().Compute(plain, null), CultureInfo.InvariantCulture);
+    }
+
+    [Fact]
+    public void The_parabola_is_explained_by_its_lowest_point()
+    {
+        var seed = Enumerable.Range(0, 5000).First(s => Curriculum.Make("g9-quadratic-representations", s)!.Value.Handed.Math == "f(x) = (x − 1)² + 3");
+        var help = Curriculum.Help($"g9-quadratic-representations:{seed}", new Random(1))!;
+        Assert.Equal([-2, 12, 7, 4, 3, 4, 7, 12], help.Try!.Numbers);
+        Assert.Equal(3, help.Try.Goal);
+        Assert.Equal(("x − 1 = 0", "1"), (help.Small!.Math, help.Small.Answer));
+    }
+
+    [Fact]
+    public void A_question_nobody_handed_out_and_one_in_English_have_no_help()
+    {
+        Assert.Null(Curriculum.Help("nothing:1", new Random(1)));
+        Assert.Null(Curriculum.Help("g3-times", new Random(1)));
+        var english = Curriculum.Files.First(f => f.Subject != "mathematics").Grades.SelectMany(g => g.Topics).SelectMany(t => t.Subtopics).First(s => s.Generator is not null);
+        Assert.Null(Curriculum.Help($"{english.Id}:1", new Random(1)));
+    }
+
+    [Fact]
+    public void A_question_to_act_out_has_a_similar_one_to_act_out()
+    {
+        var help = Curriculum.Help("g3-times:4:s", new Random(1))!;
+        Assert.Null(help.Try);
+        Assert.EndsWith(":s", help.Similar.Id);
+    }
+
+    [Theory]
+    [InlineData(PlaySets.Arena)]
+    [InlineData(PlaySets.Studio)]
+    [InlineData(PlaySets.Lab)]
+    public void A_round_in_mathematics_can_be_asked_about_and_an_easier_topic_can_be_played(string game)
+    {
+        for (var grade = 3; grade <= 9; grade++)
+        {
+            var set = PlaySets.Make(Curriculum, WorldGuide.Default, game, PlaySets.Math, grade, new Random(grade))!;
+            Assert.All(set.Rounds.Concat(set.Easier).Select(r => r.HelpId).Append(set.Teach.HelpId), id => Assert.NotNull(Curriculum.Help(id!, new Random(1))));
+            var english = PlaySets.Make(Curriculum, WorldGuide.Default, game, PlaySets.English, grade, new Random(grade))!;
+            Assert.All(english.Rounds, r => Assert.Null(r.HelpId));
+        }
+        var under = PlaySets.Make(Curriculum, WorldGuide.Default, game, PlaySets.Math, 9, new Random(3), before: "g9-quadratic-equations")!;
+        Assert.NotEqual("g9-quadratic-equations", under.SubtopicId);
+        Assert.Equal(PlaySets.Rounds, under.Rounds.Count);
+        // The studio asks grade 3 about one topic only. It comes again, and all its numbers are small.
+        if (game == PlaySets.Studio)
+        {
+            var again = PlaySets.Make(Curriculum, WorldGuide.Default, game, PlaySets.Math, 3, new Random(3), before: "g3-division")!;
+            Assert.All(again.Rounds, r => Assert.EndsWith(":e", r.HelpId));
+        }
+        // A topic that builds on nothing: another one of the class comes.
+        Assert.NotEqual("g9-midsegment", PlaySets.Make(Curriculum, WorldGuide.Default, game, PlaySets.Math, 9, new Random(3), before: "g9-midsegment")!.SubtopicId);
+    }
+}

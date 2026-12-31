@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../games/explain_dialogue.dart';
+import '../games/help_ladder.dart';
 import '../games/gift_game.dart';
 import '../games/motion.dart';
 import '../games/shot_game.dart';
@@ -960,6 +961,7 @@ class _ShopScreenState extends State<ShopScreen> {
               asker: speaker,
               // A question of the shop is talked through with someone else who works here.
               helper: customer.byHelper ? Voice(figure: figureOf('${widget.world?.world}', 1, '🧑')) : staff,
+              onStuck: hasHelp(customer.question.id) ? () => showHelp(context, api: widget.api, questionId: customer.question.id) : null,
             ),
           ),
         ),
