@@ -86,6 +86,17 @@ Built on 2026-12-31. The first card on the home page when the world is about bea
 - **Every nail can be painted with one tap**, not only with the brush, and by a screen reader. With calm on, nothing moves and nothing waits
 - **To do the same for another world**, start from what the learner makes with their hands there, not from the questions
 
+## The arena: a game of play and making, for ball games
+
+Built on 2026-12-31. The first card on the home page in a world of ball games (`TeamDoorCard.sporty`), and lower down in every other world.
+
+- **How it plays:** `mobile/lib/screens/arena_screen.dart`. A swipe gives the direction, and a curved swipe bends the ball. A touch on a star or on the hoop shoots too, also through a screen reader. A still screen resolves a shot at once
+- **How it is drawn:** `mobile/lib/games/sport_art.dart`. The field is laid out in metres, and the ball turns in three dimensions. The lists of patterns, magics, stadiums and frames may only grow at their ends, because the cards store places in them
+- **Pictures** in `mobile/assets/arena/`, with their sources in `CREDITS.md`, and those of the nail studio. The same rules: public domain or CC0, and no recognisable people
+- **The questions** are in `Learning/ArenaDays.cs`, three for each class from 3 to 9, each with its own sum in `ArenaTests.cs`
+- **The cards** are in `Learning/SportAlbum.cs`: numbers only, the latest 60, part of the family's export and deletion
+- **Shared with the studio:** `widgets/studio_parts.dart` and `games/studio_question.dart`
+
 ## More worlds: only after the trial
 
 The team is the second world, for grade 7 only. The next ones wait for [PLAYTEST.md](PLAYTEST.md). A world is worth building when it asks questions the shop cannot ask honestly, so these are candidates and not a plan:

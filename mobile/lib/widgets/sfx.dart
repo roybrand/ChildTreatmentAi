@@ -42,6 +42,17 @@ class Sfx {
   /// Something that was closed opens.
   static void unlock() => _play([(523, 0.09), (659, 0.09), (784, 0.09), (1047, 0.09), (1319, 0.09), (1568, 0.4)], volume: 0.15, strong: true);
 
+  /// A ball is sent off: a short, low thump.
+  static void kick() => _play([(170, 0.05), (85, 0.13)], volume: 0.3, wave: 'triangle', buzz: true);
+
+  /// The ball is in, and the crowd is glad: [much] from 0 to 1.
+  static void cheer(double much) {
+    _play([(523, 0.1), (784, 0.1), (1047, 0.25)], strong: true);
+    if (!muted) {
+      SfxPlayer.crowd(0.06 + 0.1 * much, 1.4 + 1.4 * much);
+    }
+  }
+
   /// The camera.
   static void shutter() => _play([(2400, 0.02), (900, 0.05), (1047, 0.12), (1568, 0.3)], volume: 0.12, buzz: true);
 

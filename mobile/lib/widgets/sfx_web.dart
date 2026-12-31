@@ -1,3 +1,7 @@
+import 'dart:js_interop';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
 import 'package:web/web.dart' as web;
 
 /// Short sounds made in the browser from plain tones, so the app needs no sound files.
@@ -30,6 +34,44 @@ class SfxPlayer {
       }
     } catch (_) {
       // A browser that cannot play sound plays none. Sound is never needed to understand anything.
+    }
+  }
+
+  static web.AudioBuffer? _noise;
+
+  /// Many voices together, far away: soft noise around the pitch of a voice, rising and fading.
+  static void crowd(double volume, double seconds) {
+    try {
+      final context = _context ??= web.AudioContext();
+      final rate = context.sampleRate;
+      final noise = _noise ??= () {
+        final random = math.Random();
+        final samples = Float32List((rate * 2).toInt());
+        for (var i = 0; i < samples.length; i++) {
+          samples[i] = random.nextDouble() * 2 - 1;
+        }
+        return context.createBuffer(1, samples.length, rate)..copyToChannel(samples.toJS, 0);
+      }();
+      final at = context.currentTime + 0.01;
+      final source = context.createBufferSource()
+        ..buffer = noise
+        ..loop = true;
+      final voices = context.createBiquadFilter()..type = 'bandpass';
+      voices.frequency.setValueAtTime(620, at);
+      voices.frequency.linearRampToValueAtTime(1050, at + seconds * 0.3);
+      voices.frequency.linearRampToValueAtTime(560, at + seconds);
+      voices.Q.setValueAtTime(0.9, at);
+      final level = context.createGain();
+      level.gain.setValueAtTime(0.0001, at);
+      level.gain.exponentialRampToValueAtTime(volume, at + 0.18);
+      level.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
+      source.connect(voices);
+      voices.connect(level);
+      level.connect(context.destination);
+      source.start(at);
+      source.stop(at + seconds + 0.05);
+    } catch (_) {
+      // As above: without sound nothing is lost.
     }
   }
 

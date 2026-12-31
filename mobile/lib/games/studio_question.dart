@@ -14,7 +14,6 @@ import '../widgets/speaker.dart';
 import '../widgets/supports.dart';
 import '../widgets/visuals.dart';
 import 'explain_dialogue.dart';
-import 'nail_art.dart';
 import 'tools_sheet.dart';
 
 /// Opening a treat of the studio: one question of the learner's class, about what is done here.
@@ -27,7 +26,9 @@ class StudioQuestion extends StatefulWidget {
     required this.api,
     required this.child,
     required this.world,
-    required this.treat,
+    required this.name,
+    required this.why,
+    required this.draw,
     required this.customer,
     required this.clock,
     required this.onOpened,
@@ -39,8 +40,12 @@ class StudioQuestion extends StatefulWidget {
   final Child child;
   final LessonWorld? world;
 
-  /// Which treat: the polishes, the gems, or the photo corner.
-  final int treat;
+  /// The treat, by name, and what is done here to open it.
+  final String name;
+  final String why;
+
+  /// Draws one of the three things that wait inside, around 0,0, about 80 high.
+  final void Function(Canvas canvas, int index, double t) draw;
   final ShopCustomer customer;
   final ValueNotifier<double> clock;
 
@@ -159,14 +164,14 @@ class _StudioQuestionState extends State<StudioQuestion> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _TreatPicture(treat: widget.treat, open: _open, clock: widget.clock),
+            _TreatPicture(draw: widget.draw, open: _open, clock: widget.clock),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    _open ? '${Strings.studioTreats[widget.treat]} ${Strings.studioSolved}' : Strings.studioTreatWhy[widget.treat],
+                    _open ? '${widget.name} ${Strings.studioSolved}' : widget.why,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
                   ),
@@ -303,9 +308,9 @@ class _StudioQuestionState extends State<StudioQuestion> {
 
 /// What waits to be opened: three things of the treat over turning rays of light, behind a lock.
 class _TreatPicture extends StatelessWidget {
-  const _TreatPicture({required this.treat, required this.open, required this.clock});
+  const _TreatPicture({required this.draw, required this.open, required this.clock});
 
-  final int treat;
+  final void Function(Canvas canvas, int index, double t) draw;
   final bool open;
   final ValueNotifier<double> clock;
 
@@ -316,7 +321,7 @@ class _TreatPicture extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              CustomPaint(painter: _TreatPainter(treat, open, clock)),
+              CustomPaint(painter: _TreatPainter(draw, open, clock)),
               Align(
                 alignment: const Alignment(0, 0.92),
                 child: AnimatedScale(
@@ -333,9 +338,9 @@ class _TreatPicture extends StatelessWidget {
 }
 
 class _TreatPainter extends CustomPainter {
-  _TreatPainter(this.treat, this.open, this.clock) : super(repaint: clock);
+  _TreatPainter(this.draw, this.open, this.clock) : super(repaint: clock);
 
-  final int treat;
+  final void Function(Canvas canvas, int index, double t) draw;
   final bool open;
   final ValueNotifier<double> clock;
 
@@ -359,25 +364,11 @@ class _TreatPainter extends CustomPainter {
       canvas.save();
       canvas.translate(at.dx, at.dy);
       canvas.rotate((i - 1) * 0.16);
-      switch (treat) {
-        case 0:
-          canvas.translate(-30, -44);
-          BottlePainter([const NailPaint(color: 1, finish: 1), const NailPaint(color: 9, finish: 11), const NailPaint(color: 10, finish: 3)][i], clock: clock, place: 1).paint(canvas, const Size(60, 88));
-        case 1:
-          paintGem(canvas, const [1, 0, 6][i], Offset.zero, i == 1 ? 34 : 27, t: t);
-        default:
-          const frame = Rect.fromLTWH(-34, -42, 68, 82);
-          canvas.drawRRect(RRect.fromRectAndRadius(frame.shift(const Offset(0, 5)), const Radius.circular(4)), Paint()..color = const Color(0x80000000)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
-          canvas.drawRRect(RRect.fromRectAndRadius(frame, const Radius.circular(4)), Paint()..color = Colors.white);
-          canvas.save();
-          canvas.translate(-28, -36);
-          BackdropPainter(const [2, 4, 10][i], clock: clock).paint(canvas, const Size(56, 56));
-          canvas.restore();
-      }
+      draw(canvas, i, t);
       canvas.restore();
     }
   }
 
   @override
-  bool shouldRepaint(_TreatPainter old) => old.open != open || old.treat != treat;
+  bool shouldRepaint(_TreatPainter old) => old.open != open;
 }

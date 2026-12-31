@@ -137,9 +137,14 @@ public static partial class Shop
     /// <param name="easier">Sub-topics worth coming back to, which are asked with smaller numbers.</param>
     public static ShopDay? MakeStudio(
         Curriculum curriculum, LessonWorld world, int grade, Random random, IReadOnlySet<string>? easier = null) =>
-        StudioDays.Value.TryGetValue(grade, out var requests)
-            ? new ShopDay(StudioDayId, world.World, [new ShopProduct("💅", "")],
-                Serve(curriculum, [new ShopProduct("💅", "")], requests, null, null, random,
+        MakeTreats(curriculum, world, StudioDays.Value, StudioDayId, "💅", grade, random, easier);
+
+    private static ShopDay? MakeTreats(
+        Curriculum curriculum, LessonWorld world, Dictionary<int, Request[]> days, string id, string symbol, int grade,
+        Random random, IReadOnlySet<string>? easier) =>
+        days.TryGetValue(grade, out var requests)
+            ? new ShopDay(id, world.World, [new ShopProduct(symbol, "")],
+                Serve(curriculum, [new ShopProduct(symbol, "")], requests, null, null, random,
                     // The first treat opens gently.
                     easy: (r, i) => i == 0 || (easier?.Contains(r.SubtopicId) ?? false)))
             : null;

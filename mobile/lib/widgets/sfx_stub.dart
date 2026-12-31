@@ -4,5 +4,7 @@ class SfxPlayer {
 
   static void notes(List<(double, double)> notes, {double volume = 0.18, String wave = 'sine'}) {}
 
+  static void crowd(double volume, double seconds) {}
+
   static void buzz({bool strong = false}) {}
 }

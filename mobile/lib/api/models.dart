@@ -1094,3 +1094,83 @@ class NailDesign {
         'nails': [for (final n in nails) n.toJson()],
       };
 }
+
+/// A card made in the arena: a shirt with a number, a ball, a stadium, and a frame. Every value is a place in one
+/// of the arena's lists, but [number], which is written on the shirt.
+class SportDesign {
+  const SportDesign({
+    this.sport = 0,
+    this.shirt = 9,
+    this.trim = 13,
+    this.pattern = 0,
+    this.number = 7,
+    this.ball = 13,
+    this.panels = 12,
+    this.magic = 0,
+    this.stadium = 0,
+    this.frame = 0,
+  });
+
+  /// 0 for a goal, 1 for a hoop.
+  final int sport;
+  final int shirt;
+  final int trim;
+  final int pattern;
+  final int number;
+  final int ball;
+  final int panels;
+  final int magic;
+  final int stadium;
+  final int frame;
+
+  SportDesign copyWith({
+    int? sport,
+    int? shirt,
+    int? trim,
+    int? pattern,
+    int? number,
+    int? ball,
+    int? panels,
+    int? magic,
+    int? stadium,
+    int? frame,
+  }) =>
+      SportDesign(
+        sport: sport ?? this.sport,
+        shirt: shirt ?? this.shirt,
+        trim: trim ?? this.trim,
+        pattern: pattern ?? this.pattern,
+        number: number ?? this.number,
+        ball: ball ?? this.ball,
+        panels: panels ?? this.panels,
+        magic: magic ?? this.magic,
+        stadium: stadium ?? this.stadium,
+        frame: frame ?? this.frame,
+      );
+
+  factory SportDesign.fromJson(Map<String, dynamic> json) => SportDesign(
+        sport: json['sport'] as int,
+        shirt: json['shirt'] as int,
+        trim: json['trim'] as int,
+        pattern: json['pattern'] as int,
+        number: json['number'] as int,
+        ball: json['ball'] as int,
+        panels: json['panels'] as int,
+        magic: json['magic'] as int,
+        stadium: json['stadium'] as int,
+        frame: json['frame'] as int,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'sport': sport,
+        'shirt': shirt,
+        'trim': trim,
+        'pattern': pattern,
+        'number': number,
+        'ball': ball,
+        'panels': panels,
+        'magic': magic,
+        'stadium': stadium,
+        'frame': frame,
+      };
+}

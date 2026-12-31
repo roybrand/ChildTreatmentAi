@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:child_treatment/games/nail_art.dart';
+import 'package:child_treatment/games/sport_art.dart';
+import 'package:child_treatment/screens/arena_screen.dart';
 import 'package:child_treatment/screens/nail_studio_screen.dart';
 import 'package:child_treatment/api/models.dart';
 import 'package:child_treatment/games/shot_game.dart';
@@ -247,6 +249,7 @@ class FakeServer {
   };
   final daysDone = <String>[];
   final album = <Map<String, dynamic>>[];
+  final cards = <Map<String, dynamic>>[];
 
   /// How each request in the shop went: its sub-topic, and got it.
   final shopResults = <(String, bool)>[];
@@ -437,9 +440,9 @@ class FakeServer {
       askedTopics.add('team:${request.url.queryParameters['topic']}');
       return _json(200, teamDay);
     }
-    if (path.endsWith('/studio')) {
+    if (path.endsWith('/studio') || path.endsWith('/arena')) {
       return _json(200, {
-        'id': 'studio-day',
+        'id': path.endsWith('/arena') ? 'arena-day' : 'studio-day',
         'place': 'סטודיו',
         'products': [{'emoji': '💅', 'name': ''}],
         'customers': [
@@ -464,6 +467,13 @@ class FakeServer {
       }
       return _json(200, album);
     }
+    if (path.endsWith('/arena/album')) {
+      if (request.method == 'POST') {
+        cards.insert(0, body!);
+        return _json(204, null);
+      }
+      return _json(200, cards);
+    }
     if (path.endsWith('/shop/places')) {
       if (request.method == 'PUT') {
         places = [for (final p in jsonDecode(request.body) as List) p as Map<String, dynamic>];
@@ -474,7 +484,8 @@ class FakeServer {
           places.where((p) => p['thing'] == i).firstOrNull ?? {'thing': i, 'spot': i < 4 ? 'counter' : 'cupboard'},
       ]);
     }
-    if (path.endsWith('/episode/shop-day/done') || path.endsWith('/episode/team-day/done') || path.endsWith('/episode/studio-day/done')) {
+    if (path.endsWith('/episode/shop-day/done') || path.endsWith('/episode/team-day/done') ||
+        path.endsWith('/episode/studio-day/done') || path.endsWith('/episode/arena-day/done')) {
       daysDone.add(path.split('/')[5]);
       built++;
       return _json(200, {'built': built});
@@ -2791,6 +2802,8 @@ void main() {
     expect(find.text('The lipstick is on the table.'), findsOneWidget);
 
     // Under English, before any grammar, are the words of the learner's own world. Only the heart is open.
+    await tester.ensureVisible(find.text('אנגלית'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('אנגלית'));
     await tester.pumpAndSettle();
     expect(find.textContaining(Strings.wordsTitle), findsOneWidget);
@@ -3231,6 +3244,188 @@ void main() {
     expect(shown(tester).nails[0].color, 1);
     Scene.animate = false;
     await tester.pumpWidget(const SizedBox());
+  });
+
+  /// Opens the arena from the home page, where it waits in every world.
+  Future<FakeServer> openArena(WidgetTester tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    final server = await pumpApp(tester, ready: true, coaching: false);
+    await tester.ensureVisible(key('arena-open'));
+    await tester.tap(key('arena-open'));
+    await tester.pumpAndSettle();
+    return server;
+  }
+
+  Future<void> press(WidgetTester tester, String name) async {
+    await tester.ensureVisible(key(name));
+    await tester.tap(key(name));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> swipe(WidgetTester tester, Offset way) async {
+    final field = tester.getRect(key('arena-field'));
+    final finger = await tester.startGesture(field.bottomCenter - const Offset(0, 70));
+    for (var i = 0; i < 6; i++) {
+      await finger.moveBy(way / 6);
+    }
+    await finger.up();
+    await tester.pumpAndSettle();
+  }
+
+  String said(WidgetTester tester) => tester.widget<Text>(key('arena-say')).data!;
+  SportDesign shirt(WidgetTester tester) => (tester.widget<CustomPaint>(key('arena-shirt')).painter! as ShirtPainter).design;
+
+  testWidgets('a swipe sends the ball where the finger points', (tester) async {
+    await openArena(tester);
+    expect(key('arena-say'), findsNothing);
+
+    // A touch, or a finger that goes down, is not a shot.
+    await swipe(tester, const Offset(0, 40));
+    await swipe(tester, const Offset(0, -12));
+    expect(key('arena-say'), findsNothing);
+
+    await swipe(tester, const Offset(0, -130));
+    expect([...Strings.arenaGoals, Strings.arenaStar], contains(said(tester)));
+
+    // Far to the side it misses, and another ball comes. Nothing is counted.
+    await swipe(tester, const Offset(150, -60));
+    expect(Strings.arenaMissed, contains(said(tester)));
+
+    // The three stars, each by a touch.
+    for (var i = 0; i < 3; i++) {
+      await tester.tapAt(tester.getCenter(key('aim-$i')));
+      await tester.pumpAndSettle();
+    }
+    expect([Strings.arenaStar, Strings.arenaTriple], contains(said(tester)));
+
+    // The other game: a ball thrown at the middle goes in, one thrown a little aside touches the rim.
+    await press(tester, 'sport-1');
+    await tester.tapAt(tester.getCenter(key('aim-0')));
+    await tester.pumpAndSettle();
+    expect(Strings.arenaBaskets, contains(said(tester)));
+    await tester.tapAt(tester.getCenter(key('aim-0')) + const Offset(70, 0));
+    await tester.pumpAndSettle();
+    expect(said(tester), Strings.arenaRim);
+  });
+
+  testWidgets('a shirt with a number becomes a card in the collection', (tester) async {
+    final server = await openArena(tester);
+    await press(tester, 'arena-tab-shirt');
+    await press(tester, 'color-0');
+    await press(tester, 'part-1');
+    await press(tester, 'color-4');
+    await press(tester, 'part-2');
+    await press(tester, 'pattern-3');
+    await press(tester, 'part-3');
+    await press(tester, 'digit-2');
+    await press(tester, 'digit-3');
+    expect((shirt(tester).shirt, shirt(tester).trim, shirt(tester).pattern, shirt(tester).number), (0, 4, 3, 23));
+
+    // The magic waits behind a question: a wrong answer brings a hint, and help opens it as well.
+    await press(tester, 'arena-tab-magic');
+    await tester.enterText(key('studio-answer'), '10');
+    await press(tester, 'studio-try');
+    expect(key('studio-go'), findsNothing);
+    await press(tester, 'studio-later');
+    expect(key('magic-1'), findsNothing);
+    await press(tester, 'arena-tab-magic');
+    await press(tester, 'studio-how');
+    while (key('studio-got-it').evaluate().isEmpty) {
+      await press(tester, 'explain-next');
+    }
+    await press(tester, 'studio-got-it');
+    await press(tester, 'studio-go');
+    expect(find.text(Strings.arenaMagicFacts[1]), findsOneWidget);
+    await press(tester, 'magic-2');
+
+    for (final tab in ['stadium', 'card']) {
+      await press(tester, 'arena-tab-$tab');
+      await tester.enterText(key('studio-answer'), '21');
+      await press(tester, 'studio-try');
+      await press(tester, 'studio-go');
+    }
+    await press(tester, 'frame-3');
+    expect(server.daysDone, isEmpty);
+    await press(tester, 'arena-print');
+    expect(find.textContaining(Strings.arenaSaved), findsOneWidget);
+    expect(server.cards.single, {'sport': 0, 'shirt': 0, 'trim': 4, 'pattern': 3, 'number': 23, 'ball': 13, 'panels': 12, 'magic': 2, 'stadium': 1, 'frame': 3});
+    expect(server.daysDone, ['arena-day']);
+
+    // Another card, by surprise. The day is still done once.
+    await press(tester, 'arena-again');
+    await press(tester, 'arena-dice');
+    await press(tester, 'arena-tab-card');
+    await press(tester, 'arena-print');
+    expect(server.daysDone, ['arena-day']);
+    await press(tester, 'arena-to-album');
+    expect(find.byType(SportCardPicture), findsNWidgets(2));
+  });
+
+  testWidgets('the arena fits larger text, a still screen, and answers to choose from', (tester) async {
+    addTearDown(() => Support.current.value = {});
+    await openArena(tester);
+    Support.current.value = {'big-text', 'calm', 'choose-answers'};
+    await tester.pumpAndSettle();
+    await press(tester, 'arena-tab-stadium');
+    await press(tester, 'studio-option-21');
+    await press(tester, 'studio-go');
+    await press(tester, 'arena-tab-ball');
+    // Whoever does not touch the picture can still play.
+    final handle = tester.ensureSemantics();
+    tester.semantics.tap(find.semantics.byLabel(Strings.arenaAim(2)));
+    await tester.pumpAndSettle();
+    expect(said(tester), Strings.arenaStar);
+    handle.dispose();
+    await press(tester, 'arena-tab-shirt');
+    await press(tester, 'part-3');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('while things move, the ball flies before it lands', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    await pumpApp(tester, ready: true, coaching: false);
+    await tester.ensureVisible(key('arena-open'));
+    Scene.animate = true;
+    addTearDown(() => Scene.animate = false);
+    Future<void> run(int frames) async {
+      for (var i = 0; i < frames; i++) {
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+    }
+
+    await tester.tap(key('arena-open'));
+    await run(20);
+    for (final sport in [0, 1]) {
+      await tester.tap(key('sport-$sport'));
+      await run(3);
+      await tester.tapAt(tester.getCenter(key('aim-0')));
+      await run(8);
+      expect(key('arena-say'), findsNothing);
+      await run(22);
+      expect(key('arena-say'), findsOneWidget);
+      await run(60);
+      expect(key('arena-say'), findsNothing);
+    }
+    Scene.animate = false;
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  test('no word of the arena speaks to a boy or to a girl', () {
+    final words = [
+      Strings.arenaCardBody, ...Strings.arenaHints, ...Strings.arenaMagicFacts, ...Strings.arenaStadiumFacts, ...Strings.arenaIdeas, ...Strings.arenaGoals, //
+      ...Strings.arenaBaskets, ...Strings.arenaMissed, ...Strings.arenaWow, Strings.arenaSpin, Strings.arenaRim, Strings.arenaNotSaved,
+    ].join(' ').split(RegExp(r'[\s,.!?:]+'));
+    for (final word in ['צריכה', 'צריך', 'אתה', 'מוכן', 'מוכנה', 'אלוף', 'אלופה', 'בחר', 'בחרי', 'לוקח', 'לוקחת']) {
+      expect(words, isNot(contains(word)));
+    }
+    expect(Strings.arenaMagics.length, ballMagics.length);
+    expect(Strings.arenaMagicFacts.length, ballMagics.length);
+    expect(Strings.arenaStadiums.length, stadiums.length);
+    expect(Strings.arenaStadiumFacts.length, stadiums.length);
   });
 }
 

@@ -31,6 +31,11 @@ public static partial class Shop
 
     private static readonly Dictionary<string, Func<Question, string>> Meanings = new()
     {
+        ["fd-crates"] = q => $"{X} הוא מספר הכדורים בכל ארגז.",
+        ["fd-lights"] = q => $"{X} הוא מספר העמודים.",
+        ["fd-packs"] = q => $"{X} הוא מספר הקלפים בכל חבילה.",
+        ["fd-charge"] = q => $"{X} הוא עוצמת הטעינה.",
+        ["fd-pitch"] = q => TwoSides(q, $"אם האורך הוא {X}, הרוחב הוא", "השטח הוא אורך כפול רוחב:"),
         ["st-equation"] = q => $"{X} הוא מספר המ\"ל בכל בקבוק.",
         ["st-rule"] = q => $"{X} הוא מספר הציפורניים.",
         ["st-album"] = q => $"{X} הוא מספר התמונות בכל עמוד.",

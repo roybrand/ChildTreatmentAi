@@ -229,6 +229,16 @@ public class NailLook : IFamilyOwned
     public DateTimeOffset CreatedAt { get; set; }
 }
 
+/// <summary>A card the learner made in the arena: choices, as numbers.</summary>
+public class SportCard : IFamilyOwned
+{
+    public Guid Id { get; set; }
+    public Guid FamilyId { get; set; }
+    public Guid ChildId { get; set; }
+    public string Design { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
 // Stored as numbers: add new values at the end only.
 public enum SafetySource
 {

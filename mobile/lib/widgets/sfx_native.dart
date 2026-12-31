@@ -8,6 +8,9 @@ class SfxPlayer {
     SystemSound.play(SystemSoundType.click);
   }
 
+  /// A phone has no such sound of its own.
+  static void crowd(double volume, double seconds) {}
+
   static void buzz({bool strong = false}) {
     strong ? HapticFeedback.mediumImpact() : HapticFeedback.selectionClick();
   }

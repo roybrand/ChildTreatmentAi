@@ -137,7 +137,13 @@ Asked for by the founder: the questions were dull and nothing pulled a learner a
     - Three questions of the class open the magic polishes, the gems and the photo corner. Help opens them too. Classes 3 to 9 have their own questions
     - New table `NailLooks`, with a migration that the API applies when it starts
     - 277 backend tests and 103 app tests, counting the pictures, pass. **Seen:** pictures of every step, and the studio running in Edge at about 57 frames a second on the work computer. **Not checked:** a phone, where it may be slower; a child; a teacher for the 21 new questions
-    - The shop itself, the team, and every other world still have the older, simpler look
+  - **The arena, a game of play and making for the sports world.** Built on 2026-12-31 with no model calls, asked for by the founder after the studio. See [SHOP_NEXT.md](SHOP_NEXT.md) and [DECISIONS.md](DECISIONS.md)
+    - The learner makes a shirt with a number and a ball, chooses football or basketball, and shoots with a swipe. A curved swipe bends the ball. No score, clock or opponent
+    - Three questions of the class open ten looks for the ball, nine stadiums, most of them real pictures, and cards to collect. Help opens them too. Classes 3 to 9 have their own questions
+    - First on the home page in a world of ball games, and lower down in every other world
+    - New table `SportCards`, with a migration that the API applies when it starts
+    - 285 backend tests and 110 app tests, counting the pictures, pass. The real API was run on a temporary database for every class. **Seen:** pictures of every step, and the arena running in Edge at about 56 frames a second on the work computer. **Not checked:** a phone, where it may be slower; the sounds, by ear; a child; a teacher for the 21 new questions
+    - The shop itself and the team still have the older, simpler look
   - **Next: children.** [PLAYTEST.md](PLAYTEST.md) is ready and not run. No third world before it
   - **The next levels of learning needs, one by one.** Asked for by the founder, in the order of [LEARNING_NEEDS.md](LEARNING_NEEDS.md), where each level says what was built.
     - Level 1: the supports page opens with a fixed list of things that may be true about learning, and marking one switches on the supports that fit

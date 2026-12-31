@@ -25,6 +25,7 @@ import '../games/tools_sheet.dart';
 import '../widgets/trail.dart';
 import '../widgets/visuals.dart';
 import '../widgets/my_place.dart';
+import 'arena_screen.dart';
 import 'episode_screen.dart';
 import 'gap_probe_screen.dart';
 import 'lesson_screen.dart';
@@ -164,6 +165,13 @@ class _PracticeScreenState extends State<PracticeScreen> {
   Future<void> _openStudio() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => NailStudioScreen(api: widget.api, child: widget.child, world: widget.world)),
+    );
+    await Future.wait([_loadPlace(), _loadProgress()]);
+  }
+
+  Future<void> _openArena() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => ArenaScreen(api: widget.api, child: widget.child, world: widget.world)),
     );
     await Future.wait([_loadPlace(), _loadProgress()]);
   }
@@ -528,6 +536,11 @@ class _PracticeScreenState extends State<PracticeScreen> {
                 StudioDoorCard(onOpen: _openStudio),
                 const SizedBox(height: 8),
               ],
+              // In a world of ball games the arena comes first. It waits lower down in every other world.
+              if (TeamDoorCard.sporty(widget.world)) ...[
+                ArenaDoorCard(onOpen: _openArena),
+                const SizedBox(height: 8),
+              ],
               // The way in: the learner's own shop in their world, today's episode, and the place they build.
               // The team is a second place to run, tried in one class. It comes first in a world of ball games.
               if (_hasTeam && TeamDoorCard.sporty(widget.world)) ...[
@@ -538,6 +551,10 @@ class _PracticeScreenState extends State<PracticeScreen> {
               const SizedBox(height: 8),
               if (_hasTeam && !TeamDoorCard.sporty(widget.world)) ...[
                 TeamDoorCard(world: widget.world, onOpen: _openTeam),
+                const SizedBox(height: 8),
+              ],
+              if (!TeamDoorCard.sporty(widget.world)) ...[
+                ArenaDoorCard(onOpen: _openArena),
                 const SizedBox(height: 8),
               ],
               _EpisodeCard(built: _built, world: widget.world, onStart: _openEpisode),

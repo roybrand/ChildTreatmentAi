@@ -2,6 +2,18 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2026-12-31: The sports world gets its own game, an arena
+
+Asked for by the founder after the nail studio: a similar game for the sports world. The learner makes a shirt and a ball, and shoots with a swipe of the finger. Three questions of the class open the magic balls, the stadiums, and a machine that prints cards to collect. Like the studio, it deepens a world that exists and is not a third world.
+
+**Nothing is counted, and nobody stands in the goal:** there is no score, clock, streak or opponent. A ball that misses is followed by another. Three stars to hit give a reason to aim.
+
+**Here the learner chooses football or basketball:** the team's questions still name no sport. In the arena the ball is the learner's choice, so it can be shown.
+
+**Offered in every world:** it is the first card in a world of ball games, and waits lower on the home page in all others. A learner who loves make-up may also want to play ball. The nail studio is still shown only in a beauty world. Whether to offer it everywhere too is open.
+
+**One explanation at the moment it is seen:** the first ball that bends is followed by why a spinning ball bends. The same rule as in the studio: a fact belongs to what was just done or chosen.
+
 ## 2026-12-31: A game to make something beautiful, in the beauty world
 
 The founder found the beauty world unattractive: symbols that wobble, and no game. The world now has a nail studio, where the learner paints, decorates and photographs a hand. It deepens a world that exists; it is not a third world, so the decision of 2026-12-30 to wait for the trial stands.

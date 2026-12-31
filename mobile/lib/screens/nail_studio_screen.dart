@@ -17,15 +17,8 @@ import '../widgets/scene.dart';
 import '../widgets/sfx.dart';
 import '../widgets/sparkles.dart';
 import '../widgets/speaker.dart';
+import '../widgets/studio_parts.dart';
 import '../widgets/supports.dart';
-
-const _night = Color(0xFF170A26);
-
-ThemeData _dark(BuildContext context) => ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFFF5FA8), brightness: Brightness.dark),
-      fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
-      fontFamilyFallback: Theme.of(context).textTheme.bodyMedium?.fontFamilyFallback,
-    );
 
 /// The nail studio of a beauty world: the learner makes something beautiful by hand.
 ///
@@ -424,14 +417,14 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
   @override
   Widget build(BuildContext context) {
     final page = Theme.of(context);
-    final dark = _dark(context);
+    final dark = studioDark(context);
     final overlay = _asking != null || _photo != null;
     return ListenableBuilder(
       listenable: Support.current,
       builder: (context, _) => Theme(
         data: dark,
         child: Scaffold(
-          backgroundColor: _night,
+          backgroundColor: studioNight,
           extendBodyBehindAppBar: true,
           appBar: AppBar(
             backgroundColor: Colors.transparent,
@@ -482,13 +475,15 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
                         // The question is read on a light page, like every other question.
                         child: Theme(
                           data: page,
-                          child: _Arrive(
+                          child: Arrive(
                             child: StudioQuestion(
                               key: ValueKey('treat-$treat'),
                               api: widget.api,
                               child: widget.child,
                               world: widget.world,
-                              treat: treat,
+                              name: Strings.studioTreats[treat],
+                              why: Strings.studioTreatWhy[treat],
+                              draw: (canvas, i, t) => _drawTreat(canvas, treat, i, t, _clock),
                               customer: _day!.customers[treat],
                               clock: _clock,
                               onOpened: _opened,
@@ -583,7 +578,7 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
             end: 10,
             child: Row(
               children: [
-                _Glass(
+                GlassButton(
                   key: const ValueKey('studio-album'),
                   label: Strings.studioAlbum,
                   onTap: _album,
@@ -607,7 +602,7 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
                     ),
                   ),
                 ),
-                _Glass(
+                GlassButton(
                   key: const ValueKey('studio-dice'),
                   label: Strings.studioDice,
                   onTap: _dice,
@@ -644,7 +639,7 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
             children: [
               for (final tab in _Tab.values)
                 Expanded(
-                  child: _TabButton(
+                  child: StudioTab(
                     key: ValueKey('studio-tab-${tab.name}'),
                     icon: icons[tab.index],
                     label: Strings.studioTabs[tab.index],
@@ -680,7 +675,7 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
   List<Widget> _shelf() => switch (_tab) {
         _Tab.shape => [
             for (var i = 0; i < nailShapes; i++)
-              _Item(
+              StudioItem(
                 key: ValueKey('shape-$i'),
                 label: Strings.studioShape[i],
                 chosen: _design.shape == i,
@@ -689,7 +684,7 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
                 child: Padding(padding: const EdgeInsets.all(6), child: CustomPaint(painter: NailTipPainter(i, const NailPaint(color: 1)))),
               ),
             for (final (i, skin) in nailSkins.indexed)
-              _Item(
+              StudioItem(
                 key: ValueKey('skin-$i'),
                 label: Strings.studioSkin(i + 1),
                 chosen: _design.skin == i,
@@ -714,7 +709,7 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
           ],
         _Tab.gems => [
             for (var i = 0; i < nailGems; i++)
-              _Item(
+              StudioItem(
                 key: ValueKey('gem-$i'),
                 label: Strings.studioGems[i],
                 chosen: _gem == i,
@@ -726,7 +721,7 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
                 child: CustomPaint(painter: GemPainter(i, clock: _clock)),
               ),
             for (var i = 1; i < nailPatterns; i++)
-              _Item(
+              StudioItem(
                 key: ValueKey('pattern-$i'),
                 label: Strings.studioPattern(i),
                 chosen: _pattern == i,
@@ -757,7 +752,7 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
               ),
             ),
             for (var i = 0; i <= studioPhotos.length; i++)
-              _Item(
+              StudioItem(
                 key: ValueKey('backdrop-$i'),
                 label: i == 0 ? Strings.studioTitle : Strings.studioFinishes[nailFinishes + i - 1],
                 chosen: _design.backdrop == i,
@@ -773,7 +768,7 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
 
   Widget _bottle(NailPaint nail, String label) {
     final chosen = nail.bare ? _color < 0 : _finish == nail.finish && _color == nail.color;
-    return _Item(
+    return StudioItem(
       key: ValueKey(nail.finish > 0 ? 'finish-${nail.finish}' : 'color-${nail.color}'),
       label: label,
       chosen: chosen,
@@ -812,7 +807,7 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
               style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 14),
-            _Arrive(turn: 0.35, child: Polaroid(design: photo, width: 290, clock: _clock)),
+            Arrive(turn: 0.35, child: Polaroid(design: photo, width: 290, clock: _clock)),
             const SizedBox(height: 14),
             Text(
               switch (_saved) { true => '💾 ${Strings.studioSaved}', false => Strings.studioNotSaved, null => '' },
@@ -907,9 +902,9 @@ class _NailAlbumScreenState extends State<NailAlbumScreen> {
 
   @override
   Widget build(BuildContext context) => Theme(
-        data: _dark(context),
+        data: studioDark(context),
         child: Scaffold(
-          backgroundColor: _night,
+          backgroundColor: studioNight,
           extendBodyBehindAppBar: true,
           appBar: AppBar(backgroundColor: Colors.transparent, scrolledUnderElevation: 0, title: const Text(Strings.studioAlbum), actions: const [CrisisButton()]),
           body: Stack(
@@ -1008,7 +1003,7 @@ class _StudioDoorCardState extends State<StudioDoorCard> with SingleTickerProvid
     return Card(
       clipBehavior: Clip.antiAlias,
       elevation: 10,
-      color: _night,
+      color: studioNight,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       child: InkWell(
         onTap: widget.onOpen,
@@ -1097,145 +1092,6 @@ class _StudioDoorCardState extends State<StudioDoorCard> with SingleTickerProvid
   }
 }
 
-// ---- Small parts ----
-
-class _Item extends StatelessWidget {
-  const _Item({super.key, required this.label, required this.chosen, required this.onTap, required this.size, required this.child});
-
-  final String label;
-  final bool chosen;
-  final VoidCallback onTap;
-  final Size size;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        selected: chosen,
-        label: label,
-        child: Tooltip(
-          message: label,
-          excludeFromSemantics: true,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(14),
-            child: AnimatedContainer(
-              duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 220),
-              curve: Curves.easeOut,
-              width: size.width,
-              height: size.height,
-              // What is held is lifted into the light.
-              transform: Matrix4.translationValues(0, chosen ? -3 : 0, 0),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                color: chosen ? const Color(0x4DFFD36B) : null,
-                border: Border.all(color: chosen ? const Color(0xFFFFD36B) : Colors.transparent, width: 2),
-                boxShadow: chosen ? const [BoxShadow(color: Color(0x80FFC93C), blurRadius: 12)] : null,
-              ),
-              child: child,
-            ),
-          ),
-        ),
-      );
-}
-
-class _TabButton extends StatelessWidget {
-  const _TabButton({super.key, required this.icon, required this.label, required this.chosen, required this.locked, required this.onTap});
-
-  final String icon;
-  final String label;
-  final bool chosen;
-  final bool locked;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        selected: chosen,
-        hint: locked ? Strings.studioLocked : null,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            child: Column(
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: chosen ? const [Color(0xFFFF86BE), Color(0xFFE22B86)] : const [Color(0x40FFFFFF), Color(0x1AFFFFFF)],
-                        ),
-                        boxShadow: chosen ? const [BoxShadow(color: Color(0x99FF4F9A), blurRadius: 14)] : null,
-                      ),
-                      child: ExcludeSemantics(child: Text(icon, textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: 22))),
-                    ),
-                    if (locked)
-                      const PositionedDirectional(
-                        end: -3,
-                        bottom: -3,
-                        child: ExcludeSemantics(child: Text('🔒', textScaler: TextScaler.noScaling, style: TextStyle(fontSize: 15))),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(label, style: TextStyle(color: chosen ? const Color(0xFFFFD3EA) : Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-}
-
-class _Glass extends StatelessWidget {
-  const _Glass({super.key, required this.label, required this.onTap, required this.child});
-
-  final String label;
-  final VoidCallback onTap;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Tooltip(
-        message: label,
-        child: Material(
-          color: const Color(0x8C2A0F3A),
-          shape: const CircleBorder(side: BorderSide(color: Color(0x66FFD3EA))),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(onTap: onTap, child: SizedBox(width: 48, height: 48, child: Center(child: child))),
-        ),
-      );
-}
-
-/// Comes in with a small spring, once.
-class _Arrive extends StatelessWidget {
-  const _Arrive({required this.child, this.turn = 0});
-
-  final Widget child;
-  final double turn;
-
-  @override
-  Widget build(BuildContext context) => MediaQuery.of(context).disableAnimations
-      ? child
-      : TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 650),
-          curve: Curves.easeOutBack,
-          builder: (_, v, child) => Transform.rotate(angle: (1 - v) * turn, child: Transform.scale(scale: 0.6 + 0.4 * v, child: child)),
-          child: child,
-        );
-}
-
 /// The brush that follows the finger. Until the first touch it shows by itself what to do.
 class _BrushPainter extends CustomPainter {
   _BrushPainter({required this.at, required this.clock, required this.shows, required this.demo, required this.polish})
@@ -1278,4 +1134,23 @@ class _BrushPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BrushPainter old) => true;
+}
+
+/// What waits behind a lock: bottles, gems, or pictures.
+void _drawTreat(Canvas canvas, int treat, int i, double t, ValueNotifier<double> clock) {
+  switch (treat) {
+    case 0:
+      canvas.translate(-30, -44);
+      BottlePainter([const NailPaint(color: 1, finish: 1), const NailPaint(color: 9, finish: 11), const NailPaint(color: 10, finish: 3)][i], clock: clock, place: 1).paint(canvas, const Size(60, 88));
+    case 1:
+      paintGem(canvas, const [1, 0, 6][i], Offset.zero, i == 1 ? 34 : 27, t: t);
+    default:
+      const frame = Rect.fromLTWH(-34, -42, 68, 82);
+      canvas.drawRRect(RRect.fromRectAndRadius(frame.shift(const Offset(0, 5)), const Radius.circular(4)), Paint()..color = const Color(0x80000000)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+      canvas.drawRRect(RRect.fromRectAndRadius(frame, const Radius.circular(4)), Paint()..color = Colors.white);
+      canvas.save();
+      canvas.translate(-28, -36);
+      BackdropPainter(const [2, 4, 10][i], clock: clock).paint(canvas, const Size(56, 56));
+      canvas.restore();
+  }
 }

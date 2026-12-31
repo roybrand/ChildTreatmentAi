@@ -34,26 +34,39 @@ const studioPhotos = ['rose', 'sakura', 'crystal', 'aurora', 'peacock', 'marble'
 const nailPatterns = 9;
 const nailGems = 9;
 
-/// The pictures, read once.
-class StudioPhotos {
-  const StudioPhotos._();
+/// Pictures of one folder, read once.
+class PhotoShelf {
+  PhotoShelf(this.folder, this.names);
 
-  static final Map<int, ui.Image> _images = {};
-  static Future<void>? _loading;
+  final String folder;
+  final List<String> names;
+  final Map<int, ui.Image> _images = {};
+  Future<void>? _loading;
 
-  static ui.Image? of(int index) => _images[index];
+  ui.Image? of(int index) => _images[index];
 
-  static Future<void> load() => _loading ??= () async {
-        for (final (i, name) in studioPhotos.indexed) {
+  Future<void> load() => _loading ??= () async {
+        for (final (i, name) in names.indexed) {
           try {
-            final data = await rootBundle.load('assets/studio/$name.jpg');
+            final data = await rootBundle.load('assets/$folder/$name.jpg');
             final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
             _images[i] = (await codec.getNextFrame()).image;
           } catch (_) {
-            // A picture that cannot be read is drawn as plain polish.
+            // A picture that cannot be read is drawn as plain colour.
           }
         }
       }();
+}
+
+/// The pictures of the nail studio.
+class StudioPhotos {
+  const StudioPhotos._();
+
+  static final _shelf = PhotoShelf('studio', studioPhotos);
+
+  static ui.Image? of(int index) => _shelf.of(index);
+
+  static Future<void> load() => _shelf.load();
 }
 
 // ---- Where things are ----

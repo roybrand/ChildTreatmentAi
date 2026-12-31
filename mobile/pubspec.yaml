@@ -64,9 +64,10 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # Free pictures for the nail studio; see assets/studio/CREDITS.md.
+  # Free pictures for the nail studio and the arena; see CREDITS.md in each folder.
   assets:
     - assets/studio/
+    - assets/arena/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
