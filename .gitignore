@@ -15,3 +15,4 @@ appsettings.Development.json
 
 # Pictures made by mobile/test/look, for looking at only
 mobile/test/look/goldens/
+mobile/dev.local.json

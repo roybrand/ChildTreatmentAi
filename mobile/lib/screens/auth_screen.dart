@@ -16,7 +16,11 @@ class AuthScreen extends StatefulWidget {
 
 class _AuthScreenState extends State<AuthScreen> {
   final _form = GlobalKey<FormState>();
-  final _email = TextEditingController();
+  /// On a developer's own computer the email can be filled in from a file that is not in git:
+  /// flutter build web --dart-define-from-file=dev.local.json. Never a password, since a web build can be read.
+  static const _devEmail = String.fromEnvironment('DEV_EMAIL');
+
+  final _email = TextEditingController(text: _devEmail);
   final _password = TextEditingController();
   bool _newAccount = false;
   bool _busy = false;
@@ -60,8 +64,10 @@ class _AuthScreenState extends State<AuthScreen> {
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
+            // One group, so the browser or the phone can offer to save and fill the email and the password together.
             child: Form(
               key: _form,
+              child: AutofillGroup(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -77,7 +83,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     keyboardType: TextInputType.emailAddress,
                     // Email addresses and passwords are typed left to right even in a Hebrew app.
                     textDirection: TextDirection.ltr,
-                    autofillHints: const [AutofillHints.email],
+                    autofillHints: const [AutofillHints.username, AutofillHints.email],
                     validator: (value) =>
                         value == null || !value.contains('@') || !value.contains('.') ? Strings.emailInvalid : null,
                   ),
@@ -90,6 +96,8 @@ class _AuthScreenState extends State<AuthScreen> {
                       border: OutlineInputBorder(),
                     ),
                     obscureText: true,
+                    autofocus: _devEmail != '',
+                    autofillHints: [_newAccount ? AutofillHints.newPassword : AutofillHints.password],
                     textDirection: TextDirection.ltr,
                     onFieldSubmitted: (_) => _submit(),
                     validator: (value) => value == null || value.length < 10 ? Strings.passwordTooShort : null,
@@ -108,6 +116,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   const SizedBox(height: 16),
                   Text(Strings.notTherapy, style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
                 ],
+              ),
               ),
             ),
           ),
