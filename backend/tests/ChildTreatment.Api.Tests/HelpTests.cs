@@ -112,6 +112,36 @@ public class HelpTests
     }
 
     [Fact]
+    public void The_solution_of_the_parabola_begins_with_what_a_vertex_is_and_checks_the_numbers_beside_it()
+    {
+        for (var seed = 0; seed < 300; seed++)
+        {
+            var made = Curriculum.Make("g9-quadratic-representations", seed)!.Value.Made;
+            var x = int.Parse(made.Answer.ToString(), CultureInfo.InvariantCulture);
+            Assert.StartsWith("הקודקוד הוא המקום הכי נמוך", made.Steps[0].Text);
+            Assert.Equal($"x = {x}", made.Steps[^1].Math);
+
+            // The checked numbers are worked out again from the question as it is written.
+            var checks = made.Steps[^2].Math!.Split('\n');
+            Assert.Equal(3, checks.Length);
+            var values = checks.Select((check, i) =>
+            {
+                var at = x - 1 + i;
+                Assert.StartsWith($"f({at}) = ", check);
+                var value = Value(check.Split(" = ")[1]);
+                Assert.Equal(Value(made.Ask.Math!.Split(" = ")[1].Replace("x", $"{at}")), value);
+                return value;
+            }).ToList();
+            Assert.True(values[1] < values[0] && values[1] < values[2]);
+
+            // The picture shows the same curve, and its lowest place is the answer.
+            var (from, ys) = (made.Visual!.Numbers[0], made.Visual.Numbers.Skip(1).ToList());
+            Assert.Equal(values, ys.Skip(x - 1 - from).Take(3).Select(y => (double)y));
+            Assert.Equal(x, from + ys.IndexOf(ys.Min()));
+        }
+    }
+
+    [Fact]
     public void A_question_nobody_handed_out_and_one_in_English_have_no_help()
     {
         Assert.Null(Curriculum.Help("nothing:1", new Random(1)));

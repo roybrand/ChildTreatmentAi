@@ -1421,6 +1421,8 @@ void main() {
       (const SolutionVisual(kind: 'thermometer', numbers: [12, 15]), Strings.thermometerCaption(12, 15)),
       (const SolutionVisual(kind: 'grid', numbers: [15, 12]), Strings.gridCaption(15, 12)),
       (const SolutionVisual(kind: 'triangle', numbers: [16, 3]), Strings.triangleCaption(16, 3)),
+      (const SolutionVisual(kind: 'graph', numbers: [-2, 12, 7, 4, 3, 4, 7, 12]), Strings.graphCaption(1, 3)),
+      (const SolutionVisual(kind: 'graph', numbers: [-1, 0, -5, -8, -9, -8, -5, 0]), Strings.graphCaption(2, -9)),
     ];
     for (final (visual, caption) in pictures) {
       await tester.pumpWidget(MaterialApp(
@@ -2867,6 +2869,8 @@ void main() {
   test('a line of mathematics is spoken in words, and a picture alone has nothing to say', () {
     expect(spokenMath('3·4 = 12'), '3 כפול 4 שווה 12');
     expect(spokenMath('7 − 2 + 1'), '7 פחות 2 ועוד 1');
+    // Lines written under each other are heard apart.
+    expect(spokenMath('7 = 7\n8 = 8'), '7 שווה 7, 8 שווה 8');
     expect(spokenMath('3/8'), '3 חלקי 8');
 
     // A Hebrew sentence is said in Hebrew; an English sentence in English, with its gap named.

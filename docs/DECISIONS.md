@@ -2,6 +2,14 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2026-12-31: The solution of the parabola begins with what a vertex is
+
+The founder compared our explanation of the vertex with one written by Claude. Ours began with "a square is never negative" and never said why that matters: the vertex is the lowest place, so the question is which x gives the smallest result. The help behind "עדיין לא הבנתי" did say it, but a learner should not have to be stuck to be told the main idea.
+
+**Now:** the first step says what the vertex is, and the graph is beside it, with a point that slides down to the lowest place. Then what changes and what does not, then the x, and then a check with the numbers before and after it. The usual mistake with the sign, and giving the height instead of the x, each have their own hint.
+
+**For other topics:** an explanation should say what is being looked for before it says how. Only this topic was changed. The others have not been read again with this in mind.
+
 ## 2026-12-31: "I still don't get it" brings another kind of help each time
 
 The founder read the explanation of a grade 9 question, the x of a parabola's vertex, and still did not understand it. The explanation used words it did not explain, showed no picture, and ended with a figure saying "now it's clear". When an explanation does not reach a learner, the explanation is at fault, and saying it again does not help.

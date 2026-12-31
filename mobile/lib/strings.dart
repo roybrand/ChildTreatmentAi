@@ -296,6 +296,8 @@ class Strings {
   static String thermometerCaption(int start, int change) =>
       'מתחילים ב-$start, עולים $change מעלות, ומגיעים ל-${start + change}.';
   static String gridCaption(int across, int down) => '$down שורות של $across ריבועים: ${across * down} סמ"ר.';
+  static String graphCaption(int x, int y) => 'המקום הכי נמוך: x הוא \u2066${_signed(x)}\u2069, ו-\u2066f(x)\u2069 הוא \u2066${_signed(y)}\u2069';
+  static String _signed(int n) => n < 0 ? '−${-n}' : '$n';
   static String triangleCaption(int base, int height) =>
       'המשולש הוא בדיוק חצי מהמלבן שסביבו: $base·$height : 2 = ${base * height ~/ 2}.';
   static const triangleHalf = 'החצי השני';

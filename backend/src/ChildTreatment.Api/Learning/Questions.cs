@@ -121,6 +121,8 @@ public sealed record Slip(Rational Wrong, string Hint);
 /// aim: a ball on a straight line, kicked at Numbers[0] degrees from its right side, as a game.
 /// wrap: a gift to wrap, as a game: a lid of Numbers[0] by Numbers[1] squares, or a box of Numbers[0] by
 /// Numbers[1] by Numbers[2].
+/// graph: a curve or a line. Numbers[0] is the first x, and after it is the y of each x from there. A point
+/// on it stops at the lowest place.
 /// triangle: a triangle with base Numbers[0] and height Numbers[1], as half of the rectangle around it.</param>
 /// <param name="Labels">Names for the parts of the picture, when it has named parts: the two sides of a share.</param>
 public sealed record Visual(string Kind, IReadOnlyList<int> Numbers, IReadOnlyList<string>? Labels = null);
@@ -819,8 +821,23 @@ public static class QuestionBank
         {
             int p = R(r, 1, 9), q = R(r, -9, 9);
             return Q([p, q], "מהו שיעור ה-x של קודקוד הפרבולה?", $"f(x) = (x {M} {p}){Sup(2)} {Plus(q)}", p,
-                new Line("הביטוי שבריבוע אף פעם אינו שלילי, והוא הכי קטן כשהוא שווה לאפס.", $"x {M} {p} = 0"),
-                new Line("לכן הקודקוד נמצא ב:", $"x = {p}"));
+                // The idea first: a vertex is the lowest place. Without it the rest is a trick with a bracket.
+                new Line("הקודקוד הוא המקום הכי נמוך בפרבולה הזו. לכן מחפשים את ה-x שנותן את התוצאה הכי קטנה."),
+                new Line((q == 0 ? "" : $"המספר \u2066{Plus(q).Replace(" ", "")}\u2069 לא משתנה. רק הריבוע משתנה. ")
+                    + "ריבוע אף פעם לא שלילי, ולכן הכי קטן שהוא יכול להיות הוא 0.", $"(x {M} {p}){Sup(2)} = 0"),
+                new Line("ריבוע הוא 0 כשמה שבתוך הסוגריים הוא\u00A00.", $"x {M} {p} = 0"),
+                new Line("בודקים גם את המספר שלפני ואת המספר שאחרי. בשניהם התוצאה גדולה יותר:",
+                    string.Join("\n", new[] { p - 1, p, p + 1 }.Select(x => $"f({x}) = {Whole(Y(x))}"))),
+                new Line("לכן שיעור ה-x של הקודקוד הוא:", $"x = {p}")) with
+            {
+                Visual = new Visual("graph", [p - 3, .. Enumerable.Range(p - 3, 7).Select(Y)]),
+                Slips = Slips(p,
+                    (-p, $"כדאי לבדוק את הסימן: איזה x הופך את \u2066x {M} {p}\u2069 ל-0?"),
+                    (q, "זה המספר שמחוץ לסוגריים. הוא אומר כמה גבוה הקודקוד, וכאן מחפשים את ה-x שלו.")),
+            };
+
+            int Y(int x) => (x - p) * (x - p) + q;
+            static string Whole(int n) => n < 0 ? $"{M}{-n}" : $"{n}";
         },
         ["quadratic-root"] = (r, w) =>
         {

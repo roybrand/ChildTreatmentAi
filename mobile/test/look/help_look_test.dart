@@ -6,10 +6,13 @@ import 'dart:io';
 import 'package:child_treatment/api/api_client.dart';
 import 'package:child_treatment/api/models.dart';
 import 'package:child_treatment/api/token_store.dart';
+import 'package:child_treatment/games/explain_dialogue.dart';
 import 'package:child_treatment/games/help_ladder.dart';
 import 'package:child_treatment/games/help_pictures.dart';
 import 'package:child_treatment/learning/glossary.dart';
+import 'package:child_treatment/widgets/cartoon.dart';
 import 'package:child_treatment/widgets/sfx.dart';
+import 'package:child_treatment/widgets/visuals.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -134,5 +137,31 @@ void main() {
     await look('5_similar');
     await tap('help-still');
     await look('6_rest');
+  });
+
+  testWidgets('the solution of the parabola, told to its end, as it looks on a phone', skip: skip, (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 1750);
+    addTearDown(tester.view.reset);
+    final topic = all.firstWhere((h) => h['generator'] == 'parabola-vertex');
+    final check = PracticeCheck.fromJson(topic['check'] as Map<String, dynamic>);
+    await tester.pumpWidget(page(SingleChildScrollView(
+      padding: const EdgeInsets.all(12),
+      child: ExplainDialogue(
+        steps: check.steps,
+        answer: check.answer,
+        revealed: check.steps.length,
+        onNext: () {},
+        asker: Voice(figure: figureOf('', 3, '👧')),
+        helper: Voice(figure: figureOf('', 0, '👩')),
+        picture: SolutionPicture(visual: check.visual!, world: null),
+        onStuck: () {},
+      ),
+    )));
+    // The figures never stand still, so this waits for a time and not for rest.
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/help_parabola_solution.png'));
   });
 }

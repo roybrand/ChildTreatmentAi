@@ -158,6 +158,7 @@ Asked for by the founder: the questions were dull and nothing pulled a learner a
     - The server makes it (`Learning/HelpBank.cs`, `GET /api/practice/help/{questionId}`), the app draws it (`games/help_pictures.dart`, `games/help_ladder.dart`). 30 words were added to the glossary
     - 401 backend tests and 127 app tests pass, and the web build works. The tests work out every sum in the help again, for 120 questions of each topic. The real API was run on a temporary database for grades 3 to 9
     - **Seen:** Claude looked at a picture of every topic. That found scales leaning the wrong way, now fixed
+    - **The parabola, again:** its solution now begins with "the vertex is the lowest place", shows the graph, and checks the numbers beside the answer. 403 backend tests and 129 app tests, counting the pictures, pass. The other topics were not read again for the same gap
     - **Not checked:** a phone in the hand, a mathematics teacher reading the Hebrew, and above all a child who did not understand. English has no such help. Questions to act out in the shop have only the words and a similar question
   - **Next: children.** [PLAYTEST.md](PLAYTEST.md) is ready and not run. No third world before it
   - **The next levels of learning needs, one by one.** Asked for by the founder, in the order of [LEARNING_NEEDS.md](LEARNING_NEEDS.md), where each level says what was built.

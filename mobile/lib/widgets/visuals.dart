@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../api/models.dart';
+import '../games/help_pictures.dart';
 import '../strings.dart';
 import 'scene.dart';
 
@@ -41,6 +44,7 @@ class SolutionPicture extends StatelessWidget {
       'thermometer' when n.length == 2 => _Thermometer(start: n[0], change: n[1], world: world),
       'grid' when n.length == 2 => _Grid(across: n[0], down: n[1], world: world),
       'triangle' when n.length == 2 => _Triangle(base: n[0], height: n[1], world: world),
+      'graph' when n.length > 3 => _Graph(numbers: n),
       // A picture this version of the app does not know how to draw is left out.
       _ => const SizedBox.shrink(),
     };
@@ -88,6 +92,38 @@ class _ArriveState extends State<_Arrive> with SingleTickerProviderStateMixin {
 double _arrived(double t, int index, int count) {
   final start = count <= 1 ? 0.0 : index / count * 0.75;
   return Curves.easeOutBack.transform(((t - start) / 0.25).clamp(0.0, 1.0));
+}
+
+/// A parabola, and a point that slides down it and stops at the lowest place.
+class _Graph extends StatelessWidget {
+  const _Graph({required this.numbers});
+
+  final List<int> numbers;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ys = numbers.skip(1).toList();
+    final lowest = ys.reduce(math.min), goal = ys.indexOf(lowest);
+    final move = HelpTry(kind: 'graph', numbers: numbers, task: '', found: '', start: 0, goal: goal, frames: const []);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ExcludeSemantics(
+          child: SizedBox(
+            width: 320,
+            height: 230,
+            child: _Arrive(
+              builder: (context, t) =>
+                  CustomPaint(painter: HelpPainter(move, goal * Curves.easeInOut.transform(t), HelpColors.of(theme), DefaultTextStyle.of(context).style)),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(Strings.graphCaption(numbers[0] + goal, lowest), style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
+      ],
+    );
+  }
 }
 
 /// Two shelves, filled in rounds: each round puts a few things on the first shelf and a few on the

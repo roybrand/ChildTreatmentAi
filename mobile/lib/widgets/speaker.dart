@@ -56,6 +56,7 @@ String spokenSays(String says) => says
 /// they are first read; the signs are named so that nothing is left as a symbol.
 String spokenMath(String math) {
   const words = {
+    '\n': ', ',
     '·': ' כפול ',
     ':': ' חלקי ',
     '/': ' חלקי ',
