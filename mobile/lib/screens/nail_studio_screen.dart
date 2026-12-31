@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../games/nail_art.dart';
+import '../games/play_learning.dart';
 import '../games/studio_question.dart';
 import '../strings.dart';
 import '../widgets/calm_break.dart';
@@ -24,8 +25,9 @@ import '../widgets/supports.dart';
 ///
 /// A large hand waits under the lights. The learner chooses a shape, paints each nail with a brush that
 /// follows the finger, adds patterns and gems, chooses what is behind it, and takes a picture for the album.
-/// Three treats are opened with a question of the class each: the magic polishes, the gems, and the photo
-/// corner. The rest is free from the first moment, nothing is timed, and nothing is judged.
+/// The painting is also the learning: an order says what to paint, as a question whose answer is a number of
+/// nails, or as a sentence in English. Three treats open along the way, or with a story question each: the magic
+/// polishes, the gems, and the photo corner. The rest is free from the first moment, nothing is timed, and nothing is judged.
 class NailStudioScreen extends StatefulWidget {
   const NailStudioScreen({super.key, required this.api, required this.child, required this.world});
 
@@ -74,6 +76,12 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
   int? _pattern;
   int? _gem = 0;
 
+  late final _play = PlayLearning(widget.api, widget.child.id, 'studio')..addListener(_onPlay);
+  PlayRound? _orderOf;
+
+  /// The nails that were painted for the order, in turn.
+  final _done = <int>[];
+
   final _wet = <int, WetPaint>{};
   final _covered = <int, Set<int>>{};
   int? _onNail;
@@ -114,6 +122,7 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
   @override
   void dispose() {
     _ticker.dispose();
+    _play.dispose();
     _clock.dispose();
     _sparks.dispose();
     _brush.dispose();
@@ -127,6 +136,7 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
       final day = await widget.api.studio(widget.child.id);
       if (mounted) {
         setState(() => _day = day);
+        _play.load();
       }
     } catch (e) {
       if (mounted) {
@@ -152,6 +162,99 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
           _dry(i);
         }
       }
+    }
+  }
+
+  // ---- The order ----
+
+  void _onPlay() {
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      final round = _play.round;
+      if (!identical(round, _orderOf)) {
+        _orderOf = round;
+        _done.clear();
+        if (round != null) {
+          if (!_brushing) {
+            _tab = _Tab.polish;
+            _finish = 0;
+          }
+          if (Support.on(Support.readAloud)) {
+            readLines(playLines(round, english: _play.subject == 'english'), context: context);
+          }
+        }
+      }
+    });
+  }
+
+  /// A nail was painted while an order waits.
+  void _paintedForOrder(int i, int color) {
+    if (!_play.asking) {
+      return;
+    }
+    final round = _play.round!;
+    if (round.targets.isEmpty) {
+      // As many nails as the answer: they are counted as they are painted, and checked when the learner says so.
+      setState(() => color < 0 ? _done.remove(i) : _done.contains(i) ? null : _done.add(i));
+      _play.say(null);
+      return;
+    }
+    if (color < 0) {
+      return;
+    }
+    final name = _play.set!.nails[i];
+    final said = '\u2066${name.math}\u2069 = ${name.text}';
+    final target = round.targets.where((t) => t.nail == i).firstOrNull;
+    if (target == null || !target.colors.contains(color)) {
+      // Paint what was meant is still open: the name of what was painted helps to find it.
+      _play.miss(i, target == null ? said : target.hint);
+      return;
+    }
+    setState(() => _done.contains(i) ? null : _done.add(i));
+    if (_done.length == round.targets.length) {
+      _solved();
+    } else {
+      _play.say('✔ $said, ${target.hint}');
+    }
+  }
+
+  void _checkCount() {
+    _dryAll();
+    final count = _done.length;
+    if (count == 0) {
+      return;
+    }
+    final answer = _play.round!.answers[count - 1];
+    if (answer.right) {
+      _solved();
+    } else {
+      Sfx.drop();
+      _play.miss(count, Strings.studioCounted(count, answer.hint));
+      if (Support.on(Support.readAloud)) {
+        readLines([SpokenLine(_play.hint!, 'he-IL')], context: context);
+      }
+    }
+  }
+
+  void _solved() {
+    final line = _play.round!.steps.last;
+    _play.solve();
+    if (_play.subject == 'english' && !Sfx.muted && line.math != null) {
+      readLines([SpokenLine(line.math!, 'en-US')]);
+    }
+    Sfx.success();
+    for (final i in _done) {
+      _sparks.burst(_onScreen(fingers[i].toBoard(fingers[i].rect.center)), count: 26, speed: 260);
+    }
+    // Every two orders open a treat.
+    final treat = _play.done ~/ 2 - 1;
+    if (_play.done.isEven && treat <= 2 && !_open.contains(treat)) {
+      Sfx.unlock();
+      setState(() => _open.add(treat));
+      _sparks.confetti((_screenKey.currentContext!.findRenderObject()! as RenderBox).size);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(Strings.playOpened(Strings.studioTreats[treat]))));
     }
   }
 
@@ -187,6 +290,7 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
     setState(() => _design = _design.withNail(i, wet.after.copyWith(gems: _design.nails[i].gems)));
     Sfx.nail(i);
     _sparks.burst(_onScreen(fingers[i].toBoard(fingers[i].rect.center)), count: 18, speed: 150);
+    _paintedForOrder(i, wet.after.color);
   }
 
   void _dryAll() => _wet.keys.toList().forEach(_dry);
@@ -216,6 +320,11 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
     final local = fingers[i].toLocal(board);
     final wet = _wetAt(i);
     if (wet == null || wet.spread != 0) {
+      if (wet == null && _onNail != i) {
+        // It has this colour already, and that counts as painted.
+        _onNail = i;
+        _paintedForOrder(i, _color);
+      }
       return;
     }
     if (_onNail != i || wet.strokes.isEmpty) {
@@ -280,6 +389,8 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
     if (_brushing) {
       if (_wetAt(i) != null) {
         _spread(i, local);
+      } else {
+        _paintedForOrder(i, _color);
       }
       return;
     }
@@ -418,7 +529,8 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
   Widget build(BuildContext context) {
     final page = Theme.of(context);
     final dark = studioDark(context);
-    final overlay = _asking != null || _photo != null;
+    final explain = _play.set != null && (_play.teaching || _play.explaining);
+    final overlay = _asking != null || _photo != null || explain;
     return ListenableBuilder(
       listenable: Support.current,
       builder: (context, _) => Theme(
@@ -459,7 +571,7 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
                       constraints: const BoxConstraints(maxWidth: 640),
                       child: ExcludeFocus(
                         excluding: overlay,
-                        child: Column(children: [Expanded(child: _stage()), _tray()]),
+                        child: Column(children: [if (!_play.teaching && _tab != _Tab.photo) _order(), Expanded(child: _stage()), _tray()]),
                       ),
                     ),
                   ),
@@ -496,6 +608,31 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
                     ),
                   ),
                 ),
+              if (explain && _asking == null && _photo == null)
+                SafeArea(
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 560),
+                        child: Theme(
+                          data: page,
+                          child: Arrive(
+                            child: PlayExplain(
+                              key: ValueKey((_play.set, _play.teaching, _play.turn)),
+                              play: _play,
+                              world: widget.world,
+                              onLater: () {
+                                _play.start();
+                                _choose(_Tab.shape);
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               if (_photo case final photo?) SafeArea(child: Center(child: _result(photo))),
               IgnorePointer(child: CustomPaint(painter: SparklesPainter(_sparks))),
               if (_flash > 0) IgnorePointer(child: ColoredBox(color: Colors.white.withValues(alpha: Curves.easeIn.transform(_flash)))),
@@ -506,10 +643,38 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
     );
   }
 
+  /// The order, above the hand.
+  Widget _order() {
+    final counting = _play.asking && _play.round!.targets.isEmpty;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: math.max(130, MediaQuery.sizeOf(context).height * 0.28)),
+        child: PlayBanner(
+          play: _play,
+          tint: const Color(0xD9341046),
+          accent: const Color(0xFFFF86BE),
+          how: counting ? Strings.studioCount : null,
+          below: counting && _done.isNotEmpty
+              ? Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  children: [
+                    FilledButton(key: const ValueKey('studio-check'), onPressed: _checkCount, child: const Text(Strings.studioReady)),
+                    TextButton(key: const ValueKey('studio-clear'), onPressed: () => setState(_done.clear), child: const Text(Strings.studioClear)),
+                  ],
+                )
+              : null,
+        ),
+      ),
+    );
+  }
+
   Widget _stage() => Stack(
         children: [
           Positioned.fill(
-            top: 34,
+            // An order has the room of the idea, which waits until it is done.
+            top: _play.asking ? 0 : 34,
             child: FittedBox(
               alignment: Alignment.bottomCenter,
               child: GestureDetector(
@@ -555,6 +720,22 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
                             child: const SizedBox.expand(),
                           ),
                         ),
+                      // The nails that count for the order.
+                      if (_play.asking)
+                        for (final (n, i) in _done.indexed)
+                          Positioned.fromRect(
+                            rect: Rect.fromCenter(center: fingers[i].toBoard(fingers[i].rect.bottomCenter + const Offset(0, 20)), width: 32, height: 32),
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                key: ValueKey('counted-$i'),
+                                decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFFFD36B), boxShadow: [BoxShadow(color: Color(0x80000000), blurRadius: 5)]),
+                                child: Center(
+                                  child: Text(_play.round!.targets.isEmpty ? '${n + 1}' : '✓',
+                                      textScaler: TextScaler.noScaling, style: const TextStyle(color: Color(0xFF3A1030), fontSize: 19, fontWeight: FontWeight.w900)),
+                                ),
+                              ),
+                            ),
+                          ),
                       IgnorePointer(
                         child: CustomPaint(
                           painter: _BrushPainter(
@@ -584,7 +765,7 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
                   onTap: _album,
                   child: const Icon(Icons.photo_library_outlined, color: Colors.white),
                 ),
-                Expanded(
+                if (_play.asking) const Spacer() else Expanded(
                   child: Center(
                     child: Tooltip(
                       message: Strings.studioIdea,
@@ -602,7 +783,8 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
                     ),
                   ),
                 ),
-                GlassButton(
+                // A surprise paints every nail, which is no answer to an order.
+                if (!_play.asking) GlassButton(
                   key: const ValueKey('studio-dice'),
                   label: Strings.studioDice,
                   onTap: _dice,
@@ -659,7 +841,8 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
           ),
           const SizedBox(height: 4),
           SizedBox(
-            height: 132,
+            // On a low screen the hand needs the room more than the shelf does, which scrolls.
+            height: _play.asking && MediaQuery.sizeOf(context).height < 820 ? 84 : 132,
             width: double.infinity,
             child: SingleChildScrollView(
               key: ValueKey('studio-shelf-${_tab.name}'),

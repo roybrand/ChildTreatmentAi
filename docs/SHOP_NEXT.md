@@ -97,6 +97,18 @@ Built on 2026-12-31. The first card on the home page in a world of ball games (`
 - **The cards** are in `Learning/SportAlbum.cs`: numbers only, the latest 60, part of the family's export and deletion
 - **Shared with the studio:** `widgets/studio_parts.dart` and `games/studio_question.dart`
 
+## What is learned in the two games of making
+
+Built on 2026-12-31, after the founder said that the games taught nothing. The answer is given by the playing. See [DECISIONS.md](DECISIONS.md) for the rule that every next game is held to.
+
+- **The sets** are made in `Learning/PlaySets.cs` and served at `/api/children/{id}/play/{arena|studio}?subject=math|english`. A set has an explanation, six rounds on one sub-topic, and three easier rounds. No model is called
+- **Mathematics** uses the questions of the class. The arena takes any sub-topic whose text and answers are short enough. The studio takes those whose answer is a whole number from 1 to 5, since that many nails are painted
+- **The wrong answers are the known mistakes** (`Slip`), each with its own hint. A number near the answer fills in where there are not enough, with the first step of the solution as its hint
+- **English in the arena** is the words of the learner's world, for every class, and grammar from grade 5. **English in the studio** is orders about fingers and colours, longer and harder by class: "except", "between", "Don't paint"
+- **Come back:** a sub-topic that did not go well lately is chosen more often, with smaller numbers. Rounds are recorded like any practice question, and one that took help is recorded as such. Orders in English belong to no sub-topic and are not recorded
+- **In the app:** `games/play_learning.dart` holds the state, the banner and the explanation for both games
+- **Limits:** grades 3 and 4 have one mathematics sub-topic each in the studio. The words are those of the built-in guide until a learner has their own
+
 ## More worlds: only after the trial
 
 The team is the second world, for grade 7 only. The next ones wait for [PLAYTEST.md](PLAYTEST.md). A world is worth building when it asks questions the shop cannot ask honestly, so these are candidates and not a plan:

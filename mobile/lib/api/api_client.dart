@@ -241,6 +241,11 @@ class ApiClient {
   Future<void> addToAlbum(String childId, NailDesign design) =>
       _send('POST', '/api/children/$childId/studio/album', body: design.toJson());
 
+  /// Rounds on one sub-topic, to be answered by playing: [game] is arena or studio, [subject] math or english.
+  /// [not] is the sub-topic that was just played.
+  Future<PlaySet> playSet(String childId, String game, String subject, {String? not}) async => PlaySet.fromJson(
+      await _send('GET', '/api/children/$childId/play/$game?subject=$subject${not == null ? '' : '&not=$not'}') as Map<String, dynamic>);
+
   /// A day in the arena of a sports world: a question of the learner's class for each treat.
   Future<ShopDay> arena(String childId) async =>
       ShopDay.fromJson(await _send('GET', '/api/children/$childId/arena') as Map<String, dynamic>);

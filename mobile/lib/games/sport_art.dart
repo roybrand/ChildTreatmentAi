@@ -504,6 +504,26 @@ void paintAim(Canvas canvas, Offset c, double r, int index, double t) {
   canvas.drawPath(star, Paint()..style = PaintingStyle.stroke..strokeWidth = r * 0.1..color = Colors.white);
 }
 
+/// A board that hangs from two ropes and carries an answer. [text] is laid out already.
+void paintSign(Canvas canvas, Offset c, Size size, TextPainter text, int index, double t) {
+  canvas.save();
+  canvas.translate(c.dx, c.dy - size.height);
+  canvas.rotate(0.035 * math.sin(t * 1.7 + index * 1.9));
+  canvas.translate(0, size.height);
+  final color = const [Color(0xFFFFD23C), Color(0xFF52E3FF), Color(0xFFFF6FB5)][index % 3];
+  for (final x in [-0.32, 0.32]) {
+    canvas.drawLine(Offset(size.width * x, -size.height / 2 - 26), Offset(size.width * x, -size.height / 2), Paint()..color = const Color(0xCCFFFFFF)..strokeWidth = 1.6);
+  }
+  paintGlow(canvas, Offset.zero, size.width * 0.78, color.withValues(alpha: 0.45));
+  final board = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: size.width, height: size.height), const Radius.circular(12));
+  canvas.drawRRect(board, Paint()..shader = ui.Gradient.linear(Offset(0, -size.height / 2), Offset(0, size.height / 2), [Colors.white, Color.lerp(color, Colors.white, 0.72)!]));
+  canvas.drawRRect(board, Paint()..style = PaintingStyle.stroke..strokeWidth = 3.4..color = color);
+  final fit = math.min(1.0, math.min((size.width - 10) / text.width, (size.height - 6) / text.height));
+  canvas.scale(fit);
+  text.paint(canvas, Offset(-text.width / 2, -text.height / 2));
+  canvas.restore();
+}
+
 // ---- The shirt ----
 
 Path _shirtPath(Rect r) {

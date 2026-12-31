@@ -477,7 +477,11 @@ class Strings {
   ];
   static const studioShape = ['שקד', 'סגלגל', 'מרובע', 'בלרינה', 'מחודד'];
   static String studioSkin(int number) => 'גוון יד $number';
-  static String studioColor(int number) => 'לק מספר $number';
+  static const colorNames = [
+    'אדום', 'ורוד', 'ורוד בהיר', 'אלמוג', 'כתום', 'שמנת', 'טורקיז', 'ירוק', //
+    'כחול בהיר', 'כחול כהה', 'סגול', 'סגול בהיר', 'שחור', 'לבן', 'בורדו', 'כסף',
+  ];
+  static String studioColor(int number) => 'לק ${colorNames[number - 1]}';
   static const studioRemover = 'מסיר לק';
   static String studioNail(int number) => 'ציפורן $number';
   static String studioPattern(int number) => 'דוגמה $number';
@@ -525,6 +529,29 @@ class Strings {
   static const studioNotSaved = 'התמונה לא נשמרה הפעם. אפשר לצלם שוב.';
   static const studioAgain = 'עוד עיצוב';
   static const studioKeep = 'להמשיך לעצב';
+
+  // Learning by playing, in the studio and in the arena.
+  static const playSubjects = ['🔢 חשבון', '🔤 אנגלית'];
+  static const playMore = ['🔢 לשחק בחשבון', '🔤 לשחק באנגלית'];
+  static const playExample = 'קודם דוגמה אחת ביחד, ואז משחקים';
+  static const playWords = 'קודם מכירים את המילים, ואז משחקים';
+  static const playStart = 'לשחק!';
+  static const playGotIt = 'הבנתי, ממשיכים';
+  static const playLater = 'קודם לעצב';
+  static const playHelp = 'מה כתוב כאן?';
+  static const playNext = 'הבא';
+  static const playFinish = 'סיימנו!';
+  static String playSetDone(String title) => '🎉 $title: כל הכבוד על הדרך!';
+  static String playTurn(int turn, int turns) => 'שלב $turn מתוך $turns';
+  static String playOpened(String treat) => 'נפתח: $treat! 🎁';
+  static const arenaAnswer = 'בועטים אל התשובה';
+  static const arenaAnswerHoop = 'זורקים לכיוון התשובה';
+  static String arenaAnswerSign(String answer) => 'לשלוח את הכדור אל $answer';
+  static const arenaNotThis = 'הנה רמז למעלה, ועוד כדור';
+  static const studioCount = 'צובעים ציפורניים כמספר התשובה, בכל צבע';
+  static const studioReady = 'מוכן! לבדוק';
+  static const studioClear = 'לספור מחדש';
+  static String studioCounted(int count, String? hint) => 'נצבעו $count. ${hint ?? ''}';
 
   // The arena.
   static const arenaTitle = 'זירת הקסם';

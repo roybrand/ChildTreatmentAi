@@ -2,6 +2,20 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2026-12-31: In the games of making, the playing itself is the learning
+
+The founder said it plainly: the studio and the arena do not teach anything, and teaching mathematics and English is the whole purpose. That was right. Both games had three questions of the class that opened treats, and the playing between them taught nothing.
+
+**What changed:** the answer is given by playing. In the arena the question stands over the pitch, the answers hang in the goal or around the hoop, and the ball is sent to the right one. In the studio an order says what to paint: a question whose answer is a number of nails, or a sentence in English such as "Paint the ring finger red."
+
+**Each set teaches one thing:** it opens with a worked example told step by step, or with the words of the game, and then come six rounds on the same sub-topic, the first two with smaller numbers. The wrong answers are the common mistakes, so meeting one brings what that mistake is. After a round that took help comes an easier one. What was found is written out whole at the end of each round.
+
+**What did not change:** nothing is called wrong, timed or scored, help is always open, and every round ends with the right answer found. The treats now open along the way, one for every two rounds, with or without help. The three story questions stay as another way to open them.
+
+**Free making is still there:** "קודם לעצב" closes the explanation, and the shelves are open at any time. Making is what draws a learner in, so it is not taken away.
+
+**A rule for every next game:** if the learner can play for five minutes without using what is taught, it is decoration and not a lesson.
+
 ## 2026-12-31: The sports world gets its own game, an arena
 
 Asked for by the founder after the nail studio: a similar game for the sports world. The learner makes a shirt and a ball, and shoots with a swipe of the finger. Three questions of the class open the magic balls, the stadiums, and a machine that prints cards to collect. Like the studio, it deepens a world that exists and is not a third world.

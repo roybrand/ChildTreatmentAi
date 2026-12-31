@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../games/nail_art.dart';
+import '../games/play_learning.dart';
 import '../games/sport_art.dart';
 import '../games/studio_question.dart';
 import '../strings.dart';
@@ -28,8 +29,10 @@ const _night = Color(0xFF080F2A);
 /// The arena: the learner makes a shirt and a ball, and plays with them by hand.
 ///
 /// A swipe of the finger sends the ball to a goal or a hoop, and a swipe in a curve makes it spin and bend.
-/// Three stars wait to be hit. Nobody stands in the way, no shot is counted, and a ball that misses is followed
-/// by another. Three treats are opened with a question of the class each: the magic balls, the stadiums, and
+/// The playing is the learning: a question of the class is asked over the pitch, its answers hang in the goal,
+/// and the ball is sent to the right one. A ball that meets another answer brings back what that answer really
+/// is, and another ball. Between sets three stars wait to be hit. Nobody stands in the way and no shot is
+/// counted. Three treats open along the way, or with a story question of the class each: the magic balls, the stadiums, and
 /// the card to keep. The rest is free from the first moment.
 class ArenaScreen extends StatefulWidget {
   const ArenaScreen({super.key, required this.api, required this.child, required this.world});
@@ -46,7 +49,7 @@ enum _Tab { shirt, ball, magic, stadium, card }
 
 /// A ball on its way, from [start] to [end], which is in the plane of the goal or the hoop.
 class _Shot {
-  _Shot(this.start, this.end, this.bend, {required this.high, required this.long, required this.fits, this.off = 0});
+  _Shot(this.start, this.end, this.bend, {required this.high, required this.long, required this.fits, this.off = 0, this.answer});
 
   final Spot3 start;
   final Spot3 end;
@@ -64,6 +67,9 @@ class _Shot {
   /// For a ball that touches the hoop and leaves it: to which side.
   final double off;
 
+  /// The answer it was sent to, when one was asked for. An answer that is not the right one sends it back.
+  final int? answer;
+
   double age = 0;
   bool landed = false;
 
@@ -79,6 +85,9 @@ class _Shot {
     final y = s < fall ? end.y - 4.9 * s * s : ballRadius + math.max(0, 2.6 * (s - fall) - 4.9 * (s - fall) * (s - fall));
     if (hoop) {
       return fits ? Spot3(end.x, y, end.z) : off != 0 ? Spot3(end.x + off * 2.4 * s, y + 1.1 * math.sin(math.min(1, s / 0.6) * math.pi), end.z - 2.5 * s) : Spot3(end.x + (end.x - start.x) * s, y, end.z + 5 * s);
+    }
+    if (!fits && answer != null) {
+      return Spot3(end.x * (1 - 0.3 * s), y, end.z - 5 * s);
     }
     return fits ? Spot3(end.x, y, end.z + 1.2 * (1 - math.exp(-s * 7))) : Spot3(end.x + (end.x - start.x) * s * 0.8, y, end.z + 11 * s);
   }
@@ -104,6 +113,14 @@ class _ArenaScreenState extends State<ArenaScreen> with SingleTickerProviderStat
   int _ballPart = 0;
 
   final _open = <int>{};
+  late final _play = PlayLearning(widget.api, widget.child.id, 'arena')..addListener(_onPlay);
+
+  /// The answers as they are drawn, laid out once for each round.
+  final _signs = <TextPainter>[];
+  PlayRound? _signsOf;
+
+  /// The shelf is closed while a question is asked, so the pitch has the room.
+  bool _shelfOpen = true;
   int? _asking;
 
   // The play.
@@ -130,6 +147,9 @@ class _ArenaScreenState extends State<ArenaScreen> with SingleTickerProviderStat
   bool get _moves => Scene.animate && mounted && !MediaQuery.of(context).disableAnimations;
   bool get _hoop => _design.sport == 1;
   bool get _playing => _tab != _Tab.shirt && _tab != _Tab.card;
+
+  /// The answers hang in the goal now.
+  bool get _asked => _play.asking && _playing;
 
   @override
   void initState() {
@@ -160,6 +180,10 @@ class _ArenaScreenState extends State<ArenaScreen> with SingleTickerProviderStat
   @override
   void dispose() {
     _ticker.dispose();
+    _play.dispose();
+    for (final sign in _signs) {
+      sign.dispose();
+    }
     _clock.dispose();
     _loud.dispose();
     _changed.dispose();
@@ -173,6 +197,7 @@ class _ArenaScreenState extends State<ArenaScreen> with SingleTickerProviderStat
       final day = await widget.api.arena(widget.child.id);
       if (mounted) {
         setState(() => _day = day);
+        _play.load();
       }
     } catch (e) {
       if (mounted) {
@@ -196,6 +221,99 @@ class _ArenaScreenState extends State<ArenaScreen> with SingleTickerProviderStat
       setState(() => _say = null);
     }
     _clock.value += dt;
+  }
+
+  // ---- What is asked ----
+
+  void _onPlay() {
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      final round = _play.round;
+      if (!identical(round, _signsOf)) {
+        _signsOf = round;
+        for (final sign in _signs) {
+          sign.dispose();
+        }
+        _signs.clear();
+        if (round != null) {
+          _say = null;
+          _shelfOpen = false;
+          _tab = _Tab.ball;
+          final family = Theme.of(context).textTheme.bodyMedium;
+          for (final answer in round.answers) {
+            _signs.add(TextPainter(
+              text: TextSpan(
+                text: answer.text,
+                style: TextStyle(fontFamily: family?.fontFamily, fontFamilyFallback: family?.fontFamilyFallback, color: const Color(0xFF10204F), fontSize: answer.text.length < 5 ? 30 : 19, fontWeight: FontWeight.w900, height: 1.1),
+              ),
+              textAlign: TextAlign.center,
+              textDirection: answer.text.contains(RegExp('[א-ת]')) ? TextDirection.rtl : TextDirection.ltr,
+              maxLines: 2,
+            )..layout(maxWidth: 104));
+          }
+          if (Support.on(Support.readAloud)) {
+            readLines(playLines(round, english: _play.subject == 'english'), context: context);
+          }
+        }
+      }
+    });
+    _changed.value++;
+  }
+
+  /// Where an answer hangs: in the goal, or on both sides of the hoop and under it.
+  Spot3 _signAt(int i) {
+    final side = i - (_play.round!.answers.length - 1) / 2;
+    return _hoop ? Spot3(side * 2.75, side.abs() < 0.4 ? 1.35 : 2.2, hoopFar) : Spot3(side * 2.62, 1.35, goalFar);
+  }
+
+  static const _signSize = Size(96, 46);
+
+  /// The ball came to an answer.
+  void _met(int answer, Offset at) {
+    final met = _play.round!.answers[answer];
+    if (!met.right) {
+      Sfx.drop();
+      setState(() => _tell(Strings.arenaNotThis));
+      _play.miss(answer, met.hint);
+      if (met.hint != null && Support.on(Support.readAloud)) {
+        readLines([SpokenLine(met.hint!, 'he-IL')], context: context);
+      }
+      return;
+    }
+    final line = _play.round!.steps.last;
+    _play.solve();
+    // An English sentence or word is heard once it is whole.
+    if (_play.subject == 'english' && !Sfx.muted && line.math != null) {
+      readLines([SpokenLine(line.math!, 'en-US')]);
+    }
+    _sparks.burst(at, count: 60, speed: 340);
+    _openNext();
+  }
+
+  /// Every two rounds open a treat, and put it in the learner's hands.
+  void _openNext() {
+    final treat = _play.done ~/ 2 - 1;
+    if (_play.done.isOdd || treat > 2 || _open.contains(treat)) {
+      return;
+    }
+    Sfx.unlock();
+    setState(() {
+      _open.add(treat);
+      _equip(treat);
+      _tell(Strings.playOpened(Strings.arenaTreats[treat]), long: 4);
+    });
+    _sparks.confetti(_screen);
+  }
+
+  void _equip(int treat) {
+    if (treat == 0 && _design.magic == 0) {
+      _design = _design.copyWith(magic: 1);
+    }
+    if (treat == 1 && _design.stadium == 0) {
+      _design = _design.copyWith(stadium: 1);
+    }
   }
 
   // ---- The ball ----
@@ -240,6 +358,10 @@ class _ArenaScreenState extends State<ArenaScreen> with SingleTickerProviderStat
   void _land() {
     final shot = _shot!..landed = true;
     final bent = shot.bend.abs() > 0.45 && !_spinTold;
+    if (shot.answer case final answer? when !shot.fits) {
+      _met(answer, _onScreen(shot.end.board));
+      return;
+    }
     if (!shot.fits) {
       setState(() => _tell(shot.off != 0 ? Strings.arenaRim : Strings.arenaMissed[_random.nextInt(Strings.arenaMissed.length)]));
       Sfx.drop();
@@ -249,7 +371,10 @@ class _ArenaScreenState extends State<ArenaScreen> with SingleTickerProviderStat
     _push = 1;
     final at = _onScreen(shot.end.board);
     int? star;
-    if (_hoop) {
+    final free = _play.round == null || !_playing;
+    if (!free) {
+      // The answers hang here now, and not the stars.
+    } else if (_hoop) {
       star = [0, 1, 2].where((i) => !_popped.contains(i)).firstOrNull;
     } else {
       for (var i = 0; i < _stars.length; i++) {
@@ -283,6 +408,9 @@ class _ArenaScreenState extends State<ArenaScreen> with SingleTickerProviderStat
       _sparks.confetti(_screen);
     }
     Sfx.cheer(_popped.length == 3 ? 1 : 0.3);
+    if (shot.answer case final answer?) {
+      _met(answer, at);
+    }
   }
 
   void _tell(String words, {double long = 1.8}) {
@@ -293,7 +421,8 @@ class _ArenaScreenState extends State<ArenaScreen> with SingleTickerProviderStat
   void _nextBall() {
     _shot = null;
     _tail.clear();
-    _ball = Spot3(const [-0.6, 0.0, 0.6][_random.nextInt(3)], ballRadius, 0);
+    // While a question is asked the ball waits in the middle, as far from one answer as from another.
+    _ball = Spot3(_play.round != null ? 0 : const [-0.6, 0.0, 0.6][_random.nextInt(3)], ballRadius, 0);
     if (_popped.length == 3) {
       _popped.clear();
       _stars = _formation();
@@ -314,8 +443,30 @@ class _ArenaScreenState extends State<ArenaScreen> with SingleTickerProviderStat
     if (_shot != null || !_playing) {
       return;
     }
+    if (_play.teaching || _play.explaining) {
+      return;
+    }
+    // The answer nearest to where the ball was sent. Aiming exactly is not what is being learned.
+    int? answer;
+    if (_asked) {
+      final count = _play.round!.answers.length;
+      for (var i = 0; i < count; i++) {
+        if (!_play.gone.contains(i) && (_signAt(i).board.dx - target.dx).abs() < 66) {
+          answer = answer == null || (_signAt(i).board.dx - target.dx).abs() < (_signAt(answer).board.dx - target.dx).abs() ? i : answer;
+        }
+      }
+    }
+    final right = answer != null && _play.round!.answers[answer].right;
     final _Shot shot;
-    if (_hoop) {
+    if (answer != null) {
+      final sign = _signAt(answer);
+      final end = !_hoop
+          ? Spot3(sign.x, sign.y, goalFar)
+          : right
+              ? const Spot3(0, hoopHigh, hoopFar)
+              : Spot3(sign.x, sign.y, hoopFar);
+      shot = _Shot(_ball, end, bend, high: _hoop ? 2.1 : 0.7, long: _hoop ? 1.05 : 0.8, fits: right, answer: answer);
+    } else if (_hoop) {
       final off = target.dx - 200;
       final rim = const Spot3(0, hoopHigh, hoopFar);
       final fits = off.abs() < 46;
@@ -337,6 +488,7 @@ class _ArenaScreenState extends State<ArenaScreen> with SingleTickerProviderStat
     Sfx.kick();
     setState(() {
       _touched = true;
+      _shelfOpen = _shelfOpen && !_asked;
       _say = null;
       _shot = shot;
     });
@@ -450,7 +602,10 @@ class _ArenaScreenState extends State<ArenaScreen> with SingleTickerProviderStat
       setState(() => _asking = _treatOf(tab));
       return;
     }
-    setState(() => _tab = tab);
+    setState(() {
+      _shelfOpen = !_shelfOpen || tab != _tab || !_asked;
+      _tab = tab;
+    });
     _readHint();
   }
 
@@ -470,12 +625,7 @@ class _ArenaScreenState extends State<ArenaScreen> with SingleTickerProviderStat
     setState(() {
       _asking = null;
       // What was opened is in the learner's hands at once.
-      if (treat == 0 && _design.magic == 0) {
-        _design = _design.copyWith(magic: 1);
-      }
-      if (treat == 1 && _design.stadium == 0) {
-        _design = _design.copyWith(stadium: 1);
-      }
+      _equip(treat);
     });
     _choose(const [_Tab.magic, _Tab.stadium, _Tab.card][treat]);
   }
@@ -517,7 +667,8 @@ class _ArenaScreenState extends State<ArenaScreen> with SingleTickerProviderStat
   @override
   Widget build(BuildContext context) {
     final page = Theme.of(context);
-    final overlay = _asking != null || _made != null;
+    final explain = _play.set != null && (_play.teaching || _play.explaining);
+    final overlay = _asking != null || _made != null || explain;
     return ListenableBuilder(
       listenable: Support.current,
       builder: (context, _) => Theme(
@@ -594,6 +745,31 @@ class _ArenaScreenState extends State<ArenaScreen> with SingleTickerProviderStat
                     ),
                   ),
                 ),
+              if (explain && _asking == null && _made == null)
+                SafeArea(
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 560),
+                        child: Theme(
+                          data: page,
+                          child: Arrive(
+                            child: PlayExplain(
+                              key: ValueKey((_play.set, _play.teaching, _play.turn)),
+                              play: _play,
+                              world: widget.world,
+                              onLater: () {
+                                _play.start();
+                                _choose(_Tab.shirt);
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               if (_made case final card?) SafeArea(child: Center(child: _result(card))),
               IgnorePointer(child: CustomPaint(painter: SparklesPainter(_sparks))),
               if (_flash > 0) IgnorePointer(child: ColoredBox(color: Colors.white.withValues(alpha: Curves.easeIn.transform(_flash)))),
@@ -604,7 +780,12 @@ class _ArenaScreenState extends State<ArenaScreen> with SingleTickerProviderStat
     );
   }
 
-  Widget _stage() {
+  Widget _stage() => LayoutBuilder(builder: (context, box) => _scene(box.biggest));
+
+  Widget _scene(Size stage) {
+    // The question ends where the answers begin, also on a small screen, and scrolls inside when it is long.
+    final scale = math.min(stage.width / pitchBoard.width, (stage.height - 44) / pitchBoard.height);
+    final room = stage.height - (pitchBoard.height - (_hoop ? 148 : 188)) * scale - 66;
     final screen = MediaQuery.sizeOf(context);
     final side = math.max(0.0, (screen.width - 640) / 2);
     return Stack(
@@ -658,7 +839,22 @@ class _ArenaScreenState extends State<ArenaScreen> with SingleTickerProviderStat
                     RepaintBoundary(child: CustomPaint(painter: _PlayPainter(this))),
                     // The aims for whoever does not see them, or uses a keyboard or a switch.
                     if (_playing)
-                      for (final (i, star) in (_hoop ? const [Spot3(0, hoopHigh, hoopFar)] : _stars).indexed)
+                      if (_play.round != null) ...[
+                        if (_asked)
+                          for (final (i, answer) in _play.round!.answers.indexed)
+                            if (!_play.gone.contains(i))
+                              Positioned.fromRect(
+                                rect: Rect.fromCenter(center: _signAt(i).board, width: _signSize.width, height: 60),
+                                child: Semantics(
+                                  key: ValueKey('answer-$i'),
+                                  button: true,
+                                  label: Strings.arenaAnswerSign(answer.text),
+                                  onTap: () => _shoot(_signAt(i).board),
+                                  child: const SizedBox.expand(),
+                                ),
+                              ),
+                      ] else
+                        for (final (i, star) in (_hoop ? const [Spot3(0, hoopHigh, hoopFar)] : _stars).indexed)
                         Positioned.fromRect(
                           rect: Rect.fromCenter(center: star.board, width: 48, height: 48),
                           child: Semantics(
@@ -689,6 +885,22 @@ class _ArenaScreenState extends State<ArenaScreen> with SingleTickerProviderStat
               child: AspectRatio(
                 aspectRatio: CardPainter.shape.aspectRatio,
                 child: CustomPaint(key: const ValueKey('arena-card'), painter: CardPainter(_design, clock: _clock)),
+              ),
+            ),
+          ),
+        // The question of the round, over the pitch.
+        if (_playing && !_play.teaching)
+          Positioned(
+            top: 62,
+            left: 10,
+            right: 10,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: math.max(96, room)),
+              child: PlayBanner(
+                play: _play,
+                tint: const Color(0xE6101C4A),
+                accent: _accent.first,
+                how: _play.asking ? (_hoop ? Strings.arenaAnswerHoop : Strings.arenaAnswer) : null,
               ),
             ),
           ),
@@ -794,6 +1006,7 @@ class _ArenaScreenState extends State<ArenaScreen> with SingleTickerProviderStat
                 ),
             ],
           ),
+          if (_shelfOpen) ...[
           const SizedBox(height: 8),
           Text(
             _hint,
@@ -817,6 +1030,7 @@ class _ArenaScreenState extends State<ArenaScreen> with SingleTickerProviderStat
               ),
             ),
           ),
+          ],
         ],
       ),
     );
@@ -1056,8 +1270,15 @@ class _PlayPainter extends CustomPainter {
       }
       return;
     }
+    if (play._asked) {
+      for (final (i, sign) in play._signs.indexed) {
+        if (!play._play.gone.contains(i)) {
+          paintSign(canvas, play._signAt(i).board, _ArenaScreenState._signSize, sign, i, t);
+        }
+      }
+    }
     for (final (i, star) in play._stars.indexed) {
-      if (!play._popped.contains(i)) {
+      if (play._play.round == null && !play._popped.contains(i)) {
         paintAim(canvas, star.board, hoop ? 9 : 14, i, t);
       }
     }

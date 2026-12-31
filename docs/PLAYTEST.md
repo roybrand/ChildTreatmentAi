@@ -47,6 +47,7 @@ One line for each request that was not understood is worth more than any opinion
 | Read the line that explains the letters? Did it help? | | | |
 | Opened "איך מחשבים את זה?" by themselves? | | | |
 | The kick: understood without help? | | | |
+| Arena or studio: after a set, can they do one like it on paper? | | | |
 | Too easy, right, or too hard | | | |
 | Stopped before the end? At what point? | | | |
 | Opened it again in the week, unprompted | | | |

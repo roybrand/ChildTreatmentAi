@@ -41,6 +41,64 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 /// A small stand-in for the server, enough to walk through the app.
+/// What is learned in the two games, by subject. When null the server has none, and the games are played freely.
+Map<String, dynamic>? plays;
+final askedPlays = <String>[];
+
+Map<String, dynamic> _times(int a, int b, {bool count = false}) => {
+      'text': 'חשבו.',
+      'math': '$a·$b',
+      'answers': [
+        if (count)
+          for (var n = 1; n <= 5; n++) {'text': '$n', 'right': n == a * b, if (n != a * b) 'hint': 'רמז על $n'}
+        else ...[
+          {'text': '${a + b}', 'right': false, 'hint': 'נראה שהמספרים חוברו.'},
+          {'text': '${a * b}', 'right': true},
+          {'text': '${a * b + b}', 'right': false, 'hint': 'זו קבוצה אחת יותר.'},
+        ],
+      ],
+      'steps': [
+        {'text': 'לוקחים $a קבוצות של $b.'},
+        {'text': 'מחברים.', 'math': '$a·$b = ${a * b}'},
+      ],
+      'visual': {'kind': 'rows', 'numbers': [a, b]},
+    };
+
+Map<String, dynamic> timesSet({bool count = false}) => {
+      'subject': 'math',
+      'subtopicId': 'g3-times',
+      'title': 'לוח הכפל',
+      'teach': {'text': 'חשבו.', 'math': '2·6', 'steps': _times(2, 6)['steps'], 'visual': {'kind': 'rows', 'numbers': [2, 6]}, 'words': false},
+      'rounds': count ? [_times(1, 3, count: true), _times(2, 2, count: true)] : [_times(3, 7), _times(6, 8), _times(4, 5)],
+      'easier': count ? <dynamic>[] : [_times(2, 5)],
+    };
+
+const _fingers = [
+  {'text': 'אגודל', 'math': 'thumb'}, {'text': 'אצבע מורה', 'math': 'index finger'}, {'text': 'אמה', 'math': 'middle finger'}, //
+  {'text': 'קמיצה', 'math': 'ring finger'}, {'text': 'זרת', 'math': 'little finger'},
+];
+
+Map<String, dynamic> orderSet() => {
+      'subject': 'english',
+      'subtopicId': null,
+      'title': 'אצבעות וצבעים באנגלית',
+      'teach': {'text': 'אלה המילים של ההזמנות.', 'steps': [..._fingers, {'text': 'אדום', 'math': 'red'}], 'words': true},
+      'rounds': [
+        {
+          'text': 'קוראים את ההזמנה, וצובעים.',
+          'math': 'Paint the ring finger and the thumb red.',
+          'answers': <dynamic>[],
+          'steps': [{'text': 'צובעים את הקמיצה ואת האגודל באדום.', 'math': 'Paint the ring finger and the thumb red.'}],
+          'targets': [
+            {'nail': 3, 'colors': [0], 'hint': 'red = אדום'},
+            {'nail': 0, 'colors': [0], 'hint': 'red = אדום'},
+          ],
+        },
+      ],
+      'easier': <dynamic>[],
+      'nails': _fingers,
+    };
+
 class FakeServer {
   bool consented = false;
   final children = <Map<String, dynamic>>[];
@@ -439,6 +497,10 @@ class FakeServer {
     if (path.endsWith('/team') && request.method == 'GET') {
       askedTopics.add('team:${request.url.queryParameters['topic']}');
       return _json(200, teamDay);
+    }
+    if (path.contains('/play/') && plays != null) {
+      askedPlays.add('${path.split('/').last}:${request.url.queryParameters['subject']}:${request.url.queryParameters['not']}');
+      return _json(200, plays![request.url.queryParameters['subject']]);
     }
     if (path.endsWith('/studio') || path.endsWith('/arena')) {
       return _json(200, {
@@ -3308,6 +3370,142 @@ void main() {
     await tester.tapAt(tester.getCenter(key('aim-0')) + const Offset(70, 0));
     await tester.pumpAndSettle();
     expect(said(tester), Strings.arenaRim);
+  });
+
+  testWidgets('in the arena a question is answered by sending the ball to its answer', (tester) async {
+    addTearDown(() => plays = null);
+    askedPlays.clear();
+    plays = {'math': timesSet(), 'english': timesSet()};
+    final server = await openArena(tester);
+
+    // First an example, told step by step.
+    expect(key('play-explain'), findsOneWidget);
+    expect(find.text('לוח הכפל'), findsOneWidget);
+    expect(find.text('2·6'), findsOneWidget);
+    await press(tester, 'play-start');
+
+    // Another answer brings what it really is, and stays out of the way after that. Nothing is recorded yet.
+    expect(find.text('3·7'), findsOneWidget);
+    await tester.tapAt(tester.getCenter(key('answer-0')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(key('play-hint')).data, contains('נראה שהמספרים חוברו'));
+    expect(key('answer-0'), findsNothing);
+    expect(key('play-solved'), findsNothing);
+    expect(server.shopResults, isEmpty);
+
+    // A swipe straight ahead reaches the right one. What was learned is written whole.
+    await swipe(tester, const Offset(0, -130));
+    expect(find.descendant(of: key('play-solved'), matching: find.text('3·7 = 21')), findsOneWidget);
+    expect(server.shopResults, [('g3-times', false)]);
+
+    // After one that took help comes one with smaller numbers.
+    await press(tester, 'play-next');
+    expect(find.text('2·5'), findsOneWidget);
+    await tester.tapAt(tester.getCenter(key('answer-1')));
+    await tester.pumpAndSettle();
+    expect(server.shopResults, [('g3-times', false), ('g3-times', true)]);
+    // Two rounds open the magic balls, with no other question.
+    expect(said(tester), Strings.playOpened(Strings.arenaTreats[0]));
+    await press(tester, 'play-next');
+
+    // The solution can be opened in the middle, and then the learner sends the ball.
+    await press(tester, 'play-how');
+    expect(key('play-explain'), findsOneWidget);
+    await press(tester, 'play-start');
+    await tester.tapAt(tester.getCenter(key('answer-1')));
+    await tester.pumpAndSettle();
+    expect(server.shopResults.last, ('g3-times', false));
+    await press(tester, 'play-next');
+    expect(key('play-set-done'), findsOneWidget);
+
+    // Another set is about something else.
+    await press(tester, 'play-more-math');
+    expect(askedPlays.take(2), ['arena:math:null', 'arena:math:g3-times']);
+    expect(key('play-explain'), findsOneWidget);
+    await press(tester, 'play-subject-english');
+    expect(askedPlays.last, 'arena:english:null');
+
+    // With the hoop, the ball that is sent to the right answer goes in.
+    await press(tester, 'play-start');
+    await press(tester, 'arena-tab-ball');
+    await press(tester, 'sport-1');
+    await tester.tapAt(tester.getCenter(key('answer-1')));
+    await tester.pumpAndSettle();
+    expect(key('play-solved'), findsOneWidget);
+  });
+
+  testWidgets('in the studio the nails are painted as the answer', (tester) async {
+    addTearDown(() => plays = null);
+    plays = {'math': timesSet(count: true), 'english': orderSet()};
+    final server = await openStudio(tester);
+    await press(tester, 'play-start');
+    Future<void> paint(int nail) async {
+      await tester.tapAt(tester.getCenter(key('nail-$nail')));
+      await tester.pumpAndSettle();
+    }
+
+    // As many nails as the answer. Two are not three, and the reason comes.
+    expect(key('studio-check'), findsNothing);
+    await paint(1);
+    await paint(2);
+    expect(key('counted-2'), findsOneWidget);
+    await press(tester, 'studio-check');
+    expect(tester.widget<Text>(key('play-hint')).data, contains(Strings.studioCounted(2, 'רמז על 2')));
+    await paint(3);
+    // The same nail again is not another nail.
+    await paint(3);
+    await press(tester, 'studio-check');
+    expect(find.text('1·3 = 3'), findsOneWidget);
+    expect(server.shopResults, [('g3-times', false)]);
+    await press(tester, 'play-next');
+
+    // Nails that are painted already can be painted for the next answer too.
+    for (final nail in [0, 1, 2, 3]) {
+      await paint(nail);
+    }
+    await press(tester, 'studio-check');
+    expect(server.shopResults.last, ('g3-times', true));
+    expect(find.text(Strings.playOpened(Strings.studioTreats[0])), findsOneWidget);
+    await press(tester, 'play-next');
+
+    // An order in English: first its words, and then each finger that is painted says its name.
+    await press(tester, 'play-more-english');
+    expect(find.text('ring finger'), findsOneWidget);
+    await press(tester, 'play-start');
+    await paint(1);
+    expect(tester.widget<Text>(key('play-hint')).data, contains('אצבע מורה'));
+    await paint(3);
+    expect(tester.widget<Text>(key('play-hint')).data, contains('red = אדום'));
+    await press(tester, 'color-0');
+    await paint(3);
+    expect(tester.widget<Text>(key('play-hint')).data, contains('ring finger'));
+    await paint(0);
+    expect(find.text('✨ צובעים את הקמיצה ואת האגודל באדום.'), findsOneWidget);
+    expect(server.shopResults, hasLength(2));
+  });
+
+  testWidgets('what is learned in the games fits larger text and a small screen', (tester) async {
+    addTearDown(() {
+      plays = null;
+      Support.current.value = {};
+    });
+    plays = {'math': timesSet(count: true), 'english': orderSet()};
+    await openStudio(tester);
+    Support.current.value = {'big-text', 'calm'};
+    tester.view.physicalSize = const Size(360, 640);
+    await tester.pumpAndSettle();
+    await press(tester, 'play-subject-english');
+    await press(tester, 'play-start');
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    plays = {'math': timesSet()};
+    await press(tester, 'arena-open');
+    await press(tester, 'play-start');
+    await tester.tapAt(tester.getCenter(key('answer-0')));
+    await tester.pumpAndSettle();
+    expect(key('play-hint'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a shirt with a number becomes a card in the collection', (tester) async {

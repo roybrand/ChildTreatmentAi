@@ -814,6 +814,109 @@ class SolutionVisual {
       );
 }
 
+/// One answer that hangs in the goal, or one number of nails to paint.
+class PlayAnswer {
+  const PlayAnswer({required this.text, required this.right, this.hint});
+
+  final String text;
+  final bool right;
+
+  /// What this answer shows, when it is not the right one.
+  final String? hint;
+
+  factory PlayAnswer.fromJson(Map<String, dynamic> json) =>
+      PlayAnswer(text: json['text'] as String, right: json['right'] as bool, hint: json['hint'] as String?);
+}
+
+/// A nail to paint, from 0 for the thumb, and the bottles that are its colour.
+class PlayTarget {
+  const PlayTarget({required this.nail, required this.colors, required this.hint});
+
+  final int nail;
+  final List<int> colors;
+  final String hint;
+
+  factory PlayTarget.fromJson(Map<String, dynamic> json) =>
+      PlayTarget(nail: json['nail'] as int, colors: (json['colors'] as List<dynamic>).cast<int>(), hint: json['hint'] as String);
+}
+
+List<T> _each<T>(Object? list, T Function(Map<String, dynamic>) read) =>
+    [for (final e in (list as List<dynamic>?) ?? const []) read(e as Map<String, dynamic>)];
+
+SolutionVisual? _visual(Object? json) => json == null ? null : SolutionVisual.fromJson(json as Map<String, dynamic>);
+
+/// One thing to work out by playing. Everything in it was made and checked by the server.
+class PlayRound {
+  const PlayRound({required this.text, this.math, this.answers = const [], required this.steps, this.visual, this.targets = const []});
+
+  final String text;
+  final String? math;
+  final List<PlayAnswer> answers;
+  final List<MathLine> steps;
+  final SolutionVisual? visual;
+
+  /// For an order in English: which nails, and in which colour.
+  final List<PlayTarget> targets;
+
+  factory PlayRound.fromJson(Map<String, dynamic> json) => PlayRound(
+        text: json['text'] as String,
+        math: json['math'] as String?,
+        answers: _each(json['answers'], PlayAnswer.fromJson),
+        steps: _each(json['steps'], MathLine.fromJson),
+        visual: _visual(json['visual']),
+        targets: _each(json['targets'], PlayTarget.fromJson),
+      );
+}
+
+/// What is shown before the playing starts: a worked example, or the words that will be used.
+class PlayTeach {
+  const PlayTeach({required this.text, this.math, required this.steps, this.visual, this.words = false, this.answer});
+
+  final String text;
+  final String? math;
+  final List<MathLine> steps;
+  final SolutionVisual? visual;
+  final bool words;
+
+  /// The answer of the example.
+  final String? answer;
+
+  factory PlayTeach.fromJson(Map<String, dynamic> json) => PlayTeach(
+        text: json['text'] as String,
+        math: json['math'] as String?,
+        steps: _each(json['steps'], MathLine.fromJson),
+        visual: _visual(json['visual']),
+        words: json['words'] as bool? ?? false,
+        answer: json['answer'] as String?,
+      );
+}
+
+/// Rounds on one sub-topic.
+class PlaySet {
+  const PlaySet({this.subtopicId, required this.title, required this.teach, required this.rounds, this.easier = const [], this.nails = const []});
+
+  /// Where the rounds are recorded. Null when they belong to no sub-topic.
+  final String? subtopicId;
+  final String title;
+  final PlayTeach teach;
+  final List<PlayRound> rounds;
+
+  /// Rounds with smaller numbers, for after one that took help.
+  final List<PlayRound> easier;
+
+  /// The five fingers, each with its meaning and its English name.
+  final List<MathLine> nails;
+
+  factory PlaySet.fromJson(Map<String, dynamic> json) => PlaySet(
+        subtopicId: json['subtopicId'] as String?,
+        title: json['title'] as String,
+        teach: PlayTeach.fromJson(json['teach'] as Map<String, dynamic>),
+        rounds: _each(json['rounds'], PlayRound.fromJson),
+        easier: _each(json['easier'], PlayRound.fromJson),
+        nails: _each(json['nails'], MathLine.fromJson),
+      );
+}
+
 /// How the learner is doing on one sub-topic.
 class SubtopicProgress {
   const SubtopicProgress({

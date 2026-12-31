@@ -144,6 +144,10 @@ Asked for by the founder: the questions were dull and nothing pulled a learner a
     - New table `SportCards`, with a migration that the API applies when it starts
     - 285 backend tests and 110 app tests, counting the pictures, pass. The real API was run on a temporary database for every class. **Seen:** pictures of every step, and the arena running in Edge at about 56 frames a second on the work computer. **Not checked:** a phone, where it may be slower; the sounds, by ear; a child; a teacher for the 21 new questions
     - The shop itself and the team still have the older, simpler look
+  - **The studio and the arena now teach by playing.** Built on 2026-12-31 with no model calls, after the founder said they taught nothing. See [SHOP_NEXT.md](SHOP_NEXT.md) and [DECISIONS.md](DECISIONS.md)
+    - The arena: the question is over the pitch, and the ball is sent to the right answer. The studio: as many nails are painted as the answer, or an order in English is followed. The learner chooses mathematics or English
+    - Each set opens with a worked example or the words, then six rounds on one sub-topic of the class. A wrong answer is a common mistake and brings its explanation
+    - 316 backend tests and 114 app tests, counting the pictures, pass. The real API was run on a temporary database for classes 3 to 9. **Not checked:** a child; a teacher for the orders in English and for the questions at this pace; the voice that says the English; a phone
   - **Next: children.** [PLAYTEST.md](PLAYTEST.md) is ready and not run. No third world before it
   - **The next levels of learning needs, one by one.** Asked for by the founder, in the order of [LEARNING_NEEDS.md](LEARNING_NEEDS.md), where each level says what was built.
     - Level 1: the supports page opens with a fixed list of things that may be true about learning, and marking one switches on the supports that fit

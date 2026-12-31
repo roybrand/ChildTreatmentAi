@@ -368,6 +368,26 @@ public static class AgentEndpoints
             : await SportAlbum.AddAsync(db, childId, design, time.GetUtcNow(), ct) ? Results.NoContent()
             : Results.NotFound());
 
+        // What is learned inside the arena and the studio: an explanation, and rounds that are answered by playing.
+        // Made by code from the question generators and the words already written; no model is called.
+        child.MapGet("/play/{game}", async (
+            Guid childId, string game, string? subject, string? not, LessonService lessons, Curriculum curriculum, AppDbContext db,
+            TimeProvider time, CancellationToken ct) =>
+        {
+            var profile = await db.Children.FirstOrDefaultAsync(c => c.Id == childId, ct);
+            var world = await lessons.WorldAsync(childId, ct);
+            if (profile is null || world is null)
+                return Results.NotFound();
+            var now = time.GetUtcNow();
+            var records = await db.PracticeRecords.Where(r => r.ChildId == childId).ToListAsync(ct);
+            var easier = PracticeProgress.Of(records, now).Where(p => p.ComeBack).Select(p => p.SubtopicId).ToHashSet();
+            var stored = await lessons.StoredGuideAsync(childId, ct);
+            return PlaySets.Make(curriculum, stored?.Guide ?? WorldGuide.Default, game, subject ?? PlaySets.Math,
+                    Shop.GradeOf(profile, now), Random.Shared, easier, not, await lessons.OpenCircleAsync(childId, ct)) is { } set
+                ? Results.Ok(set)
+                : Results.NotFound();
+        });
+
         // Where the things the learner earned stand in the shop. Only finished days and episodes bring things.
         child.MapGet("/shop/places", async (Guid childId, AppDbContext db, CancellationToken ct) =>
             await ShopPlaces.GetAsync(db, childId, ct) is { } placed ? Results.Ok(placed) : Results.NotFound());
