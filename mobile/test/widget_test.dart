@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:child_treatment/games/lab_art.dart';
 import 'package:child_treatment/games/nail_art.dart';
 import 'package:child_treatment/games/sport_art.dart';
 import 'package:child_treatment/screens/arena_screen.dart';
+import 'package:child_treatment/screens/lab_screen.dart';
 import 'package:child_treatment/screens/nail_studio_screen.dart';
 import 'package:child_treatment/api/models.dart';
 import 'package:child_treatment/games/shot_game.dart';
@@ -36,6 +38,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -77,6 +80,43 @@ const _fingers = [
   {'text': 'אגודל', 'math': 'thumb'}, {'text': 'אצבע מורה', 'math': 'index finger'}, {'text': 'אמה', 'math': 'middle finger'}, //
   {'text': 'קמיצה', 'math': 'ring finger'}, {'text': 'זרת', 'math': 'little finger'},
 ];
+
+/// A set of the lab: three ingredients, of 6, 8 and 5, make one thing.
+Map<String, dynamic> labSet({bool english = false}) {
+  Map<String, dynamic> round(int groups, int each) => {
+        'text': 'בכל בקבוקון יש $each טיפות דבש. כמה טיפות צריך ל-$groups בקבוקונים?',
+        'math': null,
+        'answers': [
+          {'text': '${groups * each}', 'right': true},
+          {'text': '${groups + each}', 'right': false, 'hint': 'נראה שהמספרים חוברו.'},
+        ],
+        'steps': [{'text': 'ביחד:', 'math': '$groups·$each = ${groups * each}'}],
+        'pours': [{'item': 0, 'amount': groups * each}],
+        'most': 20,
+        'hint': 'אותו מספר חוזר שוב ושוב.',
+      };
+  const recipe = "Don't add rose. Add two drops of mint and one drop of honey.";
+  return {
+    'subject': english ? 'english' : 'math',
+    'subtopicId': english ? null : 'g3-times',
+    'title': 'לוח הכפל',
+    'teach': {'text': 'דוגמה', 'steps': [{'text': 'נענע', 'math': 'mint'}], 'words': english, 'answer': english ? null : 'mint'},
+    'rounds': english
+        ? [
+            {
+              'text': 'קוראים את המתכון, ומטפטפים.',
+              'math': recipe,
+              'answers': <dynamic>[],
+              'steps': [{'text': 'מוסיפים 2 טיפות נענע וטיפה אחת דבש.', 'math': recipe}],
+              'pours': [{'item': 2, 'amount': 2, 'hint': 'two drops = 2 טיפות'}, {'item': 0, 'amount': 1, 'hint': 'one drop = טיפה אחת'}],
+              'most': 12,
+            },
+          ]
+        : [round(2, 3), round(2, 4), round(2, 6)],
+    'easier': <dynamic>[],
+    'shelf': english ? [0, 2, 3, 4] : null,
+  };
+}
 
 Map<String, dynamic> orderSet() => {
       'subject': 'english',
@@ -308,6 +348,7 @@ class FakeServer {
   final daysDone = <String>[];
   final album = <Map<String, dynamic>>[];
   final cards = <Map<String, dynamic>>[];
+  final labShelf = <Map<String, dynamic>>[];
 
   /// How each request in the shop went: its sub-topic, and got it.
   final shopResults = <(String, bool)>[];
@@ -528,6 +569,13 @@ class FakeServer {
         return _json(204, null);
       }
       return _json(200, album);
+    }
+    if (path.endsWith('/lab/shelf')) {
+      if (request.method == 'POST') {
+        labShelf.insert(0, body!);
+        return _json(204, null);
+      }
+      return _json(200, labShelf);
     }
     if (path.endsWith('/arena/album')) {
       if (request.method == 'POST') {
@@ -2821,7 +2869,7 @@ void main() {
   testWidgets('english is a subject of its own, and its questions are answered by choosing a word', (tester) async {
     tester.view.devicePixelRatio = 1;
     // Tall enough for the welcome, the words of the world, and the grammar topics under them.
-    tester.view.physicalSize = const Size(412, 2800);
+    tester.view.physicalSize = const Size(412, 3100);
     addTearDown(tester.view.reset);
     await pumpApp(tester, ready: true, coaching: false);
 
@@ -3482,6 +3530,247 @@ void main() {
     await paint(0);
     expect(find.text('✨ צובעים את הקמיצה ואת האגודל באדום.'), findsOneWidget);
     expect(server.shopResults, hasLength(2));
+  });
+
+  /// Opens the lab from the home page of a beauty world.
+  Future<FakeServer> openLab(WidgetTester tester, {Size size = const Size(412, 915)}) async {
+    addTearDown(() => plays = null);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
+    final server = await pumpApp(tester, ready: true, coaching: false);
+    await press(tester, 'lab-open');
+    return server;
+  }
+
+  String text(WidgetTester tester, String name) => tester.widget<Text>(key(name)).data!;
+
+  testWidgets('in the lab an amount is worked out, and what is made is kept and used', (tester) async {
+    plays = {'math': labSet(), 'english': labSet(english: true)};
+    final server = await openLab(tester);
+    expect(key('play-later'), findsNothing);
+    await press(tester, 'play-start');
+    expect(key('play-banner'), findsNothing);
+    await press(tester, 'lab-kind-0');
+
+    // Five is what comes from adding: it says so, and nothing is recorded.
+    await press(tester, 'lab-add-5');
+    await press(tester, 'lab-check');
+    expect(text(tester, 'play-hint'), contains('נראה שהמספרים חוברו'));
+    expect(server.shopResults, isEmpty);
+    await press(tester, 'lab-add-1');
+    await press(tester, 'lab-add-1');
+    // An amount that no mistake explains gets the first step.
+    await press(tester, 'lab-check');
+    expect(text(tester, 'play-hint'), contains('אותו מספר חוזר'));
+    await press(tester, 'lab-add--1');
+    expect(text(tester, 'lab-amount'), Strings.labInGlass(6));
+    await press(tester, 'lab-check');
+    expect(find.text('2·3 = 6'), findsOneWidget);
+    expect(server.shopResults, [('g3-times', false)]);
+    // The way on is a choice of the learner, and not a button.
+    expect(key('play-next'), findsNothing);
+    expect(text(tester, 'play-instead'), Strings.labFirst);
+    await press(tester, 'lab-color-1');
+
+    // The glass is empty again. It can be filled by a finger, to the line of 8 out of 20.
+    expect(text(tester, 'lab-amount'), Strings.labInGlass(0));
+    final glass = tester.getRect(key('lab-glass')).deflate(0);
+    final scale = glass.height / (glassRect.height + 20);
+    await tester.tapAt(Offset(glass.center.dx, glass.bottom - (10 + glassRect.height * 8 / 20) * scale));
+    await tester.pumpAndSettle();
+    expect(text(tester, 'lab-amount'), Strings.labInGlass(8));
+    await press(tester, 'lab-check');
+    await press(tester, 'lab-color-2');
+    // Yellow and blue make green.
+    expect(find.text('צהוב + כחול = ירוק!'), findsOneWidget);
+
+    await press(tester, 'lab-add-10');
+    await press(tester, 'lab-add-1');
+    await press(tester, 'lab-add-1');
+    await press(tester, 'lab-check');
+    await press(tester, 'lab-top-1');
+    for (var i = 0; i < 5; i++) {
+      await press(tester, 'lab-stir-button');
+    }
+    expect(text(tester, 'lab-name'), 'לק ירוק עם לבבות');
+    expect(find.textContaining(Strings.labNewColor), findsOneWidget);
+    expect(server.labShelf, [{'kind': 0, 'first': 1, 'second': 2, 'topping': 1}]);
+    expect(server.shopResults, hasLength(3));
+
+    // The polish is in the hand at once, with its hearts, and no question waits there.
+    await press(tester, 'lab-try');
+    expect(key('play-explain'), findsNothing);
+    expect(key('studio-to-lab'), findsNothing);
+    await tester.tapAt(tester.getCenter(key('nail-2')));
+    await tester.pumpAndSettle();
+    expect((shown(tester).nails[2].color, shown(tester).nails[2].pattern), (22, 5));
+    expect(key('mixed-22-0-5'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await press(tester, 'lab-more');
+    expect(key('play-set-done'), findsOneWidget);
+
+    // It stands on the shelf, and its colour is in the book.
+    await press(tester, 'lab-shelf');
+    expect(key('lab-found-22'), findsOneWidget);
+    expect(key('lab-hidden-16'), findsOneWidget);
+    expect(key('lab-made-0'), findsOneWidget);
+  });
+
+  testWidgets('a recipe in English is read, and dripped into the glass', (tester) async {
+    plays = {'math': labSet(), 'english': labSet(english: true)};
+    final server = await openLab(tester);
+    await press(tester, 'play-subject-english');
+    await press(tester, 'play-start');
+    await press(tester, 'lab-kind-2');
+    // What the recipe refuses is named.
+    await press(tester, 'lab-item-3');
+    await press(tester, 'lab-check');
+    expect(text(tester, 'play-hint'), contains('rose'));
+    await press(tester, 'lab-empty');
+    await press(tester, 'lab-item-2');
+    await press(tester, 'lab-check');
+    expect(text(tester, 'play-hint'), contains('honey'));
+    await press(tester, 'lab-item-0');
+    await press(tester, 'lab-check');
+    expect(text(tester, 'play-hint'), contains('two drops'));
+    await press(tester, 'lab-item-2');
+    expect(find.descendant(of: key('lab-count-2'), matching: find.text('2')), findsOneWidget);
+    await press(tester, 'lab-check');
+    expect(key('play-solved'), findsOneWidget);
+    expect(server.shopResults, isEmpty);
+  });
+
+  testWidgets('the lab opens from the studio, and its polishes wait on the shelf there', (tester) async {
+    plays = {'math': labSet(), 'english': orderSet()};
+    addTearDown(() => plays = null);
+    final server = await openStudio(tester);
+    await press(tester, 'play-start');
+    server.labShelf.add({'kind': 0, 'first': 0, 'second': 3, 'topping': 0});
+    await press(tester, 'studio-lab');
+    expect(find.text(Strings.labTitle), findsWidgets);
+    await press(tester, 'play-start');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await press(tester, 'mixed-19-1-0');
+    await tester.tapAt(tester.getCenter(key('nail-1')));
+    await tester.pumpAndSettle();
+    expect((shown(tester).nails[1].color, shown(tester).nails[1].finish), (19, 1));
+  });
+
+  testWidgets('everything that is made can be tried, also when nothing moves', (tester) async {
+    plays = {'math': labSet()};
+    final server = await openLab(tester);
+    server.labShelf.clear();
+    for (final kind in [1, 2, 3]) {
+      await tester.pumpWidget(MaterialApp(
+        locale: const Locale('he'),
+        supportedLocales: const [Locale('he')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: LabTryScreen(key: ValueKey(kind), mix: LabMix(kind: kind, first: 0, second: 3, topping: kind)),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text(Strings.labTryHints[kind]), findsOneWidget);
+      final painter = tester.widgetList<CustomPaint>(find.byType(CustomPaint)).map((p) => p.painter).whereType<LabTryPainter>().single;
+      final middle = tester.getCenter(key('lab-try-area'));
+      await tester.tapAt(middle);
+      await tester.pumpAndSettle();
+      expect(painter.scene.puffs, isNotEmpty);
+      if (kind == 2) {
+        // The same bubble is popped by a second touch.
+        await tester.tapAt(middle);
+        await tester.pumpAndSettle();
+        expect(painter.scene.puffs, isEmpty);
+      }
+      expect(key('lab-back'), findsOneWidget);
+    }
+  });
+
+  testWidgets('the lab fits larger text and a small screen, and moves without a finger', (tester) async {
+    addTearDown(() => Support.current.value = {});
+    plays = {'math': labSet(), 'english': labSet(english: true)};
+    await openLab(tester);
+    Support.current.value = {'big-text', 'calm'};
+    tester.view.physicalSize = const Size(360, 640);
+    await tester.pumpAndSettle();
+    await press(tester, 'play-start');
+    await press(tester, 'lab-kind-3');
+    final handle = tester.ensureSemantics();
+    tester.semantics.increase(find.semantics.byLabel(Strings.labGlass));
+    await tester.pumpAndSettle();
+    expect(text(tester, 'lab-amount'), Strings.labInGlass(1));
+    handle.dispose();
+    await press(tester, 'lab-add-5');
+    await press(tester, 'lab-check');
+    await press(tester, 'lab-color-0');
+    await press(tester, 'lab-shelf');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('while things move, the glass is poured into the pot and the pot is stirred by a finger', (tester) async {
+    plays = {'math': labSet()};
+    addTearDown(() => plays = null);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    final server = await pumpApp(tester, ready: true, coaching: false);
+    await tester.ensureVisible(key('lab-open'));
+    Scene.animate = true;
+    addTearDown(() => Scene.animate = false);
+    Future<void> run([int frames = 20]) async {
+      for (var i = 0; i < frames; i++) {
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+    }
+
+    Future<void> tap(String name) async {
+      await tester.ensureVisible(key(name));
+      await tester.tap(key(name));
+      await run();
+    }
+
+    await tester.tap(key('lab-open'));
+    await run(30);
+    await tap('play-start');
+    await tap('lab-kind-1');
+    LabScene scene() => tester.widgetList<CustomPaint>(find.byType(CustomPaint)).map((p) => p.painter).whereType<LabTablePainter>().last.scene;
+    for (final (amounts, choice) in [([5, 1], 'lab-color-0'), ([5, 1, 1, 1], 'lab-color-3'), ([10, 1, 1], 'lab-top-0')]) {
+      for (final by in amounts) {
+        await tap('lab-add-$by');
+      }
+      await tester.tap(key('lab-check'));
+      await run(6);
+      expect(scene().pour, isNotNull);
+      await run(40);
+      expect(scene().pour, isNull);
+      await tap(choice);
+    }
+    expect(scene().fill, greaterThan(0.9));
+    final table = tester.getCenter(key('lab-table'));
+    final finger = await tester.startGesture(table);
+    for (var i = 0; i < 60 && server.labShelf.isEmpty; i++) {
+      await finger.moveTo(table + Offset.fromDirection(i * 0.6, 45));
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await finger.up();
+    await run();
+    expect(server.labShelf, [{'kind': 1, 'first': 0, 'second': 3, 'topping': 0}]);
+    expect(key('lab-result'), findsOneWidget);
+    Scene.animate = false;
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  test('two colours make one, whichever comes first, and every colour has a name', () {
+    final all = {for (var a = 0; a < pigments.length; a++) for (var b = 0; b < pigments.length; b++) mixedColor(a, b)};
+    expect(all, {for (var i = firstMixed; i < firstMixed + mixedColors; i++) i});
+    expect(nailColors.length, firstMixed + mixedColors);
+    expect(Strings.colorNames.length, nailColors.length);
+    expect(mixedColor(2, 1), mixedColor(1, 2));
+    expect([mixedColor(0, 1), mixedColor(0, 2), mixedColor(0, 3), mixedColor(1, 2)].map((c) => Strings.colorNames[c]), ['כתום', 'סגול', 'ורוד', 'ירוק']);
+    expect([Strings.labKinds.length, Strings.labTry.length, Strings.labTryHints.length], [labKinds, labKinds, labKinds]);
+    expect(Strings.labToppings.length, labToppings);
+    expect([Strings.labItems.length, Strings.labItemsEnglish.length], [labItems.length, labItems.length]);
   });
 
   testWidgets('what is learned in the games fits larger text and a small screen', (tester) async {

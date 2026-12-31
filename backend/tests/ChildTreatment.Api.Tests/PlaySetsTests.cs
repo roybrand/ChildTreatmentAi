@@ -14,7 +14,7 @@ public class PlaySetsTests
     public static TheoryData<string, string, int> Every()
     {
         var data = new TheoryData<string, string, int>();
-        foreach (var game in new[] { PlaySets.Arena, PlaySets.Studio })
+        foreach (var game in new[] { PlaySets.Arena, PlaySets.Studio, PlaySets.Lab })
             foreach (var subject in new[] { PlaySets.Math, PlaySets.English })
                 for (var grade = 3; grade <= 9; grade++)
                     data.Add(game, subject, grade);
@@ -46,6 +46,11 @@ public class PlaySetsTests
                     Assert.All(targets, t => Assert.InRange(t.Nail, 0, 4));
                     continue;
                 }
+                if (round.Pours is { } pours)
+                {
+                    CheckGlass(round, pours);
+                    continue;
+                }
                 Assert.Single(round.Answers, a => a.Right);
                 Assert.InRange(round.Answers.Count, 2, game == PlaySets.Arena ? 3 : 5);
                 Assert.Equal(round.Answers.Count, round.Answers.Select(a => a.Text).Distinct().Count());
@@ -56,6 +61,138 @@ public class PlaySetsTests
                     Assert.DoesNotContain(round.Answers, a => a.Hint?.Contains(whole) ?? false);
             }
         }
+    }
+
+    [Fact]
+    public void A_mix_is_made_of_different_ingredients()
+    {
+        for (var seed = 0; seed < 60; seed++)
+        {
+            var items = Make(PlaySets.Lab, PlaySets.Math, 3 + seed % 7, seed).Rounds.Select(r => r.Pours![0].Item).ToList();
+            Assert.True(items.Zip(items.Skip(1)).Count(p => p.First == p.Second) <= 1, string.Join(' ', items));
+        }
+    }
+
+    private static void CheckGlass(PlayRound round, IReadOnlyList<PlayPour> pours)
+    {
+        Assert.All(pours, p => Assert.InRange(p.Item, 0, LabRecipes.Items.Count - 1));
+        Assert.All(pours, p => Assert.InRange(p.Amount, 1, round.Most!.Value));
+        Assert.Equal(pours.Count, pours.Select(p => p.Item).Distinct().Count());
+        if (round.Answers.Count == 0)
+        {
+            Assert.True(pours.Sum(p => p.Amount) <= round.Most);
+            Assert.All(pours, p => Assert.False(string.IsNullOrWhiteSpace(p.Hint)));
+            return;
+        }
+        var answer = $"{Assert.Single(pours).Amount}";
+        Assert.Equal(answer, Assert.Single(round.Answers, a => a.Right).Text);
+        Assert.Equal(round.Answers.Count, round.Answers.Select(a => a.Text).Distinct().Count());
+        Assert.All(round.Answers, a => Assert.Equal(a.Right, a.Hint is null));
+        // Every mistake can really be poured, and the help never ends in the answer.
+        Assert.All(round.Answers, a => Assert.InRange(int.Parse(a.Text), 1, round.Most!.Value));
+        Assert.False(string.IsNullOrWhiteSpace(round.Hint));
+        Assert.False(round.Hint!.EndsWith($"= {answer}\u2069", StringComparison.Ordinal));
+        // It ends with what is poured.
+        Assert.Matches($@"(= |→ |\^|{Regex.Escape(LabSup(int.Parse(answer)))}){answer}?$", round.Steps[^1].Math!);
+        Assert.True(round.Text.Length <= 130, round.Text);
+    }
+
+    private static string LabSup(int n) => string.Concat($"{n}".Select(c => "⁰¹²³⁴⁵⁶⁷⁸⁹"[c - '0']));
+
+    /// <summary>The amounts of the lab, worked out again from the words and the numbers of each recipe.</summary>
+    [Fact]
+    public void What_is_poured_in_the_lab_is_right()
+    {
+        var checks = new Dictionary<string, int>();
+        foreach (var id in LabRecipes.Topics)
+        {
+            Assert.NotNull(Curriculum.Find(id));
+            for (var seed = 0; seed < 400; seed++)
+                foreach (var easy in new[] { true, false })
+                {
+                    if (LabRecipes.Make(id, new Random(seed), easy) is not { } round)
+                        continue;
+                    CheckGlass(round, round.Pours!);
+                    double pour = round.Pours![0].Amount;
+                    double[] t = [.. Regex.Matches(round.Text, @"\d+").Select(m => double.Parse(m.Value))];
+                    double[] m = [.. Regex.Matches(round.Math ?? "", @"\d+").Select(x => double.Parse(x.Value))];
+                    int Power(string s) => int.Parse(string.Concat(s.Select(c => "⁰¹²³⁴⁵⁶⁷⁸⁹".IndexOf(c))));
+                    var sups = Regex.Matches(round.Math ?? "", "[⁰¹²³⁴⁵⁶⁷⁸⁹]+").Select(x => Power(x.Value)).ToArray();
+                    double? expected = id switch
+                    {
+                        "g3-times" => t[0] * t[1],
+                        "g3-division" => t[0] / t[1],
+                        "g3-add-subtract" => t[0] - t[1],
+                        "g4-multiply" => t[0] * t[1],
+                        "g4-fraction-of-amount" => t[0] * t[1] / t[2],
+                        "g5-natural-order" => t[0] + t[1] * t[2],
+                        "g5-fractions-equal" or "g6-fractions-equal" => t[2] * t[0] / t[1],
+                        "g5-data-mean" or "g6-data-mean" => t.Skip(1).Average(),
+                        "g6-percent-of" or "g8-percent-of" => t[0] * t[1] / 100,
+                        "g6-ratio-share" or "g8-ratio-share" => t[2] * t[0] / (t[0] + t[1]),
+                        "g7-expressions-substitute" => m[0] * t[0] + m[1],
+                        "g7-equations-solve" => (t[2] - t[1]) / t[0],
+                        "g7-arithmetic-powers" => Math.Pow(t[0], t[1]),
+                        "g8-percent-change" => t[0] * (1 + (round.Text.Contains("גדולה") ? 1 : -1) * t[1] / 100),
+                        "g8-proportion" => t[1] / t[0] * t[2],
+                        "g8-linear-value" => t[0] + t[1] * t[2],
+                        "g8-equations-brackets" => t[2] / t[0] - t[1],
+                        "g8-systems-solve" => (t[0] + t[1]) / 2,
+                        "g9-powers-natural" => sups[0] + sups[1],
+                        "g9-powers-negative" => Math.Pow(m[0], sups[0]),
+                        "g9-quadratic-equations" => round.Math!.Contains('(') ? m[0] : Math.Sqrt(m[1] - m[0]),
+                        // Both sides of the equation are worth the same.
+                        _ => null,
+                    };
+                    if (expected is { } e)
+                        Assert.True(Math.Abs(e - pour) < 1e-9, $"{id}: {round.Text} {round.Math} -> {pour}, not {e}");
+                    else
+                    {
+                        Assert.Equal("g7-equations-both-sides", id);
+                        double Side(string s) { var p = s.Split(" + "); var x = p[0].Replace("x", ""); return (x == "" ? 1 : double.Parse(x)) * pour + double.Parse(p[1]); }
+                        var sides = round.Math!.Split(" = ");
+                        Assert.Equal(Side(sides[0]), Side(sides[1]));
+                    }
+                    checks[id] = checks.GetValueOrDefault(id) + 1;
+                }
+        }
+        Assert.All(LabRecipes.Topics, id => Assert.True(checks[id] > 50, $"{id}: {checks[id]}"));
+        // Every class has something to choose from.
+        for (var grade = 3; grade <= 9; grade++)
+            Assert.True(PlaySets.Playable(Curriculum, PlaySets.Lab, PlaySets.Math, grade).Count >= 3 || grade == 4, $"{grade}");
+    }
+
+    [Fact]
+    public void A_recipe_in_english_asks_for_the_drops_it_names()
+    {
+        string[] numbers = ["", "one", "two", "three", "four", "five", "six"];
+        for (var seed = 0; seed < 300; seed++)
+        {
+            var set = Make(PlaySets.Lab, PlaySets.English, 3 + seed % 7, seed);
+            foreach (var round in set.Rounds)
+            {
+                // Everything that is asked for or refused is on the shelf, and was explained.
+                Assert.All(round.Pours!, p => Assert.Contains(p.Item, set.Shelf!));
+                Assert.All(set.Shelf!, i => Assert.Contains(LabRecipes.Items[i], set.Teach.Steps));
+                var english = Regex.Replace(round.Math!, @"Don't add \w+\.", "");
+                var named = LabRecipes.Items.Select((x, i) => (At: english.IndexOf(x.Math!, StringComparison.Ordinal), i)).Where(x => x.At >= 0).OrderBy(x => x.At).Select(x => x.i).ToList();
+                Assert.Equal(named, round.Pours!.Select(p => p.Item));
+                var amounts = Regex.Matches(english, @"(one|two|three|four|five|six) drop").Select(x => Array.IndexOf(numbers, x.Groups[1].Value)).ToList();
+                if (english.Contains("twice")) amounts.Add(2 * amounts[0]);
+                if (english.Contains("half")) amounts.Add(amounts[0] / 2);
+                if (english.Contains("the same number")) amounts.Add(amounts[0]);
+                Assert.Equal(amounts, round.Pours!.Select(p => p.Amount));
+            }
+        }
+    }
+
+    [Fact]
+    public void The_shelf_keeps_only_places_in_lists()
+    {
+        Assert.True(LabShelf.IsFine(new LabMix(3, 4, 0, 5)));
+        Assert.False(LabShelf.IsFine(null));
+        Assert.False(LabShelf.IsFine(new LabMix(-1, 0, 0, 0)));
+        Assert.False(LabShelf.IsFine(new LabMix(0, 0, 64, 0)));
     }
 
     /// <summary>The right answer worked out again from what is written, for the kinds that are plain sums.</summary>

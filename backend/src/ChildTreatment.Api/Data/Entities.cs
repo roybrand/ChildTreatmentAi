@@ -239,6 +239,16 @@ public class SportCard : IFamilyOwned
     public DateTimeOffset CreatedAt { get; set; }
 }
 
+/// <summary>Something the learner mixed in the lab of the nail studio: choices, as numbers.</summary>
+public class LabCreation : IFamilyOwned
+{
+    public Guid Id { get; set; }
+    public Guid FamilyId { get; set; }
+    public Guid ChildId { get; set; }
+    public string Mix { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
 // Stored as numbers: add new values at the end only.
 public enum SafetySource
 {

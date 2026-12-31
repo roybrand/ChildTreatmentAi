@@ -22,7 +22,7 @@ class PlayLearning extends ChangeNotifier {
   final ApiClient api;
   final String childId;
 
-  /// arena or studio.
+  /// arena, studio or lab.
   final String game;
 
   String subject = 'math';
@@ -182,7 +182,7 @@ class PlayLine extends StatelessWidget {
 
 /// The question of the round, over the game: what is asked, what was learned from a miss, and the way on.
 class PlayBanner extends StatelessWidget {
-  const PlayBanner({super.key, required this.play, required this.tint, required this.accent, this.how, this.below});
+  const PlayBanner({super.key, required this.play, required this.tint, required this.accent, this.how, this.below, this.instead});
 
   final PlayLearning play;
   final Color tint;
@@ -193,6 +193,9 @@ class PlayBanner extends StatelessWidget {
 
   /// Buttons of the game itself.
   final Widget? below;
+
+  /// What the game asks for after a round that was solved, in place of the button to the next one.
+  final String? instead;
 
   @override
   Widget build(BuildContext context) {
@@ -249,7 +252,9 @@ class PlayBanner extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                FilledButton.icon(
+                if (instead case final instead?)
+                  Text(instead, key: const ValueKey('play-instead'), textAlign: TextAlign.center, style: const TextStyle(color: white, fontSize: 17, fontWeight: FontWeight.w800))
+                else FilledButton.icon(
                   key: const ValueKey('play-next'),
                   onPressed: play.next,
                   icon: const Icon(Icons.arrow_forward),
@@ -341,13 +346,13 @@ const playSubjects = ['math', 'english'];
 
 /// The explanation: before a set, one worked example or the words of the game; and in a round, its solution.
 class PlayExplain extends StatefulWidget {
-  const PlayExplain({super.key, required this.play, required this.world, required this.onLater});
+  const PlayExplain({super.key, required this.play, required this.world, this.onLater});
 
   final PlayLearning play;
   final LessonWorld? world;
 
   /// The learner would rather make things first.
-  final VoidCallback onLater;
+  final VoidCallback? onLater;
 
   @override
   State<PlayExplain> createState() => _PlayExplainState();
@@ -470,7 +475,7 @@ class _PlayExplainState extends State<PlayExplain> {
                 label: Text(teaching ? Strings.playStart : Strings.playGotIt),
               ),
             ),
-            if (teaching)
+            if (teaching && widget.onLater != null)
               Center(child: TextButton(key: const ValueKey('play-later'), onPressed: widget.onLater, child: const Text(Strings.playLater))),
           ],
         ),

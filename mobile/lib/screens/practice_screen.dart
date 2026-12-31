@@ -29,6 +29,7 @@ import 'arena_screen.dart';
 import 'episode_screen.dart';
 import 'gap_probe_screen.dart';
 import 'lesson_screen.dart';
+import 'lab_screen.dart';
 import 'nail_studio_screen.dart';
 import 'shop_screen.dart';
 import 'topic_map.dart';
@@ -165,6 +166,13 @@ class _PracticeScreenState extends State<PracticeScreen> {
   Future<void> _openStudio() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => NailStudioScreen(api: widget.api, child: widget.child, world: widget.world)),
+    );
+    await Future.wait([_loadPlace(), _loadProgress()]);
+  }
+
+  Future<void> _openLab() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => LabScreen(api: widget.api, child: widget.child, world: widget.world)),
     );
     await Future.wait([_loadPlace(), _loadProgress()]);
   }
@@ -534,6 +542,8 @@ class _PracticeScreenState extends State<PracticeScreen> {
               // In a world of beauty the studio comes first: a game of making something by hand.
               if (NailStudioScreen.fits(widget.world)) ...[
                 StudioDoorCard(onOpen: _openStudio),
+                const SizedBox(height: 8),
+                LabDoorCard(onOpen: _openLab),
                 const SizedBox(height: 8),
               ],
               // In a world of ball games the arena comes first. It waits lower down in every other world.

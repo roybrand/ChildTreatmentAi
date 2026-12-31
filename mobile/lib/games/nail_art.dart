@@ -19,7 +19,15 @@ const nailColors = [
   Color(0xFFFFB627), Color(0xFFF7E7CE), Color(0xFF2EC4B6), Color(0xFF1F8A5B),
   Color(0xFF38B6FF), Color(0xFF2541B2), Color(0xFF8E44EC), Color(0xFFC9A7FF),
   Color(0xFF15131C), Color(0xFFFFFFFF), Color(0xFF7A1031), Color(0xFFB8BCC8),
+  // From here on, what comes out of the lab: every two of its five colours, in the order of mixedColor.
+  Color(0xFFF0143F), Color(0xFFFF8A1F), Color(0xFF8E35D6), Color(0xFFFF86B5), Color(0xFF7C1030),
+  Color(0xFFFFD21F), Color(0xFF27B35A), Color(0xFFFFF0B3), Color(0xFF7C7A22),
+  Color(0xFF1F62E8), Color(0xFF7CC4FF), Color(0xFF12275E),
+  Color(0xFFFFFFFF), Color(0xFFA9AEBB), Color(0xFF1B1622),
 ];
+
+/// The bottles that stand in the studio from the start. The colours after them are mixed in the lab.
+const firstMixed = 16;
 
 const nailShapes = 5;
 

@@ -14,7 +14,7 @@ import 'nail_art.dart';
 // ---- The lists ----
 
 /// The colours are those of the nail studio, so one list serves both.
-const sportColors = nailColors;
+final sportColors = nailColors.sublist(0, firstMixed);
 const shirtPatterns = 8;
 const cardFrames = 4;
 

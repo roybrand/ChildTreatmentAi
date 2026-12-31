@@ -480,6 +480,8 @@ class Strings {
   static const colorNames = [
     'אדום', 'ורוד', 'ורוד בהיר', 'אלמוג', 'כתום', 'שמנת', 'טורקיז', 'ירוק', //
     'כחול בהיר', 'כחול כהה', 'סגול', 'סגול בהיר', 'שחור', 'לבן', 'בורדו', 'כסף',
+    // What is mixed in the lab, in the order of nailColors.
+    'אדום', 'כתום', 'סגול', 'ורוד', 'בורדו', 'צהוב', 'ירוק', 'וניל', 'זית', 'כחול', 'תכלת', 'כחול לילה', 'לבן', 'כסף', 'שחור',
   ];
   static String studioColor(int number) => 'לק ${colorNames[number - 1]}';
   static const studioRemover = 'מסיר לק';
@@ -529,6 +531,48 @@ class Strings {
   static const studioNotSaved = 'התמונה לא נשמרה הפעם. אפשר לצלם שוב.';
   static const studioAgain = 'עוד עיצוב';
   static const studioKeep = 'להמשיך לעצב';
+
+  // The lab of the studio. All four things it makes take the same form of a colour's name.
+  static const labTitle = 'מעבדת הקסם';
+  static const labCardBody = 'לחשב, למדוד, לערבב צבעים, וליצור לק, קרם, קצף ובושם';
+  static const labOpen = 'להיכנס למעבדה';
+  static const labFromStudio = 'למעבדה: לערבב לק חדש';
+  static const labWhat = 'מה מכינים היום?';
+  static const labKinds = ['לק', 'קרם ידיים', 'קצף אמבטיה', 'בושם'];
+  static const labPretend = 'זו מעבדת דמיון. בבית לא מערבבים חומרים בלי מבוגר.';
+  static const labItems = ['דבש', 'חלב', 'נענע', 'ורד', 'לימון', 'קוקוס', 'לבנדר', 'וניל'];
+  static const labItemsEnglish = ['honey', 'milk', 'mint', 'rose', 'lemon', 'coconut', 'lavender', 'vanilla'];
+  static const labHow = 'מוזגים לכוס כמספר התשובה: בכפתורים, או בגרירה על הכוס';
+  static const labHowEnglish = 'כל נגיעה בבקבוק היא טיפה אחת';
+  static String labInGlass(int amount) => 'בכוס: $amount';
+  static String labAdd(int amount) => amount > 0 ? '+$amount' : '−${-amount}';
+  static const labEmpty = 'לרוקן';
+  static const labCheck = 'לבדוק';
+  static String labPoured(int amount, String? hint) => 'נמזגו $amount. ${hint ?? ''}';
+  static String labMeans(int item) => '\u2066${labItemsEnglish[item]}\u2069 = ${labItems[item]}';
+  static const labPigments = ['אדום', 'צהוב', 'כחול', 'לבן', 'שחור'];
+  static const labFirst = '🎨 עכשיו בוחרים צבע ראשון';
+  static const labSecond = '🎨 ומה מוסיפים לו? כל שני צבעים נותנים משהו אחר';
+  static const labTop = '✨ מה מפזרים מלמעלה?';
+  static const labToppings = ['נצנצים', 'לבבות', 'כוכבים', 'קשת', 'פנינים', 'אבק ירח'];
+  static String labMixed(int first, int second, int color) =>
+      first == second ? 'עוד ${labPigments[first]}: צבע חזק ומלא!' : '${labPigments[first]} + ${labPigments[second]} = ${colorNames[color]}!';
+  static const labStir = '🥄 מערבבים במעגלים!';
+  static const labStirButton = 'לערבב';
+  static String labName(int kind, int color, int topping) => '${labKinds[kind]} ${colorNames[color]} עם ${labToppings[topping]}';
+  static const labWow = ['נוצר משהו חדש! ✨', 'איזה ריח של קסם! 🌸', 'יצירה אחת ויחידה! 💖', 'ישר למדף של המעבדה! 🧪'];
+  static const labNewColor = 'צבע חדש בספר הצבעים!';
+  static const labTry = ['לצבוע ציפורניים', 'למרוח על היד', 'להפריח בועות', 'להתיז'];
+  static const labTryHints = ['', 'מעבירים אצבע על היד, והקרם נספג', 'נגיעה מפריחה בועה. נגיעה בבועה מפוצצת אותה', 'נוגעים איפה שרוצים ענן של בושם'];
+  static const labMore = 'ליצור עוד משהו';
+  static const labBack = 'חזרה למעבדה';
+  static const labNotSaved = 'היצירה לא נשמרה הפעם, אבל אפשר לשחק איתה עכשיו.';
+  static const labShelf = 'המדף שלי';
+  static const labShelfEmpty = 'כאן יעמדו היצירות מהמעבדה.';
+  static const labBook = 'ספר הצבעים';
+  static const labUnknown = 'צבע שעוד לא נוצר';
+  static const labGlass = 'כוס המדידה';
+  static const labPot = 'הסיר';
 
   // Learning by playing, in the studio and in the arena.
   static const playSubjects = ['🔢 חשבון', '🔤 אנגלית'];

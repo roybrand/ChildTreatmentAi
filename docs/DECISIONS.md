@@ -2,6 +2,20 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2026-12-31: A lab in the nail studio, where mathematics is the recipe
+
+Asked for by the founder, who liked what the arena became: the same in the nail studio, with mathematics used to mix cosmetics and lotions, and as inviting as it can be made.
+
+**What it is:** the learner makes a polish, a hand cream, a bubble bath or a perfume. Each needs three ingredients. The amount of each is a question of the class, and the answer is measured in a glass. After each one the learner chooses: a colour, a second colour to mix with it, and what is sprinkled on top. Then the pot is stirred by hand. In English the recipe itself is what is read.
+
+**The questions are written for the lab:** the studio could only ask what comes out as 1 to 5, since nails were painted as the answer. A glass holds up to 100, so 26 sub-topics, some in every class, fit. They are new recipes and not the questions of the practice page in other words: amounts are what fractions, ratios, percentages, equations and powers are really used for here. Numbers, answers, steps and known mistakes are made by code, and each is tested by working it out again another way.
+
+**What is made is real in the app:** the polish stands in the studio and paints nails, the cream is rubbed into a hand, the bubbles can be popped. It is kept on a shelf. The 15 colours that come out of five are shown as they are found. They mix as paints do, so this is true too.
+
+**No free mixing without a recipe:** by the rule below, a lab with nothing to work out would be decoration. The freedom is in what is made, and in every colour and topping.
+
+**Pretend only:** the lab says that at home nothing is mixed without an adult. The ingredients have no real recipes, no claims about skin or looks, and nothing is said about how anyone looks.
+
 ## 2026-12-31: In the games of making, the playing itself is the learning
 
 The founder said it plainly: the studio and the arena do not teach anything, and teaching mathematics and English is the whole purpose. That was right. Both games had three questions of the class that opened treats, and the playing between them taught nothing.

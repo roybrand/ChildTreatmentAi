@@ -10,9 +10,13 @@ public sealed record PlayTarget(int Nail, IReadOnlyList<int> Colors, string Hint
 
 /// <summary>One thing to work out by playing.</summary>
 /// <param name="Targets">For an order in English: which nails, and in which colour. Then there are no answers.</param>
+/// <param name="Pours">In the lab: what has to be in the glass. With <paramref name="Answers"/> it is one amount to work out,
+/// and the other answers are the known mistakes. Without them it is a recipe to read in English.</param>
+/// <param name="Most">In the lab: how much the glass holds.</param>
+/// <param name="Hint">In the lab: what helps with an amount that no known mistake explains.</param>
 public sealed record PlayRound(
     string Text, string? Math, IReadOnlyList<PlayAnswer> Answers, IReadOnlyList<Line> Steps, Visual? Visual = null,
-    IReadOnlyList<PlayTarget>? Targets = null);
+    IReadOnlyList<PlayTarget>? Targets = null, IReadOnlyList<PlayPour>? Pours = null, int? Most = null, string? Hint = null);
 
 /// <summary>What is shown before the playing starts: one worked example, or the words that will be used.</summary>
 /// <param name="Words">True when each step is a word: its meaning, and the English.</param>
@@ -23,13 +27,14 @@ public sealed record PlayTeach(
 /// <param name="SubtopicId">Where the rounds are recorded. Null when they belong to no sub-topic.</param>
 /// <param name="Easier">Rounds with smaller numbers, for after one that did not come easily.</param>
 /// <param name="Nails">For an order in English: the five fingers, each with its meaning and its English name.</param>
+/// <param name="Shelf">For recipes in English: the ingredients to choose from.</param>
 public sealed record PlaySet(
     string Subject, string? SubtopicId, string Title, PlayTeach Teach, IReadOnlyList<PlayRound> Rounds,
-    IReadOnlyList<PlayRound> Easier, IReadOnlyList<Line>? Nails = null);
+    IReadOnlyList<PlayRound> Easier, IReadOnlyList<Line>? Nails = null, IReadOnlyList<int>? Shelf = null);
 
 /// <summary>
-/// What is learned inside the two games of making. The playing is the answer: in the arena the ball is sent to
-/// the right answer, and in the studio the nails are painted as asked. The questions are those of the class,
+/// What is learned inside the games of making. The playing is the answer: in the arena the ball is sent to
+/// the right answer, in the studio the nails are painted as asked, and in the lab the answer is measured in a glass. The questions are those of the class,
 /// made by the same code as everywhere else, and the wrong answers to choose from are the common mistakes, so
 /// each has its own explanation. No model is involved. See docs/SHOP_NEXT.md.
 /// </summary>
@@ -37,6 +42,7 @@ public static class PlaySets
 {
     public const string Arena = "arena";
     public const string Studio = "studio";
+    public const string Lab = "lab";
     public const string Math = "math";
     public const string English = "english";
 
@@ -51,11 +57,11 @@ public static class PlaySets
         [new("אגודל", "thumb"), new("אצבע מורה", "index finger"), new("אמה", "middle finger"), new("קמיצה", "ring finger"), new("זרת", "little finger")];
     private static readonly string[] TheFingers = ["האגודל", "האצבע המורה", "האמה", "הקמיצה", "הזרת"];
 
-    /// <summary>The colours an order can ask for, and the bottles of the app that are that colour.</summary>
+    /// <summary>The colours an order can ask for, and the bottles of the app that are that colour. From 16 they were mixed in the lab.</summary>
     private static readonly (string En, string He, int[] Bottles)[] Colors =
     [
-        ("red", "אדום", [0]), ("pink", "ורוד", [1, 2]), ("green", "ירוק", [7]), ("blue", "כחול", [8, 9]),
-        ("purple", "סגול", [10, 11]), ("black", "שחור", [12]), ("white", "לבן", [13]),
+        ("red", "אדום", [0, 16]), ("pink", "ורוד", [1, 2, 19]), ("green", "ירוק", [7, 22]), ("blue", "כחול", [8, 9, 25, 26, 27]),
+        ("purple", "סגול", [10, 11, 18]), ("black", "שחור", [12, 30]), ("white", "לבן", [13, 28]),
     ];
 
     /// <param name="easier">Sub-topics worth coming back to. They are chosen more often, with smaller numbers.</param>
@@ -66,11 +72,12 @@ public static class PlaySets
         Curriculum curriculum, WorldGuide guide, string game, string subject, int grade, Random random,
         IReadOnlySet<string>? easier = null, string? not = null, int openCircle = 1) => (game, subject) switch
     {
-        (Arena or Studio, Math) => FromClass(curriculum, game, subject, grade, random, easier, not),
+        (Arena or Studio or Lab, Math) => FromClass(curriculum, game, subject, grade, random, easier, not),
         // Grammar is taught from grade 5. Words are for every class.
         (Arena, English) => (random.Next(2) == 0 ? FromClass(curriculum, game, subject, grade, random, easier, not) : null)
                             ?? Words(guide, random.Next(1, System.Math.Clamp(openCircle, 1, WorldGuide.Circles) + 1), random),
         (Studio, English) => Orders(grade, random),
+        (Lab, English) => LabRecipes.English(grade, random, Rounds),
         _ => null,
     };
 
@@ -119,6 +126,13 @@ public static class PlaySets
         var rounds = new List<PlayRound>();
         for (var attempt = 0; rounds.Count < count && attempt < 60 * count; attempt++)
         {
+            if (game == Lab)
+            {
+                // One ingredient after another, and not the same one twice.
+                if (LabRecipes.Make(id, random, easy) is { } recipe && recipe.Pours![0].Item != rounds.LastOrDefault()?.Pours![0].Item && seen.Add(recipe.Text + recipe.Math))
+                    rounds.Add(recipe);
+                continue;
+            }
             var (_, made) = curriculum.Make(id, random.Next(), easy: easy)!.Value;
             var round = game == Arena ? InTheGoal(made, random) : OnTheHand(made);
             // Two fractions to compare are asked in the same words, and only the answers tell the questions apart.

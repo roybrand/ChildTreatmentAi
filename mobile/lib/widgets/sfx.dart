@@ -53,6 +53,18 @@ class Sfx {
     }
   }
 
+  /// Something is poured into the glass: the fuller it is, from 0 to 1, the higher it sounds, like a real glass.
+  static void pour(double full) => _play([(260 + 520 * full, 0.05), (300 + 560 * full, 0.07)], volume: 0.12, buzz: true);
+
+  /// The spoon goes around.
+  static void stir(double done) => _play([(392 * (1 + done), 0.07), (494 * (1 + done), 0.09)], volume: 0.07);
+
+  /// A bubble pops.
+  static void pop() => _play([(900, 0.02), (1500, 0.04)], volume: 0.1, buzz: true);
+
+  /// A puff of perfume.
+  static void spray() => _play([(3200, 0.03), (2600, 0.04), (2100, 0.05)], volume: 0.03, wave: 'triangle', buzz: true);
+
   /// The camera.
   static void shutter() => _play([(2400, 0.02), (900, 0.05), (1047, 0.12), (1568, 0.3)], volume: 0.12, buzz: true);
 

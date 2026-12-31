@@ -843,11 +843,25 @@ class PlayTarget {
 List<T> _each<T>(Object? list, T Function(Map<String, dynamic>) read) =>
     [for (final e in (list as List<dynamic>?) ?? const []) read(e as Map<String, dynamic>)];
 
+/// What has to be in the glass of the lab: an ingredient by its place in the list, and how much.
+class PlayPour {
+  const PlayPour({required this.item, required this.amount, this.hint});
+
+  final int item;
+  final int amount;
+
+  /// For a recipe in English: what its number words mean.
+  final String? hint;
+
+  factory PlayPour.fromJson(Map<String, dynamic> json) =>
+      PlayPour(item: json['item'] as int, amount: json['amount'] as int, hint: json['hint'] as String?);
+}
+
 SolutionVisual? _visual(Object? json) => json == null ? null : SolutionVisual.fromJson(json as Map<String, dynamic>);
 
 /// One thing to work out by playing. Everything in it was made and checked by the server.
 class PlayRound {
-  const PlayRound({required this.text, this.math, this.answers = const [], required this.steps, this.visual, this.targets = const []});
+  const PlayRound({required this.text, this.math, this.answers = const [], required this.steps, this.visual, this.targets = const [], this.pours = const [], this.most, this.hint});
 
   final String text;
   final String? math;
@@ -858,6 +872,11 @@ class PlayRound {
   /// For an order in English: which nails, and in which colour.
   final List<PlayTarget> targets;
 
+  /// In the lab: what to measure, how much the glass holds, and what helps with an amount no mistake explains.
+  final List<PlayPour> pours;
+  final int? most;
+  final String? hint;
+
   factory PlayRound.fromJson(Map<String, dynamic> json) => PlayRound(
         text: json['text'] as String,
         math: json['math'] as String?,
@@ -865,6 +884,9 @@ class PlayRound {
         steps: _each(json['steps'], MathLine.fromJson),
         visual: _visual(json['visual']),
         targets: _each(json['targets'], PlayTarget.fromJson),
+        pours: _each(json['pours'], PlayPour.fromJson),
+        most: json['most'] as int?,
+        hint: json['hint'] as String?,
       );
 }
 
@@ -893,7 +915,7 @@ class PlayTeach {
 
 /// Rounds on one sub-topic.
 class PlaySet {
-  const PlaySet({this.subtopicId, required this.title, required this.teach, required this.rounds, this.easier = const [], this.nails = const []});
+  const PlaySet({this.subtopicId, required this.title, required this.teach, required this.rounds, this.easier = const [], this.nails = const [], this.shelf = const []});
 
   /// Where the rounds are recorded. Null when they belong to no sub-topic.
   final String? subtopicId;
@@ -907,6 +929,9 @@ class PlaySet {
   /// The five fingers, each with its meaning and its English name.
   final List<MathLine> nails;
 
+  /// For recipes in English: the ingredients to choose from.
+  final List<int> shelf;
+
   factory PlaySet.fromJson(Map<String, dynamic> json) => PlaySet(
         subtopicId: json['subtopicId'] as String?,
         title: json['title'] as String,
@@ -914,6 +939,7 @@ class PlaySet {
         rounds: _each(json['rounds'], PlayRound.fromJson),
         easier: _each(json['easier'], PlayRound.fromJson),
         nails: _each(json['nails'], MathLine.fromJson),
+        shelf: (json['shelf'] as List<dynamic>? ?? const []).cast<int>(),
       );
 }
 
@@ -1160,6 +1186,22 @@ class NailPaint {
         'pattern': pattern,
         'gems': [for (final g in gems) g.toJson()],
       };
+}
+
+/// Something mixed in the lab: what it is, its two colours, and what was sprinkled on top. Places in lists only.
+class LabMix {
+  const LabMix({required this.kind, required this.first, required this.second, required this.topping});
+
+  /// 0 polish, 1 hand cream, 2 bubble bath, 3 perfume.
+  final int kind;
+  final int first;
+  final int second;
+  final int topping;
+
+  factory LabMix.fromJson(Map<String, dynamic> json) =>
+      LabMix(kind: json['kind'] as int, first: json['first'] as int, second: json['second'] as int, topping: json['topping'] as int);
+
+  Map<String, dynamic> toJson() => {'kind': kind, 'first': first, 'second': second, 'topping': topping};
 }
 
 /// A set of nails made in the studio: choices only, never a picture and never words.

@@ -368,7 +368,16 @@ public static class AgentEndpoints
             : await SportAlbum.AddAsync(db, childId, design, time.GetUtcNow(), ct) ? Results.NoContent()
             : Results.NotFound());
 
-        // What is learned inside the arena and the studio: an explanation, and rounds that are answered by playing.
+        // The shelf of what the learner mixed in the lab of the studio.
+        child.MapGet("/lab/shelf", async (Guid childId, AppDbContext db, CancellationToken ct) =>
+            await LabShelf.GetAsync(db, childId, ct) is { } shelf ? Results.Ok(shelf) : Results.NotFound());
+
+        child.MapPost("/lab/shelf", async (Guid childId, LabMix mix, AppDbContext db, TimeProvider time, CancellationToken ct) =>
+            !LabShelf.IsFine(mix) ? Results.BadRequest()
+            : await LabShelf.AddAsync(db, childId, mix, time.GetUtcNow(), ct) ? Results.NoContent()
+            : Results.NotFound());
+
+        // What is learned inside the arena, the studio and the lab: an explanation, and rounds that are answered by playing.
         // Made by code from the question generators and the words already written; no model is called.
         child.MapGet("/play/{game}", async (
             Guid childId, string game, string? subject, string? not, LessonService lessons, Curriculum curriculum, AppDbContext db,

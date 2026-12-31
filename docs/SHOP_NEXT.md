@@ -109,6 +109,19 @@ Built on 2026-12-31, after the founder said that the games taught nothing. The a
 - **In the app:** `games/play_learning.dart` holds the state, the banner and the explanation for both games
 - **Limits:** grades 3 and 4 have one mathematics sub-topic each in the studio. The words are those of the built-in guide until a learner has their own
 
+## The lab of the nail studio
+
+Built on 2026-12-31. See [DECISIONS.md](DECISIONS.md) for why.
+
+- **The way in:** a card on the home page of a beauty world, and from the studio: a button above the hand and the first item on the polish shelf
+- **The flow:** what to make, then three times: work out an amount, measure it, choose. Then stir, and see what came out. A set of six rounds makes two things
+- **The recipes** are in `Learning/LabRecipes.cs`, by sub-topic, and served as the game `lab` of `/play/{game}`. A round has `pours` (what has to be in the glass), `most` (what the glass holds) and `hint` (for an amount that no known mistake explains). The glass always has room for the mistakes too, so its size gives nothing away
+- **English** is recipes to read: "Add two drops of honey, and twice as many drops of mint." They get harder by class, with "Don't add", "half as many" and "the same number". They belong to no sub-topic and are not recorded
+- **What was made** is kept in `LabCreations` as four numbers, 60 at most, and is part of the family's export
+- **In the app:** `games/lab_art.dart` draws everything, `screens/lab_screen.dart` holds the lab, trying what was made, the shelf, and the door. Colours of the lab stand after the first 16 in `nailColors`, so an album keeps its look
+- **Without a finger or without motion:** the glass has buttons and answers to a screen reader, stirring has a button, and with calm on nothing moves by itself
+- **Limits:** grade 4 has two sub-topics here. The Hebrew of the recipes and the English were not read by a teacher
+
 ## More worlds: only after the trial
 
 The team is the second world, for grade 7 only. The next ones wait for [PLAYTEST.md](PLAYTEST.md). A world is worth building when it asks questions the shop cannot ask honestly, so these are candidates and not a plan:

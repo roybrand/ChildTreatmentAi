@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../games/lab_art.dart';
 import '../games/nail_art.dart';
 import '../games/play_learning.dart';
 import '../games/studio_question.dart';
@@ -20,6 +21,7 @@ import '../widgets/sparkles.dart';
 import '../widgets/speaker.dart';
 import '../widgets/studio_parts.dart';
 import '../widgets/supports.dart';
+import 'lab_screen.dart';
 
 /// The nail studio of a beauty world: the learner makes something beautiful by hand.
 ///
@@ -29,11 +31,14 @@ import '../widgets/supports.dart';
 /// nails, or as a sentence in English. Three treats open along the way, or with a story question each: the magic
 /// polishes, the gems, and the photo corner. The rest is free from the first moment, nothing is timed, and nothing is judged.
 class NailStudioScreen extends StatefulWidget {
-  const NailStudioScreen({super.key, required this.api, required this.child, required this.world});
+  const NailStudioScreen({super.key, required this.api, required this.child, required this.world, this.mix});
 
   final ApiClient api;
   final Child child;
   final LessonWorld? world;
+
+  /// A polish that was just mixed in the lab, to paint with now. Going back leads to the lab.
+  final LabMix? mix;
 
   /// Whether this is a world the studio belongs to.
   static bool fits(LessonWorld? world) =>
@@ -76,6 +81,12 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
   int? _pattern;
   int? _gem = 0;
 
+  /// The pattern that is inside a polish from the lab.
+  int? _drawn;
+
+  /// The polishes the learner mixed in the lab, the newest first.
+  List<NailPaint> _mixed = const [];
+
   late final _play = PlayLearning(widget.api, widget.child.id, 'studio')..addListener(_onPlay);
   PlayRound? _orderOf;
 
@@ -105,7 +116,41 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
         setState(() {});
       }
     });
+    if (widget.mix case final mix?) {
+      _take(mixPaint(mix));
+    }
     _load();
+  }
+
+  void _take(NailPaint polish) {
+    _color = polish.color;
+    _finish = polish.finish;
+    _drawn = polish.pattern;
+  }
+
+  /// The lab's polishes stand first on the shelf. Without them the studio is as it was.
+  Future<void> _loadMixed() async {
+    try {
+      final shelf = await widget.api.labShelf(widget.child.id);
+      final seen = <(int, int, int)>{};
+      if (mounted) {
+        setState(() => _mixed = [
+              for (final m in [?widget.mix, ...shelf])
+                if (m.kind == 0)
+                  if (mixPaint(m) case final p when seen.add((p.color, p.finish, p.pattern))) p,
+            ]);
+      }
+    } catch (_) {
+      if (mounted && widget.mix != null) {
+        setState(() => _mixed = [mixPaint(widget.mix!)]);
+      }
+    }
+  }
+
+  Future<void> _toLab() async {
+    _dryAll();
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LabScreen(api: widget.api, child: widget.child, world: widget.world)));
+    await _loadMixed();
   }
 
   @override
@@ -136,7 +181,11 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
       final day = await widget.api.studio(widget.child.id);
       if (mounted) {
         setState(() => _day = day);
-        _play.load();
+        _loadMixed();
+        // Whoever comes from the lab came to paint.
+        if (widget.mix == null) {
+          _play.load();
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -179,7 +228,7 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
         if (round != null) {
           if (!_brushing) {
             _tab = _Tab.polish;
-            _finish = 0;
+            _finish = _drawn == null ? 0 : _finish;
           }
           if (Support.on(Support.readAloud)) {
             readLines(playLines(round, english: _play.subject == 'english'), context: context);
@@ -260,7 +309,7 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
 
   // ---- Painting ----
 
-  NailPaint _held(NailPaint nail) => nail.copyWith(color: _color, finish: _color < 0 ? 0 : _finish, pattern: _color < 0 ? 0 : null);
+  NailPaint _held(NailPaint nail) => nail.copyWith(color: _color, finish: _color < 0 ? 0 : _finish, pattern: _color < 0 ? 0 : _drawn);
 
   bool get _brushing => _tab == _Tab.polish || _tab == _Tab.magic;
 
@@ -425,8 +474,8 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
     _touch();
     _dryAll();
     Sfx.pick();
-    final base = _random.nextInt(nailColors.length);
-    final second = _random.nextInt(nailColors.length);
+    final base = _random.nextInt(firstMixed);
+    final second = _random.nextInt(firstMixed);
     final magic = _open.contains(0);
     final picture = nailFinishes + _random.nextInt(studioPhotos.length);
     for (var i = 0; i < fingers.length; i++) {
@@ -461,11 +510,15 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
     }
     _hold(() {
       _tab = tab;
+      if (_drawn != null && tab == _Tab.magic) {
+        _drawn = null;
+        _finish = 0;
+      }
       if (tab == _Tab.magic && _finish == 0) {
         _finish = 1;
         _color = math.max(0, _color);
       }
-      if (tab == _Tab.polish) {
+      if (tab == _Tab.polish && _drawn == null) {
         _finish = 0;
       }
     });
@@ -783,6 +836,17 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
                     ),
                   ),
                 ),
+                if (widget.mix == null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: GlassButton(
+                      key: const ValueKey('studio-to-lab'),
+                      label: Strings.labFromStudio,
+                      tint: const Color(0xD98E35D6),
+                      onTap: _toLab,
+                      child: const Text('🧪', style: TextStyle(fontSize: 22)),
+                    ),
+                  ),
                 // A surprise paints every nail, which is no answer to an order.
                 if (!_play.asking) GlassButton(
                   key: const ValueKey('studio-dice'),
@@ -882,7 +946,23 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
               ),
           ],
         _Tab.polish => [
-            for (var i = 0; i < nailColors.length; i++) _bottle(NailPaint(color: i), Strings.studioColor(i + 1)),
+            if (widget.mix == null)
+              StudioItem(
+                key: const ValueKey('studio-lab'),
+                label: Strings.labFromStudio,
+                chosen: false,
+                onTap: _toLab,
+                size: const Size(68, 68),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    gradient: const LinearGradient(colors: [Color(0xFF8E35D6), Color(0xFFFF4F9A), Color(0xFFFFB627)]),
+                  ),
+                  child: const Center(child: Text('🧪', textScaler: TextScaler.noScaling, style: TextStyle(fontSize: 32))),
+                ),
+              ),
+            for (final p in _mixed) _bottle(p, Strings.studioColor(p.color + 1), mixed: true),
+            for (var i = 0; i < firstMixed; i++) _bottle(NailPaint(color: i), Strings.studioColor(i + 1)),
             _bottle(const NailPaint(), Strings.studioRemover),
           ],
         _Tab.magic => [
@@ -949,18 +1029,19 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
           ],
       };
 
-  Widget _bottle(NailPaint nail, String label) {
-    final chosen = nail.bare ? _color < 0 : _finish == nail.finish && _color == nail.color;
+  Widget _bottle(NailPaint nail, String label, {bool mixed = false}) {
+    final chosen = nail.bare ? _color < 0 : _finish == nail.finish && _color == nail.color && (_drawn ?? 0) == nail.pattern;
     return StudioItem(
-      key: ValueKey(nail.finish > 0 ? 'finish-${nail.finish}' : 'color-${nail.color}'),
+      key: ValueKey(mixed ? 'mixed-${nail.color}-${nail.finish}-${nail.pattern}' : nail.finish > 0 ? 'finish-${nail.finish}' : 'color-${nail.color}'),
       label: label,
       chosen: chosen,
       onTap: () {
         _hold(() {
           _color = nail.color;
           _finish = nail.finish;
+          _drawn = mixed ? nail.pattern : null;
         });
-        if (nail.finish > 0 && Support.on(Support.readAloud)) {
+        if (nail.finish > 0 && !mixed && Support.on(Support.readAloud)) {
           readLines([SpokenLine(Strings.studioFacts[nail.finish], 'he-IL')], context: context);
         }
       },
@@ -972,7 +1053,7 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
                 fit: StackFit.expand,
                 children: [CustomPaint(painter: BottlePainter(nail)), const Align(alignment: Alignment(0, 0.7), child: Text('🧽', style: TextStyle(fontSize: 18)))],
               )
-            : CustomPaint(painter: BottlePainter(nail, clock: _tab == _Tab.magic ? _clock : null)),
+            : CustomPaint(painter: BottlePainter(nail, clock: _tab == _Tab.magic || mixed ? _clock : null)),
       ),
     );
   }
@@ -1010,7 +1091,7 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
                     // The treats stay open for as long as the learner is here.
                     _design = NailDesign(shape: photo.shape, skin: photo.skin);
                     _tab = _Tab.polish;
-                    _finish = 0;
+                    _finish = _drawn == null ? 0 : _finish;
                     _idea = (_idea + 1) % Strings.studioIdeas.length;
                   }),
                   icon: const Text('🎨', style: TextStyle(fontSize: 18)),
