@@ -10,6 +10,8 @@ The founder compared our explanation of the vertex with one written by Claude. O
 
 **For other topics:** an explanation should say what is being looked for before it says how. Only this topic was changed. The others have not been read again with this in mind.
 
+**The rest of grade 9, 2027-01-01:** all nine other kinds of questions were read again. Five of them were one line that only stated a rule, and most of the others did not say what is looked for. Each now says what is looked for, then why the rule is so, then the sum: a power is written out as a long product, a negative exponent is reached by going on dividing after 1, pairs are counted before fractions are multiplied, and a right triangle is completed to a rectangle. All but one have a picture beside the first step. Seven more kinds have hints for their usual mistakes. The lab's four recipes of grade 9 were changed the same way. Grades 3 to 8 were not read again
+
 ## 2026-12-31: "I still don't get it" brings another kind of help each time
 
 The founder read the explanation of a grade 9 question, the x of a parabola's vertex, and still did not understand it. The explanation used words it did not explain, showed no picture, and ended with a figure saying "now it's clear". When an explanation does not reach a learner, the explanation is at fault, and saying it again does not help.

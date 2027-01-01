@@ -98,6 +98,8 @@ public class HelpTests
             var power = int.Parse(string.Concat(m.Groups[2].Value.Select(c => c == '⁻' ? '-' : (char)('0' + "⁰¹²³⁴⁵⁶⁷⁸⁹".IndexOf(c)))), CultureInfo.InvariantCulture);
             return System.Math.Pow(Value(m.Groups[1].Value), power).ToString("0.##########", CultureInfo.InvariantCulture);
         });
+        // Written as decimals, since a large power does not fit in a whole number of the calculator.
+        plain = Regex.Replace(plain, @"(?<![\d.])\d+(?![\d.])", "$0.0");
         return Convert.ToDouble(new DataTable().Compute(plain, null), CultureInfo.InvariantCulture);
     }
 
@@ -138,6 +140,25 @@ public class HelpTests
             var (from, ys) = (made.Visual!.Numbers[0], made.Visual.Numbers.Skip(1).ToList());
             Assert.Equal(values, ys.Skip(x - 1 - from).Take(3).Select(y => (double)y));
             Assert.Equal(x, from + ys.IndexOf(ys.Min()));
+        }
+    }
+
+    [Fact]
+    public void A_solution_in_grade_9_says_what_is_looked_for_and_its_sums_are_right()
+    {
+        foreach (var subtopic in Curriculum.File.Grades.Single(g => g.Grade == 9).Topics.SelectMany(t => t.Subtopics).Where(s => s.Generator is not null))
+        {
+            for (var seed = 0; seed < 200; seed++)
+            {
+                var made = Curriculum.Make(subtopic.Id, seed)!.Value.Made;
+                // A rule alone is not an explanation: what is looked for, why, and then the sum.
+                Assert.True(made.Steps.Count >= 3, subtopic.Id);
+                Assert.True(made.Visual is not null || subtopic.Generator == "negative-exponent", subtopic.Id);
+                // A sum on its own, and not the answer, opens no solution.
+                Assert.DoesNotContain($"= {made.Answer}", made.Steps[0].Math ?? "");
+                foreach (var line in made.Steps.Select(s => s.Math).OfType<string>().SelectMany(m => m.Split('\n')))
+                    Right(line.Replace('/', ':'));
+            }
         }
     }
 

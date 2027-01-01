@@ -44,7 +44,14 @@ class SolutionPicture extends StatelessWidget {
       'thermometer' when n.length == 2 => _Thermometer(start: n[0], change: n[1], world: world),
       'grid' when n.length == 2 => _Grid(across: n[0], down: n[1], world: world),
       'triangle' when n.length == 2 => _Triangle(base: n[0], height: n[1], world: world),
-      'graph' when n.length > 3 => _Graph(numbers: n),
+      'graph' when n.length > 3 => _Moving.graph(n),
+      'roots' when n.length > 4 => _Moving(kind: 'graph', numbers: [0, ...n.skip(2)], goal: n[1], caption: Strings.rootsCaption(n[0], n[1])),
+      'factors' when n.length == 3 => _Moving(kind: 'factors', numbers: n, goal: n[2], caption: Strings.factorsCaption(n[0], n[1], n[2])),
+      'pairs' when n.length == 2 => _Moving(kind: 'pairs', numbers: n, goal: 2, caption: Strings.pairsCaption(n[0], n[1])),
+      // From a rectangle, whose angles are all 90 degrees, to this one.
+      'parallelogram' when n.length == 1 => _Moving(kind: 'parallelogram', numbers: [90, n[0]], goal: 1, caption: Strings.besideCaption(n[0])),
+      'midsegment' when n.length == 1 => _Moving(kind: 'midsegment', numbers: n, goal: 2, caption: Strings.midsegmentCaption(n[0])),
+      'diagonals' when n.length == 1 => _Moving(kind: 'diagonals', numbers: n, goal: 2, caption: Strings.diagonalsCaption(n[0])),
       // A picture this version of the app does not know how to draw is left out.
       _ => const SizedBox.shrink(),
     };
@@ -94,25 +101,34 @@ double _arrived(double t, int index, int count) {
   return Curves.easeOutBack.transform(((t - start) / 0.25).clamp(0.0, 1.0));
 }
 
-/// A parabola, and a point that slides down it and stops at the lowest place.
-class _Graph extends StatelessWidget {
-  const _Graph({required this.numbers});
+/// A picture of the help, moving once by itself from its first frame to [goal], where it stays.
+class _Moving extends StatelessWidget {
+  const _Moving({required this.kind, required this.numbers, required this.goal, required this.caption});
 
+  /// A parabola, and a point that slides down it and stops at the lowest place.
+  factory _Moving.graph(List<int> n) {
+    final ys = n.skip(1).toList();
+    final lowest = ys.reduce(math.min), goal = ys.indexOf(lowest);
+    return _Moving(kind: 'graph', numbers: n, goal: goal, caption: Strings.graphCaption(n[0] + goal, lowest));
+  }
+
+  final String kind;
   final List<int> numbers;
+  final int goal;
+  final String caption;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final ys = numbers.skip(1).toList();
-    final lowest = ys.reduce(math.min), goal = ys.indexOf(lowest);
-    final move = HelpTry(kind: 'graph', numbers: numbers, task: '', found: '', start: 0, goal: goal, frames: const []);
+    final move = HelpTry(kind: kind, numbers: numbers, task: '', found: '', start: 0, goal: goal, frames: List.filled(goal + 1, const HelpFrame(say: '')));
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         ExcludeSemantics(
           child: SizedBox(
             width: 320,
-            height: 230,
+            // Two rows of small balls need less room than a shape.
+            height: kind == 'factors' ? 130 : 230,
             child: _Arrive(
               builder: (context, t) =>
                   CustomPaint(painter: HelpPainter(move, goal * Curves.easeInOut.transform(t), HelpColors.of(theme), DefaultTextStyle.of(context).style)),
@@ -120,7 +136,7 @@ class _Graph extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Text(Strings.graphCaption(numbers[0] + goal, lowest), style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
+        Text(caption, style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
       ],
     );
   }

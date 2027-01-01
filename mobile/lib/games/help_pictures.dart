@@ -121,6 +121,8 @@ class HelpPainter extends CustomPainter {
         _midsegment();
       case 'median':
         _median();
+      case 'diagonals':
+        _diagonals();
       case 'deal':
         _deal();
       case 'walk':
@@ -420,6 +422,29 @@ class HelpPainter extends CustomPainter {
     _ball(corner, 9, colors.main);
     _say('${n[0] ~/ 2}', Offset.lerp(middle, corner, 0.5)! + const Offset(20, 4), size: 18, color: const Color(0xFFE5383B), plate: true);
     _say('${n[0]}', Offset(middle.dx, _s.height - 13), size: 17);
+  }
+
+  /// A right triangle, then the same one beside it, then the second diagonal of the rectangle they make. The line
+  /// from the right angle to the middle is half of that diagonal. Numbers[0] is the longest side.
+  void _diagonals() {
+    const red = Color(0xFFE5383B);
+    final box = Rect.fromLTRB(_s.width * 0.12, 16, _s.width * 0.88, _s.height - 16);
+    final (corner, right, top, far) = (box.bottomLeft, box.bottomRight, box.topLeft, box.topRight);
+    final second = _in(1), whole = _in(2);
+    if (second > 0) {
+      _c.drawPath(Path()..addPolygon([right, far, top], true), _fill(_gold, 0.3 * second));
+      _c.drawPath(Path()..addPolygon([right, far, top], true), _line(colors.soft, 3));
+    }
+    _c.drawPath(Path()..addPolygon([corner, right, top], true), _fill(colors.second, 0.18));
+    _c.drawPath(Path()..addPolygon([corner, right, top], true), _line(colors.ink, 4));
+    _c.drawPath(Path()..addPolygon([corner + const Offset(0, -15), corner + const Offset(15, -15), corner + const Offset(15, 0)], false), _line(colors.ink, 2));
+    if (whole > 0) {
+      _c.drawLine(box.center, Offset.lerp(box.center, far, whole)!, _line(red.withValues(alpha: 0.45), 5));
+    }
+    _c.drawLine(corner, box.center, _line(red, 6));
+    _ball(box.center, 7, colors.main);
+    _say('${n[0] ~/ 2}', Offset.lerp(corner, box.center, 0.55)! + const Offset(4, 22), size: 18, color: red, plate: true);
+    _say('${n[0]}', Offset.lerp(box.center, right, 0.5)! + const Offset(12, -20), size: 18, plate: true);
   }
 
   /// Round after round: Numbers[0] to the upper row and Numbers[1] to the lower one.

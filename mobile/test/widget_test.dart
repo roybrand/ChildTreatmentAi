@@ -1421,6 +1421,12 @@ void main() {
       (const SolutionVisual(kind: 'thermometer', numbers: [12, 15]), Strings.thermometerCaption(12, 15)),
       (const SolutionVisual(kind: 'grid', numbers: [15, 12]), Strings.gridCaption(15, 12)),
       (const SolutionVisual(kind: 'triangle', numbers: [16, 3]), Strings.triangleCaption(16, 3)),
+      (const SolutionVisual(kind: 'roots', numbers: [6, 12, 72, 55, 40, 27, 16, 7, 0, -5, -8, -9, -8, -5, 0, 7, 16]), Strings.rootsCaption(6, 12)),
+      (const SolutionVisual(kind: 'factors', numbers: [9, 7, 7]), Strings.factorsCaption(9, 7, 7)),
+      (const SolutionVisual(kind: 'pairs', numbers: [4, 8]), Strings.pairsCaption(4, 8)),
+      (const SolutionVisual(kind: 'parallelogram', numbers: [145]), Strings.besideCaption(145)),
+      (const SolutionVisual(kind: 'midsegment', numbers: [30]), Strings.midsegmentCaption(30)),
+      (const SolutionVisual(kind: 'diagonals', numbers: [30]), Strings.diagonalsCaption(30)),
       (const SolutionVisual(kind: 'graph', numbers: [-2, 12, 7, 4, 3, 4, 7, 12]), Strings.graphCaption(1, 3)),
       (const SolutionVisual(kind: 'graph', numbers: [-1, 0, -5, -8, -9, -8, -5, 0]), Strings.graphCaption(2, -9)),
     ];

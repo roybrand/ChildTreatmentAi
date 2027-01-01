@@ -139,29 +139,44 @@ void main() {
     await look('6_rest');
   });
 
-  testWidgets('the solution of the parabola, told to its end, as it looks on a phone', skip: skip, (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(412, 1750);
+  testWidgets('every solution of grade 9, told to its end, as it looks on a phone', skip: skip, (tester) async {
     addTearDown(tester.view.reset);
-    final topic = all.firstWhere((h) => h['generator'] == 'parabola-vertex');
-    final check = PracticeCheck.fromJson(topic['check'] as Map<String, dynamic>);
-    await tester.pumpWidget(page(SingleChildScrollView(
-      padding: const EdgeInsets.all(12),
-      child: ExplainDialogue(
-        steps: check.steps,
-        answer: check.answer,
-        revealed: check.steps.length,
-        onNext: () {},
-        asker: Voice(figure: figureOf('', 3, '👧')),
-        helper: Voice(figure: figureOf('', 0, '👩')),
-        picture: SolutionPicture(visual: check.visual!, world: null),
-        onStuck: () {},
-      ),
-    )));
-    // The figures never stand still, so this waits for a time and not for rest.
-    for (var i = 0; i < 60; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
+    final seen = <Object?>{};
+    final topics = [for (final h in all) if ('${h['id']}'.startsWith('g9-') && seen.add(h['generator'])) h];
+    for (var sheet = 0; sheet * 3 < topics.length; sheet++) {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(412 * 3, 1750);
+      await tester.pumpWidget(page(Row(
+        key: ValueKey(sheet),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (ask, check) in topics.skip(sheet * 3).take(3).map((h) => ((h['help'] as Map)['ask'] as Map, PracticeCheck.fromJson(h['check'] as Map<String, dynamic>))))
+            SizedBox(
+              width: 412,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(12),
+                child: Column(children: [
+                  Text('${ask['text']}'),
+                  Text('${ask['math'] ?? ''}', textDirection: TextDirection.ltr),
+                  ExplainDialogue(
+                    steps: check.steps,
+                    answer: check.answer,
+                    revealed: check.steps.length,
+                    onNext: () {},
+                    asker: Voice(figure: figureOf('', 3, '👧')),
+                    helper: Voice(figure: figureOf('', 0, '👩')),
+                    picture: check.visual == null ? null : SolutionPicture(visual: check.visual!, world: null),
+                  ),
+                ]),
+              ),
+            ),
+        ],
+      )));
+      // The figures never stand still, so this waits for a time and not for rest.
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/help_grade9_$sheet.png'));
     }
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/help_parabola_solution.png'));
   });
 }

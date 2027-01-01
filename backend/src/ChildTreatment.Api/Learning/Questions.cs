@@ -121,6 +121,12 @@ public sealed record Slip(Rational Wrong, string Hint);
 /// aim: a ball on a straight line, kicked at Numbers[0] degrees from its right side, as a game.
 /// wrap: a gift to wrap, as a game: a lid of Numbers[0] by Numbers[1] squares, or a box of Numbers[0] by
 /// Numbers[1] by Numbers[2].
+/// roots: a parabola from x = 0. Numbers[0] and Numbers[1] are where it is 0, and after them its y for each x.
+/// factors: Numbers[0] written Numbers[1] times and then Numbers[2] more times, in one row.
+/// pairs: everything two draws can bring, when Numbers[0] of Numbers[1] things fit.
+/// parallelogram: with an angle of Numbers[0] degrees and the one beside it.
+/// midsegment: a triangle with a side of Numbers[0], and the line between the middles of the other two.
+/// diagonals: a right triangle whose longest side is Numbers[0], completed to a rectangle.
 /// graph: a curve or a line. Numbers[0] is the first x, and after it is the y of each x from there. A point
 /// on it stops at the lowest place.
 /// triangle: a triangle with base Numbers[0] and height Numbers[1], as half of the rectangle around it.</param>
@@ -231,6 +237,10 @@ public static class QuestionBank
             .Where(g => g.Count() == 1)
             .Select(g => g.First())
             .ToList();
+
+    /// <summary>The slips of a length that is half of another: the whole length, and twice of it.</summary>
+    private static List<Slip> Halves(int whole, string same) =>
+        Slips(whole / 2, (whole, same), (2 * whole, "כאן מחפשים חצי, אז מחלקים ב-2 ולא כופלים."));
 
     /// <summary>A fraction, or nothing when its denominator would not be a positive number.</summary>
     private static Rational? Frac(int numerator, int denominator) =>
@@ -780,34 +790,65 @@ public static class QuestionBank
         ["power-rule"] = (r, w) =>
         {
             int a = R(r, 2, 9), m = R(r, 2, 7), n = R(r, 2, 7);
+            string Row(int times) => string.Join("·", Enumerable.Repeat(a, times));
             return Q([a, m, n], "כותבים את המכפלה כחזקה אחת של אותו בסיס. מהו המעריך?", $"{a}{Sup(m)} · {a}{Sup(n)}", m + n,
-                new Line("כשכופלים חזקות בעלות אותו בסיס, מחברים את המעריכים.", $"{a}{Sup(m)} · {a}{Sup(n)} = {a}{Sup(m + n)}"));
+                new Line($"המעריך אומר כמה פעמים כופלים את הבסיס בעצמו. לכן השאלה היא: כמה פעמים {a} מופיע כאן בסך הכול?"),
+                new Line("כותבים כל חזקה ככפל ארוך:", $"{a}{Sup(m)} = {Row(m)}\n{a}{Sup(n)} = {Row(n)}"),
+                new Line($"כופלים את שתי השורות, אז {a} מופיע {m} פעמים ועוד {n} פעמים:", $"{m} + {n} = {m + n}"),
+                new Line("זה הכלל: כשהבסיס הוא אותו בסיס, מחברים את המעריכים.", $"{a}{Sup(m)} · {a}{Sup(n)} = {a}{Sup(m + n)}")) with
+            {
+                Visual = new Visual("factors", [a, m, n]),
+                Slips = Slips(m + n,
+                    (m * n, "נראה שהמעריכים הוכפלו. כאן סופרים את השורה הראשונה, ועוד את השנייה."),
+                    (m, "זה המעריך של החזקה הראשונה בלבד. יש כאן עוד חזקה."),
+                    (n, "זה המעריך של החזקה השנייה בלבד. יש כאן עוד חזקה.")),
+            };
         },
         ["negative-exponent"] = (r, w) =>
         {
             int a = Pick(r, 2, 3, 5, 10), n = R(r, 1, a == 2 ? 4 : 2);
             var value = (int)Math.Pow(a, n);
+            string Fall(int from, int to) => string.Join("\n", Enumerable.Range(0, from - to + 1).Select(i => from - i)
+                .Select(e => $"{a}{Sup(e)} = {(e < 0 ? "1/" : "")}{(int)Math.Pow(a, Math.Abs(e))}"));
             return Q([a, n], "חשבו את החזקה. אפשר לכתוב שבר.", $"{a}{Sup(-n)}", new Rational(1, value),
-                new Line("מעריך שלילי: אחד חלקי אותה חזקה עם מעריך חיובי.", $"{a}{Sup(-n)} = 1/{a}{Sup(n)} = 1/{value}"));
+                new Line("אי אפשר לכפול מספר בעצמו מינוס פעם. לכן בודקים מה קורה לחזקה כשהמעריך הולך וקטן."),
+                new Line($"בכל פעם שהמעריך קטן ב-1, התוצאה מתחלקת ב-{a}:", Fall(2, 0)),
+                new Line($"ממשיכים לחלק ב-{a} גם אחרי 1, ולכן יוצא שבר:", Fall(-1, -n)),
+                new Line("זה הכלל: מעריך שלילי הוא אחד חלקי אותה חזקה עם מעריך חיובי.", $"{a}{Sup(-n)} = 1/{a}{Sup(n)} = 1/{value}")) with
+            {
+                Slips = Slips(new Rational(1, value),
+                    (-value, "המינוס במעריך לא הופך את התוצאה לשלילית. הוא אומר לחלק במקום לכפול."),
+                    (value, "זו החזקה עם מעריך חיובי. המינוס במעריך אומר לחלק במקום לכפול.")),
+            };
         },
         ["two-events"] = (r, w) =>
         {
             int red = R(r, 1, 4), total = red + R(r, 1, 4);
             var answer = new Rational(red * red, total * total);
+            var product = $"{red * red}/{total * total}";
             return Q([red, total], $"בשקית {total} כדורים, ומהם {red} אדומים. מוציאים כדור, מחזירים אותו, ומוציאים שוב. מהי ההסתברות ששני הכדורים אדומים? אפשר לכתוב שבר.", null, answer,
-                new Line("ההסתברות בפעם אחת:", $"{red}/{total}"),
-                new Line("שתי הפעמים אינן תלויות זו בזו, ולכן מכפילים.", $"{red}/{total} · {red}/{total} = {red * red}/{total * total} = {answer}"));
+                new Line("הסתברות היא איזה חלק מכל האפשרויות מתאים. בפעם אחת:", $"{red}/{total}"),
+                new Line($"כאן יש שתי פעמים. אחרי כל תוצאה ראשונה יכולות לצאת שוב כל {total} האפשרויות. לכן מספר הזוגות האפשריים הוא:", $"{total}·{total} = {total * total}"),
+                new Line("באותה דרך סופרים את הזוגות שמתאימים גם בפעם הראשונה וגם בשנייה:", $"{red}·{red} = {red * red}"),
+                new Line("ההסתברות היא הזוגות שמתאימים מתוך כל הזוגות. זה בדיוק כפל של שני השברים:",
+                    $"{red}/{total} · {red}/{total} = {product}" + (answer.ToString() == product ? "" : $" = {answer}"))) with
+            {
+                Visual = new Visual("pairs", [red, total]),
+                Slips = Slips(answer,
+                    (new Rational(red, total), "זו ההסתברות בפעם אחת. כאן זה צריך לקרות גם בפעם השנייה."),
+                    (new Rational(2 * red, total), "כשצריך שיקרה גם זה וגם זה, כופלים את ההסתברויות ולא מחברים אותן.")),
+            };
         },
         ["square-of-sum"] = (r, w) =>
         {
             int a = R(r, 1, 12);
             // Told as the area of a square cut into four, so the formula is seen and not only remembered.
             return Q([a], "פותחים סוגריים לפי נוסחת הכפל המקוצר. מהו המקדם של x?", $"(x + {a}){Sup(2)}", 2 * a,
-                new Line($"(x + {a}){Sup(2)} הוא שטח של ריבוע שהצלע שלו x + {a}.", $"(x + {a}){Sup(2)} = (x + {a})·(x + {a})"),
+                new Line($"המקדם של x הוא המספר שכופל את x. כדי לראות אותו פותחים את הסוגריים. \u2066(x\u00A0+\u00A0{a}){Sup(2)}\u2069 הוא שטח של ריבוע שהצלע שלו \u2066x\u00A0+\u00A0{a}\u2069:", $"(x + {a}){Sup(2)} = (x + {a})·(x + {a})"),
                 new Line($"חותכים את הריבוע לארבעה חלקים: ריבוע x על x, שני מלבנים של x על {a}, וריבוע קטן {a} על {a}.",
                     $"x{Sup(2)} + {a}·x + {a}·x + {a * a}"),
-                new Line("שני המלבנים שווים, ויחד הם פעמיים המכפלה.", $"{a}·x + {a}·x = {2 * a}·x"),
-                new Line("המקדם של x:", $"2·{a} = {2 * a}")) with
+                new Line("ה-x נמצא בשני המלבנים. הם שווים, ומחברים אותם:", $"{a}·x + {a}·x = {2 * a}·x"),
+                new Line("המספר שליד x הוא המקדם:", $"2·{a} = {2 * a}")) with
             {
                 Visual = new Visual("square", [a]),
                 OfX = true,
@@ -841,29 +882,61 @@ public static class QuestionBank
         },
         ["quadratic-root"] = (r, w) =>
         {
-            int small = R(r, 1, 6), large = small + R(r, 1, 6);
-            return Q([small, large], "פתרו את המשוואה הריבועית. מהו הפתרון הגדול מבין השניים?", $"x{Sup(2)} {M} {small + large}·x + {small * large} = 0", large,
-                new Line($"מחפשים שני מספרים שמכפלתם {small * large} וסכומם {small + large}.", $"{small}·{large} = {small * large}   ,   {small} + {large} = {small + large}"),
-                new Line("מפרקים לגורמים.", $"(x {M} {small})·(x {M} {large}) = 0"),
-                new Line("מכפלה שווה לאפס כשאחד הגורמים שווה לאפס.", $"x = {small}   ,   x = {large}"));
+            int small = R(r, 1, 6), large = small + R(r, 1, 6), sum = small + large, product = small * large;
+            return Q([small, large], "פתרו את המשוואה הריבועית. מהו הפתרון הגדול מבין השניים?", $"x{Sup(2)} {M} {sum}·x + {product} = 0", large,
+                new Line("לפתור אומר: למצוא איזה מספר אפשר לשים במקום x כדי שיצא 0."),
+                new Line($"כפל נותן 0 רק כשאחד המספרים הוא 0. לכן כותבים את המשוואה ככפל. בשביל זה מחפשים שני מספרים שמכפלתם {product} וסכומם {sum}:",
+                    $"{small}·{large} = {product}\n{small} + {large} = {sum}"),
+                new Line("עם שני המספרים האלה כותבים את אותה משוואה ככפל:", $"(x {M} {small})·(x {M} {large}) = 0"),
+                new Line("אחד מהסוגריים צריך להיות 0. לכן יש שני פתרונות:", $"x = {small}   ,   x = {large}"),
+                new Line("בודקים את הגדול מביניהם במשוואה שבשאלה. יוצא 0:", $"{large * large} {M} {sum * large} + {product} = 0")) with
+            {
+                Visual = new Visual("roots", [small, large, .. Enumerable.Range(0, large + 3).Select(x => (x - small) * (x - large))]),
+                Slips = Slips(large,
+                    (small, "זה המספר הקטן מבין השניים. כאן מחפשים את הגדול."),
+                    (sum, "זה הסכום של שני המספרים. מחפשים את הגדול מביניהם."),
+                    (product, "זו המכפלה של שני המספרים. מחפשים את הגדול מביניהם."),
+                    (-large, $"כדאי לבדוק את הסימן: איזה x הופך את \u2066x {M} {large}\u2069 ל-0?")),
+            };
         },
         ["parallelogram-angle"] = (r, w) =>
         {
             int a = R(r, 35, 145);
             return Q([a], $"במקבילית, אחת הזוויות היא {a}°. בת כמה מעלות הזווית הסמוכה לה?", null, 180 - a,
-                new Line("במקבילית, סכום שתי זוויות סמוכות הוא 180°.", $"180 {M} {a} = {180 - a}"));
+                new Line("הזווית הסמוכה היא הזווית שליד. כדי למצוא אותה צריך לדעת כמה מעלות יש לשתיהן ביחד."),
+                new Line("שתי הזוויות נמצאות בין שתי צלעות מקבילות. כשאחת נפתחת, השנייה נסגרת באותה מידה. לכן ביחד הן תמיד כמו קו ישר: 180°."),
+                new Line("הזווית הסמוכה היא מה שחסר עד 180:", $"180 {M} {a} = {180 - a}")) with
+            {
+                Visual = new Visual("parallelogram", [a]),
+                Slips = Slips(180 - a,
+                    (a, "הזוויות השוות במקבילית הן אלה שנמצאות זו מול זו. הזווית הסמוכה היא זו שליד."),
+                    (360 - a, "360° הוא הסכום של כל ארבע הזוויות. כאן יש רק שתיים."),
+                    (a < 90 ? 90 - a : null, "שתי זוויות סמוכות במקבילית הן ביחד 180°, ולא 90°.")),
+            };
         },
         ["midsegment"] = (r, w) =>
         {
             int side = 2 * R(r, 3, 15);
             return Q([side], $"במשולש, אורך צלע הוא {side} ס\"מ. מהו אורך קטע האמצעים המקביל לה?", null, side / 2,
-                new Line("קטע אמצעים במשולש מקביל לצלע השלישית ושווה למחציתה.", $"{side} : 2 = {side / 2}"));
+                new Line("קטע אמצעים מחבר את האמצע של צלע אחת לאמצע של צלע אחרת. מחפשים איזה חלק הוא מהצלע השלישית."),
+                new Line("הקטע חותך משולש קטן, באותה צורה כמו המשולש הגדול. חתכנו באמצע, ולכן כל צלע במשולש הקטן היא חצי מהצלע המתאימה בגדול."),
+                new Line("גם קטע האמצעים הוא צלע של המשולש הקטן, ולכן הוא חצי מהצלע השלישית:", $"{side} : 2 = {side / 2}")) with
+            {
+                Visual = new Visual("midsegment", [side]),
+                Slips = Halves(side, "זה האורך של הצלע השלישית. הקטע שבין האמצעים קצר ממנה."),
+            };
         },
         ["median-to-hypotenuse"] = (r, w) =>
         {
             int c = 2 * R(r, 3, 15);
             return Q([c], $"במשולש ישר זווית, אורך היתר הוא {c} ס\"מ. מהו אורך התיכון ליתר?", null, c / 2,
-                new Line("במשולש ישר זווית, התיכון ליתר שווה למחצית היתר.", $"{c} : 2 = {c / 2}"));
+                new Line("היתר הוא הצלע הכי ארוכה. התיכון ליתר הוא קו מהפינה הישרה אל האמצע של היתר. מחפשים איזה חלק הוא מהיתר."),
+                new Line("מצמידים ליתר עוד משולש כזה, הפוך, ומקבלים מלבן. היתר הוא אלכסון אחד של המלבן, והתיכון הוא חצי מהאלכסון השני."),
+                new Line("במלבן שני האלכסונים שווים, ולכן התיכון הוא חצי מהיתר:", $"{c} : 2 = {c / 2}")) with
+            {
+                Visual = new Visual("diagonals", [c]),
+                Slips = Halves(c, "זה האורך של הצלע הארוכה עצמה. הקו אל האמצע שלה קצר ממנה."),
+            };
         },
     };
 }

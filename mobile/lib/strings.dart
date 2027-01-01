@@ -297,6 +297,12 @@ class Strings {
       'מתחילים ב-$start, עולים $change מעלות, ומגיעים ל-${start + change}.';
   static String gridCaption(int across, int down) => '$down שורות של $across ריבועים: ${across * down} סמ"ר.';
   static String graphCaption(int x, int y) => 'המקום הכי נמוך: x הוא \u2066${_signed(x)}\u2069, ו-\u2066f(x)\u2069 הוא \u2066${_signed(y)}\u2069';
+  static String rootsCaption(int a, int b) => 'הקו פוגש את 0 בשני מקומות: כש-x הוא $a, וכש-x הוא $b.';
+  static String factorsCaption(int base, int m, int n) => '$base מופיע $m פעמים ועוד $n: יחד ${m + n} פעמים.';
+  static String pairsCaption(int fit, int all) => 'כל משבצת היא זוג אפשרי. הזוגות שמתאימים: ${fit * fit} מתוך ${all * all}.';
+  static String besideCaption(int angle) => '$angle° ועוד ${180 - angle}° הם ביחד 180°.';
+  static String midsegmentCaption(int side) => 'באמצע הדרך, הקטע הוא חצי מ-$side.';
+  static String diagonalsCaption(int long) => 'שני האלכסונים שווים, ולכן הקו האדום הוא חצי מ-$long.';
   static String _signed(int n) => n < 0 ? '−${-n}' : '$n';
   static String triangleCaption(int base, int height) =>
       'המשולש הוא בדיוק חצי מהמלבן שסביבו: $base·$height : 2 = ${base * height ~/ 2}.';
