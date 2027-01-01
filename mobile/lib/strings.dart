@@ -740,6 +740,8 @@ class Strings {
   static const questAgain = 'עוד סיבוב כאן';
   static const questDoor = 'חזרה';
   static const questPaused = 'הפסקה';
+  static const questMore = 'אפשר ללחוץ על 💡 ולראות איך מחשבים.';
+  static const questZoom = 'להגדיל את הציור';
   static const questResume = 'להמשיך';
   static const questRetry = 'הפורטל לא נפתח הפעם. מנסים שוב?';
   static const questLeft = 'שמאלה';

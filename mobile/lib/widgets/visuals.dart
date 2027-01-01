@@ -63,10 +63,13 @@ class SolutionPicture extends StatelessWidget {
 
 /// What has to be seen to answer a question. It stands still, and a screen reader says it in words.
 class QuestionPicture extends StatelessWidget {
-  const QuestionPicture(this.picture, {super.key, this.height = 220, this.plate = false, this.answer, this.at});
+  const QuestionPicture(this.picture, {super.key, this.height = 220, this.plate = false, this.answer, this.at, this.width});
 
   final SolutionVisual picture;
   final double height;
+
+  /// Without it, the width goes by the height.
+  final double? width;
 
   /// On a light plate, over a dark game.
   final bool plate;
@@ -84,7 +87,7 @@ class QuestionPicture extends StatelessWidget {
     final move = HelpTry(
         kind: picture.kind, numbers: picture.numbers, labels: picture.labels, task: '', found: '', start: 0, goal: 0, frames: List.filled(picture.frames, const HelpFrame(say: '')));
     final drawing = SizedBox(
-      width: math.min(320, height * 1.45),
+      width: width ?? math.min(320, height * 1.45),
       height: height,
       child: CustomPaint(painter: HelpPainter(move, at ?? picture.at.toDouble(), plate ? HelpColors(main: colors.main, second: colors.second, ink: const Color(0xFF2A2140), soft: const Color(0xFFB9B3CC)) : colors, DefaultTextStyle.of(context).style, answer: answer)),
     );

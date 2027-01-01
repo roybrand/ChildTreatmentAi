@@ -71,6 +71,9 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
   /// On the road, and not on a card before or after it.
   bool _on = false;
   bool _paused = false;
+
+  /// The question is seen large, and everything waits.
+  bool _zoom = false;
   bool _touch = defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
   bool _wantsMore = false, _explained = false;
 
@@ -185,6 +188,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     _on = false;
     _won = null;
     _revive = null;
+    _zoom = false;
     _task = null;
     _met = null;
     _told = null;
@@ -198,7 +202,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     _music = 0;
   }
 
-  bool get _running => _on && !_paused && !_play.explaining && !_play.teaching && _revive == null && _won == null;
+  bool get _running => _on && !_paused && !_zoom && !_play.explaining && !_play.teaching && _revive == null && _won == null;
 
   void _tick(Duration now) {
     final dt = math.min((now - _last).inMicroseconds / 1e6, 0.05);
@@ -449,6 +453,29 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     return true;
   }
 
+  int _misses = 0;
+  PlayRound? _missed;
+
+  /// Nobody knows how this number came to be, so the solution is told from its beginning: one step more after each
+  /// miss, and never the one with the answer.
+  String _next(PlayRound round) {
+    if (!identical(_missed, round)) {
+      _missed = round;
+      _misses = 0;
+    }
+    final right = round.answers.firstWhere((a) => a.right).text.trim();
+    bool tells(String? words) => words != null && RegExp('(^|[^0-9./])${RegExp.escape(right)}(?![0-9]|[./][0-9])').hasMatch(words.split('=').last);
+    final steps = [
+      for (final s in round.steps.take(math.max(1, round.steps.length - 1)))
+        if (!tells(s.math) && !RegExp('= *${RegExp.escape(right)}(?![0-9])').hasMatch(s.text)) s,
+    ];
+    if (steps.isEmpty) {
+      return Strings.questMore;
+    }
+    final step = steps[math.min(_misses++, steps.length - 1)];
+    return step.math == null ? step.text : '${step.text} \u2066${step.math}\u2069';
+  }
+
   /// What was made was sent on its way.
   void _sent(Work work, bool fits) {
     final round = _play.round;
@@ -461,7 +488,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
       _play.solve();
     } else {
       final (i, why) = metAs(round, work);
-      _play.miss(i, [_off(work), ?why].join(' '));
+      _play.miss(i, [_off(work), why ?? _next(round)].join(' '));
     }
   }
 
@@ -573,6 +600,49 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     }
   }
 
+  void _large(bool on) {
+    _let();
+    setState(() => _zoom = on);
+    if (!on) {
+      _focus.requestFocus();
+    }
+  }
+
+  /// The question with its drawing as large as the screen has room for.
+  Widget _closer(ThemeData page, PlayRound round, Size size) => Card(
+        key: const ValueKey('quest-closer'),
+        margin: EdgeInsets.zero,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(round.text, textAlign: TextAlign.center, style: page.textTheme.titleMedium?.copyWith(height: 1.35)),
+              if (round.math case final line?) PlayLine(line, size: 26),
+              const SizedBox(height: 10),
+              QuestionPicture(round.picture!, height: math.min(300, math.min(size.height * 0.5, (math.min(size.width, 560) - 80) / 1.3)), width: math.min(430, math.min(size.width, 560) - 76), plate: true),
+              const SizedBox(height: 12),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton(key: const ValueKey('quest-closer-go'), autofocus: true, onPressed: () => _large(false), child: const Text(Strings.questResume)),
+                  FilledButton.tonalIcon(
+                    onPressed: () {
+                      _large(false);
+                      _play.explain(true);
+                    },
+                    icon: const Icon(Icons.lightbulb_outline),
+                    label: Text(_play.subject == 'english' ? Strings.playHelp : Strings.shopHow),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+
   /// Another world: a new level in a new place, on the same topic or on the next one.
   void _another({required bool same}) {
     final topic = same ? _play.set?.subtopicId ?? widget.topic : null;
@@ -605,6 +675,8 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
         _start();
       } else if (_paused) {
         _pause(false);
+      } else if (_zoom) {
+        _large(false);
       } else if (_revive?.full ?? false) {
         _filled();
       } else if (_running && _game.work != null) {
@@ -631,7 +703,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
       return KeyEventResult.ignored;
     }
     if (event is KeyDownEvent && (event.logicalKey == LogicalKeyboardKey.escape || event.physicalKey == PhysicalKeyboardKey.keyP) && _won == null && !_play.explaining) {
-      _pause(!_paused);
+      _zoom ? _large(false) : _pause(!_paused);
       return KeyEventResult.handled;
     }
     if (!_running || !node.hasPrimaryFocus) {
@@ -709,7 +781,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     final set = _play.set;
     final ready = set != null && !_play.loading;
     final example = ready && _play.teaching && _showExample;
-    final overlay = !_on || _paused || _won != null || _revive != null || _play.explaining;
+    final overlay = !_on || _paused || _won != null || _revive != null || _zoom || _play.explaining;
     return Theme(
       data: studioDark(context, seed: const Color(0xFF6C7BFF)),
       child: Scaffold(
@@ -838,6 +910,8 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
                         ),
                       ),
                     )
+                  else if (_play.round case final round? when _zoom && round.picture != null)
+                    _card(page, _closer(page, round, size))
                   else if (_revive case final revive?)
                     _card(
                       page,
@@ -1006,6 +1080,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
       still: !_moves,
       keys: !_touch,
       onChoose: _choose0,
+      onLarge: () => _large(true),
       small: !wide || size.height < 480,
     );
     return [
@@ -1016,7 +1091,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
           left: 8,
           right: 8,
           top: top,
-          child: Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: 560, maxHeight: _moves ? math.max(150, over - top) : size.height * 0.6), child: panel)),
+          child: Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: 560, maxHeight: _moves ? math.max(size.width < 620 ? 150 : 196, over - top) : size.height * 0.6), child: panel)),
         ),
     ];
   }
@@ -1249,8 +1324,9 @@ final _why = play(14, color: const Color(0xFF8FE3FF));
 
 /// What is asked now, and what was just found. The world around it goes on.
 class _Panel extends StatelessWidget {
-  const _Panel({super.key, required this.play, required this.told, required this.solved, required this.kind, this.task, required this.game, required this.hud, required this.still, required this.keys, required this.onChoose, required this.small});
+  const _Panel({super.key, required this.play, required this.told, required this.solved, required this.kind, this.task, required this.game, required this.hud, required this.still, required this.keys, required this.onChoose, required this.onLarge, required this.small});
 
+  final VoidCallback onLarge;
   final PlayLearning play;
   final MathLine? told;
   final PlayRound? solved;
@@ -1347,24 +1423,41 @@ class _Panel extends StatelessWidget {
               else if (task case final task?)
                 Text('📜 ${Strings.errandFrom(task.index)}', key: const ValueKey('quest-errand'), textAlign: TextAlign.center, style: _why)
               else if (game.work != null)
-                Text(_ask(game.work!), key: const ValueKey('quest-bridge'), textAlign: TextAlign.center, style: _why.copyWith(fontSize: 16))
+                // In one line, since the room is for the question.
+                FittedBox(fit: BoxFit.scaleDown, child: Text(_ask(game.work!), key: const ValueKey('quest-bridge'), textAlign: TextAlign.center, style: _why.copyWith(fontSize: 16)))
               else if (!small)
                 Text('⚡ ${Strings.questAsk[kind!.index]}', textAlign: TextAlign.center, style: _why),
               const SizedBox(height: 4),
               // A sentence that is put together is asked by its words alone.
               if (task?.sentence != true) LayoutBuilder(
                 builder: (context, box) {
-                  final words = Text(round.text, textAlign: TextAlign.center, style: TextStyle(color: white, fontSize: round.text.length > 120 || small ? 15 : 17, height: 1.3, fontWeight: FontWeight.w600));
+                  // The exercise stands under its words, so a drawing never pushes it out of sight.
+                  final words = Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(round.text, textAlign: TextAlign.center, style: TextStyle(color: white, fontSize: round.text.length > 120 || small ? 15 : 17, height: 1.3, fontWeight: FontWeight.w600)),
+                    if (round.math case final line?) PlayLine(line, key: const ValueKey('quest-exercise'), size: small ? 22 : 28, color: white),
+                  ]);
                   final picture = round.picture;
+                  // A touch makes it large.
+                  Widget seen(Widget drawing) => Semantics(
+                        button: true,
+                        hint: Strings.questZoom,
+                        child: GestureDetector(
+                          key: const ValueKey('quest-zoom'),
+                          onTap: onLarge,
+                          child: Stack(
+                            alignment: Alignment.bottomLeft,
+                            children: [drawing, const Padding(padding: EdgeInsets.all(3), child: Icon(Icons.zoom_in_rounded, size: 20, color: Color(0xFF6A55B8)))],
+                          ),
+                        ),
+                      );
                   // On a phone a picture stands beside its words, so both are seen over the road.
                   return picture == null
                       ? words
-                      : box.maxWidth > 320 && small
-                          ? Row(children: [Expanded(child: words), const SizedBox(width: 8), QuestionPicture(picture, height: 86, plate: true)])
-                          : Column(children: [words, const SizedBox(height: 6), QuestionPicture(picture, height: math.min(165, (box.maxWidth - 16) / 1.45), plate: true)]);
+                      : box.maxWidth > 290 && small
+                          ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: words), const SizedBox(width: 8), seen(QuestionPicture(picture, height: 88, width: (box.maxWidth * (round.text.length > 90 ? 0.38 : 0.46)).clamp(125, 190), plate: true))])
+                          : Column(children: [words, const SizedBox(height: 6), seen(QuestionPicture(picture, height: math.min(165, (box.maxWidth - 16) / 1.45), width: box.maxWidth - 16, plate: true))]);
                 },
               ),
-              if (round.math case final line? when task?.sentence != true) PlayLine(line, size: small ? 22 : 28, color: white),
               // What is compared is seen also when it does not hang over the road.
               if (game.work case Work(among: [final a, ...final rest]) when task == null) PlayLine([a, ...rest].join('   ?   '), key: const ValueKey('quest-among'), size: small ? 22 : 28, color: white),
               if (task case final task? when task.scroll || task.sentence) ...[
@@ -1404,7 +1497,10 @@ class _Panel extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 6,
                 children: [
-                  if (!still)
+                  // On a small screen the drawing may be below what is seen, so the way to it is here too.
+                  if (small && round.picture != null)
+                    IconButton(key: const ValueKey('quest-zoom-button'), tooltip: Strings.questZoom, visualDensity: VisualDensity.compact, onPressed: onLarge, icon: const Icon(Icons.zoom_in_rounded, color: white))
+                  else if (!still)
                     ListenableBuilder(
                       listenable: hud,
                       builder: (context, _) => Opacity(
@@ -1419,8 +1515,9 @@ class _Panel extends StatelessWidget {
                       onPressed: () => readLines(playLines(round, english: play.subject == 'english'), context: context),
                       icon: const Icon(Icons.volume_up_outlined, color: white),
                     ),
-                  TextButton.icon(
+                  FilledButton.icon(
                     key: const ValueKey('quest-how'),
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFC53D), foregroundColor: const Color(0xFF2A1E5C), visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 14)),
                     onPressed: () => play.explain(true),
                     icon: const Icon(Icons.lightbulb_outline),
                     label: Text(play.subject == 'english' ? Strings.playHelp : Strings.shopHow),

@@ -346,6 +346,42 @@ void main() {
     });
   }
 
+  for (final (name, topic, size) in const [
+    ('area', 'g7-areas-triangle', Size(412, 860)),
+    ('median', 'g9-rectangle-proofs', Size(412, 860)),
+    ('similar', 'g8-similar-side', Size(930, 927)),
+    ('middle', 'g9-midsegment', Size(1280, 720)),
+    ('square2', 'g8-technique', Size(932, 733)),
+  ]) {
+    testWidgets('a triangle, $name', skip: skip, (tester) async {
+      Scene.animate = true;
+      addTearDown(() => Scene.animate = false);
+      await pump(tester, (api) => QuestScreen(api: api, child: child, world: null, topic: topic, seed: 21), size);
+      await tester.tap(find.byKey(const ValueKey('quest-go')));
+      await tester.pump();
+      final w = (tester.state(find.byType(QuestScreen)) as dynamic).game as World;
+      w.hero
+        ..x = w.level.stops.first.start + 5
+        ..y = w.level.stops.first.y;
+      Future<void> wait(double seconds) async {
+        for (var i = 0; i < seconds * 60; i++) {
+          await tester.pump(const Duration(microseconds: 16667));
+        }
+      }
+
+      await wait(2);
+      await shot('${name}_t1');
+      w.fire(to: w.crystals[1]);
+      await wait(0.7);
+      w.send();
+      await wait(4);
+      await shot('${name}_t2');
+      await tester.tap(find.byKey(const ValueKey('quest-zoom')));
+      await wait(0.6);
+      await shot('${name}_t3');
+    });
+  }
+
   testWidgets('the kingdom', skip: skip, (tester) async {
     for (final n in const [0, 1, 9, 30, 60, 110]) {
       QuestBook.lights.value = n;

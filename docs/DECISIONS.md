@@ -2,11 +2,17 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
-## 2027-01-01: Help never scrolls out of sight
+## 2027-01-01: A question says what its terms mean
+
+"What is the length of the midsegment?" cannot be begun by a learner who forgot the word. Questions in geometry now describe what is drawn: mark the middle of each of the two other sides, and join them. The term comes in the explanation.
+
+**What it costs:** a learner who will meet the term in a test at school reads it less often here. It is still in the explanation and in the name of the topic.
+
+## 2027-01-01: Help never scrolls out of sight, and a proof begins with something to check
 
 The founder met a question on proof by contradiction that they could not understand, and no help was on the screen. The button was there, below the edge of the box.
 
-**What was decided:** the help button stands outside what scrolls, at every size of screen, and a test presses it at five sizes.
+**What was decided:** the help button stands outside what scrolls, at every size of screen, and a test presses it at five sizes. The question no longer opens with "we want to prove" and "assume the opposite". A robot claims that it put 6 balls in 4 boxes with no more than one in each, and the learner checks if that is possible. The name of the method comes at the end of the solution, when there is something to give a name to.
 
 ## 2027-01-01: The giant's shields are broken by what is made
 

@@ -52,7 +52,7 @@ class QuestView {
       return t;
     }
     final phone = size.width < 620;
-    return math.min(t, math.max(t * (phone ? 0.88 : 0.6), (base - (phone ? 126 : 86) - size.height * (rows > 8 ? 0.2 : 0.25)) / rows));
+    return math.min(t, math.max(t * (phone ? 0.88 : 0.5), (base - (phone ? 126 : 86) - math.max(phone ? 0 : 200, size.height * (rows > 8 ? 0.2 : 0.25))) / rows));
   }
 
   /// The room beside the answers, when they hang in the middle, and whether the question fits in it.

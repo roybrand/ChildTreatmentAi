@@ -217,8 +217,9 @@ public class TopicQuestionsTests
         foreach (var q in Made("contradiction").Where(q => q.Choices is null))
         {
             var n = Numbers(q.Ask.Text);
-            // The assumption really cannot be: there are more balls than it has room for.
-            Assert.True(q.Answer.Numerator == n[1] * n[3] && n[0] > q.Answer.Numerator && n[2] == n[3] + 1);
+            // What the robot says really cannot be: there are more balls than there is room for. One ball is written as a word.
+            var each = n.Count > 2 ? n[2] : 1;
+            Assert.True(q.Answer.Numerator == n[1] * each && n[0] > q.Answer.Numerator);
         }
         foreach (var q in Made("kite").Where(q => q.Ask.Text.Contains("זוויות הצד")))
         {

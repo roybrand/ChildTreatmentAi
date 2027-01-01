@@ -466,7 +466,7 @@ public static partial class Figures
             for (var j = 0; j < each; j++)
                 s.Oval((i * 2.6 + 0.65 + j % 2 * 1.0, 1.7 - j / 2 * 1.05), 0.42, 0.42, Main);
         }
-        return s.Say("?", boxes * 1.3 - 0.15, 3.4, asked: true).Done("קופסאות, ובכל אחת מספר הכדורים שלפי ההנחה", "כמה כדורים יש יחד");
+        return s.Say("?", boxes * 1.3 - 0.15, 3.4, asked: true).Done("קופסאות מלאות בכדורים", "כמה כדורים יש יחד");
     }
 
     private static Visual Groups(int all, int groups, int asked, string what, string where)

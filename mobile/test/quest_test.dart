@@ -339,7 +339,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final (size, text) in const [(Size(930, 927), 1.0), (Size(1024, 768), 1.0), (Size(412, 860), 1.0), (Size(360, 640), 1.3), (Size(860, 412), 1.0)]) {
+  for (final (size, text) in const [(Size(930, 927), 1.0), (Size(1024, 768), 1.0), (Size(932, 733), 1.0), (Size(412, 860), 1.0), (Size(360, 640), 1.3), (Size(860, 412), 1.0)]) {
     testWidgets('the way to get help is always seen, at a gate and at the big one, $size', (tester) async {
       Scene.animate = true;
       build = true;
@@ -350,6 +350,9 @@ void main() {
       final w = game(tester);
       Future<void> help() async {
         expect(key('quest-how').hitTestable(), findsOneWidget);
+        // The exercise is whole over the button, and not behind it.
+        final line = tester.getRect(key('quest-exercise')), panel = tester.getRect(key('quest-panel'));
+        expect(line.top >= panel.top && line.bottom <= tester.getRect(key('quest-how')).top + 2, isTrue, reason: '$line in $panel');
         await tester.tap(key('quest-how'));
         await run(tester, 0.6);
         expect(find.text('מוסיפים 2.'), findsOneWidget);
@@ -360,6 +363,16 @@ void main() {
 
       await atFirst(tester);
       await help();
+      // The drawing is seen large, and everything waits until it is closed.
+      final button = key('quest-zoom-button');
+      await tester.tap(button.evaluate().isEmpty ? key('quest-zoom') : button);
+      await run(tester, 0.4);
+      expect(key('quest-closer'), findsOneWidget);
+      final t = w.hero.x;
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await run(tester, 0.3);
+      expect(key('quest-closer'), findsNothing);
+      expect(w.hero.x, t);
       for (final s in w.level.stops.take(3)) {
         s.open = true;
       }
@@ -373,6 +386,21 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('a length that no mistake explains is helped by the solution, and never by the answer', (tester) async {
+    Scene.animate = true;
+    build = true;
+    await open(tester, quest(client()), size: const Size(1280, 720));
+    await tester.tap(key('quest-go'));
+    await run(tester, 0.2);
+    await atFirst(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+    await run(tester, 0.7);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await run(tester, 4);
+    // The only step there is holds the answer, so it points to the explanation.
+    expect(tester.widget<Text>(key('quest-hint')).data, '💡 ${Strings.bridgeShort} ${Strings.questMore}');
+  });
 
   testWidgets('whoever has the planks is still asked how long, with one question more, and the level ends', (tester) async {
     Scene.animate = true;

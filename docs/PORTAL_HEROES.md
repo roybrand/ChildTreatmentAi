@@ -95,7 +95,9 @@ Algebra without a shape, word problems and English mostly have no drawing with t
 
 Six questions in a level, the same ones as in Sky Riders, made and checked by code. The answers hang over the road and are hit with a jump, a star or a touch. Under the question there is always "איך מחשבים את זה?", the same explanation as in the other games. A short example can be seen before the level.
 
-**The way to get help is always on the screen.** The button stands under the question and does not scroll with it. Where the question is over the road and not beside it, the world is drawn a little smaller to give it room, and a bar at its side says when there is more.
+**The way to get help is always on the screen.** The button stands under the question and does not scroll with it. Where the question is over the road and not beside it, the world is drawn a little smaller to give it room, and a bar at its side says when there is more. A touch on the drawing shows the question large, and everything waits.
+
+**When what was made misses** and no mistake that is known explains the number, the solution is told from its beginning, one step more after each miss, and never the step with the answer.
 
 An answer that is not the one turns out to be a blob in disguise. It says what it is, for example "זה 10 ועוד 1", and the others stay. Once the answer is found, the whole solution line is shown while the game goes on.
 
