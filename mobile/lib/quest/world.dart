@@ -107,8 +107,8 @@ class Cry {
 enum Beat { jump, leap, land, fire, pop, gem, star, hurt, bubble, spring, box, ask, choose, open, mega, chase, slam, struck, shield, win, first, errand, helped, laid, sent, falls, fits }
 
 /// What an answer is made into: a bridge as long as it, a cannon that is turned by as many degrees, or a tank that is
-/// filled up to it.
-enum WorkKind { bridge, cannon, tank }
+/// filled up to it. Where there is no pit, in front of the big one, a star is thrown as far as it.
+enum WorkKind { bridge, cannon, tank, sling }
 
 /// Something that is made by hand, as large as the answer. Blocks over the road add to it, and then it is sent: a
 /// bridge over a pit that is as wide as [goal], the shot of a cannon at a lock that is [goal] degrees up from the road
@@ -158,6 +158,20 @@ class Work {
     }
     laid.add(steps[block - 1]);
     return true;
+  }
+
+  /// The same length, to throw instead of to cross.
+  Work thrown() => Work(steps, goal, most, kind: WorkKind.sling, places: places);
+
+  /// Where a star is thrown from, and where it has to land, in tiles from the middle of the field.
+  static const slingFrom = -4.4, slingTo = 2.6;
+
+  /// Where it lands. It is as far next to the mark as its number is next to the answer, but one that is off by a little
+  /// is still seen to be off, and one that is off by much still lands in the picture.
+  double get lands {
+    const far = slingTo - slingFrom;
+    final true0 = far * length / goal;
+    return slingFrom + (fits ? far : short ? math.min(far - 0.9, true0) : true0.clamp(far + 0.9, far + 2.5));
   }
 
   /// How far from its place a cannon shoots, in tiles, and how high over the road it turns.
@@ -1022,6 +1036,11 @@ class World extends ChangeNotifier {
     }
     final before = b.run;
     b.run += dt;
+    if (a.kind == StopKind.boss && b.kind == WorkKind.cannon) {
+      // The big one keeps out of the way of the shot, so a miss is not taken for a hit.
+      final side = math.cos(b.length * math.pi / 180) < 0 ? 3.4 : -3.4;
+      boss.x += (a.middle + side - boss.x) * math.min(1, dt * 5);
+    }
     bool comesTo(double time) => before < time && b.run >= time;
     if (comesTo(Work.out)) {
       if (b.fits) {
@@ -1033,19 +1052,31 @@ class World extends ChangeNotifier {
             _burst(a.middle + math.cos(way) * Work.reach, a.y + Work.pivot + math.sin(way) * Work.reach, 50, 0.13, 7);
           case WorkKind.tank:
             _burst(a.middle, a.y + 0.2 + b.level * Work.high, 50, 0.13, 7);
+          case WorkKind.sling:
+            _burst(a.middle + Work.slingTo, a.y + 0.6, 50, 0.13, 7);
+        }
+        if (a.kind == StopKind.boss) {
+          _burst(boss.x, boss.y, 40, 0.55, 8);
+          shake = 0.35;
         }
       }
       _say(b.fits ? Beat.fits : Beat.falls);
     }
     if (b.fits && comesTo(Work.hold)) {
-      built = b.kind == WorkKind.bridge ? b.goal : null;
+      if (b.kind == WorkKind.bridge) {
+        built = b.goal;
+      }
       work = null;
       crystals.clear();
       score += 50;
       onWork?.call(b, true);
+      if (a.kind == StopKind.boss) {
+        _strike();
+        return;
+      }
       _pass(a);
       for (final l in level.ledges) {
-        if (built != null && l.x0 > a.start && l.x0 < a.wall + 4) {
+        if (b.kind == WorkKind.bridge && l.x0 > a.start && l.x0 < a.wall + 4) {
           l.grown = 1;
         }
       }
@@ -1103,18 +1134,19 @@ class World extends ChangeNotifier {
     crystals.clear();
     shake = 0.5;
     score += 50;
-    if (a.kind == StopKind.boss) {
-      boss
-        ..state = BossState.dizzy
-        // Everyone who was helped is here to help.
-        ..life = Boss.lives - helped
-        .._left = 6;
-      hero.mega = math.max(hero.mega, 4);
-      _burst(boss.x, boss.y, 60, 0.55, 9);
-      _say(Beat.struck);
-      return;
-    }
-    _pass(a);
+    a.kind == StopKind.boss ? _strike() : _pass(a);
+  }
+
+  /// A shield is broken, and the big one falls.
+  void _strike() {
+    boss
+      ..state = BossState.dizzy
+      // Everyone who was helped is here to help.
+      ..life = Boss.lives - helped
+      .._left = 6;
+    hero.mega = math.max(hero.mega, 4);
+    _burst(boss.x, boss.y, 60, 0.55, 9);
+    _say(Beat.struck);
   }
 
   void _pass(Stop a) {
@@ -1280,7 +1312,8 @@ class World extends ChangeNotifier {
           ..y += (high + math.sin(b.t * 2) * 0.25 - b.y) * math.min(1, dt * 2.4)
           ..rest -= dt;
         if (b.rest <= 0 && (b.state == BossState.angry || crystals.isNotEmpty)) {
-          b.rest = 2.4 - b.broken * 0.35;
+          // Something that is made takes more jumps than one answer, so there is more time between what falls.
+          b.rest = (2.4 - b.broken * 0.35) * (work == null ? 1 : 2);
           if (b.broken > 0 && level.foes.where((f) => !f.gone && f.awake).length < 2 && (b.t * 10).floor().isEven) {
             _drop(b.x, b.y - 1, dir: hero.x < b.x ? -1 : 1);
           } else {

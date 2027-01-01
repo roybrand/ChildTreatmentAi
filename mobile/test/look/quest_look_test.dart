@@ -218,6 +218,7 @@ void main() {
     ('point', 'g5-decimals', Size(860, 412)),
     ('percent', 'g6-percent-of', Size(412, 860)),
     ('chance', 'g8-probability', Size(1280, 720)),
+    ('square', 'square', Size(930, 927)),
   ]) {
     testWidgets('the bridge, $name', skip: skip, (tester) async {
       Scene.animate = true;
@@ -271,6 +272,77 @@ void main() {
       w.hero.x = w.level.stops.first.wall + 4;
       await wait(1);
       await shot('${name}_b8');
+    });
+  }
+
+  for (final (name, topic, size) in const [
+    ('wide', 'g7-areas-quadrilaterals', Size(1280, 720)),
+    ('phone', 'g7-equations-word', Size(412, 860)),
+    ('low', 'g3-add-subtract', Size(860, 412)),
+    ('turned', 'g7-angles-parallel', Size(1280, 720)),
+    ('held', 'g7-angles-adjacent', Size(412, 860)),
+    ('sum', 'g6-fractions-operations', Size(1280, 720)),
+    ('percent', 'g6-percent-of', Size(412, 860)),
+    ('square', 'square', Size(930, 927)),
+  ]) {
+    testWidgets('the giant, $name', skip: skip, (tester) async {
+      Scene.animate = true;
+      addTearDown(() => Scene.animate = false);
+      await pump(tester, (api) => QuestScreen(api: api, child: child, world: null, topic: topic, seed: 21), size, look: LookKind.values[name.length % 6]);
+      await tester.tap(find.byKey(const ValueKey('quest-go')));
+      await tester.pump();
+      final w = (tester.state(find.byType(QuestScreen)) as dynamic).game as World;
+      for (final s in w.level.stops.take(3)) {
+        s.open = true;
+      }
+      w.hero
+        ..x = w.level.stops.last.start + 2
+        ..y = w.level.stops.last.y;
+      Future<void> wait(double seconds) async {
+        for (var i = 0; i < seconds * 60; i++) {
+          await tester.pump(const Duration(microseconds: 16667));
+        }
+      }
+
+      Future<void> hit(int block) async {
+        w.fire(to: w.crystals[block]);
+        await wait(0.7);
+      }
+
+      await wait(0.3);
+      // The big one comes down while the hero moves.
+      for (var i = 0; i < 150; i++) {
+        w.hero.vx = i.isEven ? 2 : -2;
+        await wait(0.01);
+      }
+      await wait(1);
+      for (var k = w.work!.next; k < w.work!.blocks - 1; k = w.work!.next) {
+        await hit(k);
+      }
+      final last = w.work!.laid.last;
+      await hit(0);
+      await shot('${name}_g1');
+      w.send();
+      await wait(0.9);
+      await shot('${name}_g2');
+      await wait(1.2);
+      await shot('${name}_g3');
+      await wait(1.6);
+      final one = w.work is Parts ? last : 1 + w.work!.steps.indexOf(last);
+      await hit(one);
+      await hit(one);
+      w.send();
+      await wait(2);
+      await shot('${name}_g4');
+      await wait(2);
+      await hit(0);
+      w.send();
+      await wait(1.9);
+      await shot('${name}_g5');
+      await wait(0.5);
+      await shot('${name}_g6');
+      await wait(0.9);
+      await shot('${name}_g7');
     });
   }
 

@@ -38,11 +38,26 @@ class Camera {
 
 /// How the world is laid out on a screen of some size.
 class QuestView {
-  QuestView(this.size, this.camera) : base = size.height * (size.width > size.height ? 0.8 : 0.72) {
+  QuestView(this.size, this.camera) : base = size.height * (size.width > size.height ? 0.8 : 0.77) {
     // The answers and the big one over them are always in the picture, below the bar of the screen.
-    final near = base / 8.6, back = (base - math.min(48, size.height * 0.1)) / 9.3;
-    tile = math.min(near + (back - near) * camera.far, size.width / 11.4);
+    final near = _room(base / 8.6, 6.2), back = _room((base - math.min(48, size.height * 0.1)) / 9.3, 9.3);
+    tile = near + (back - near) * camera.far;
   }
+
+  /// Where there is no room for the question beside the answers, it is over them. There everything is a little smaller, so
+  /// that the question is read whole. [rows] is how many tiles are in use over the ground.
+  double _room(double tile, double rows) {
+    final t = math.min(tile, size.width / 11.4);
+    if (beside(size, t)) {
+      return t;
+    }
+    final phone = size.width < 620;
+    return math.min(t, math.max(t * (phone ? 0.88 : 0.6), (base - (phone ? 126 : 86) - size.height * (rows > 8 ? 0.2 : 0.25)) / rows));
+  }
+
+  /// The room beside the answers, when they hang in the middle, and whether the question fits in it.
+  static double side(Size size, double tile) => (size.width - Stop.field * tile) / 2 - 14;
+  static bool beside(Size size, double tile) => size.width > size.height && side(size, tile) >= (size.height < 480 ? 130 : 190);
 
   final Size size;
   final Camera camera;
@@ -155,6 +170,7 @@ class QuestPainter extends CustomPainter {
     _bridge();
     _cannon();
     _tank();
+    _sling();
     _stops();
     _rival();
     _chaser();
@@ -470,7 +486,11 @@ class QuestPainter extends CustomPainter {
       }
       return;
     }
-    // The line of numbers in the road, with what was laid on it.
+    _ruler(stop, b);
+  }
+
+  /// The line of numbers in the road, with what was laid on it.
+  void _ruler(Stop stop, Work b) {
     final from = stop.middle - Stop.field / 2, tiles = Stop.field / b.most;
     final y = stop.y - 0.14;
     _c.drawRRect(RRect.fromRectAndRadius(Rect.fromPoints(_v.at(from - 0.1, y + 0.06), _v.at(from + Stop.field + 0.1, y - 0.46)), Radius.circular(_v.tile * 0.14)), _fill(const Color(0xE61C1147)));
@@ -487,6 +507,78 @@ class QuestPainter extends CustomPainter {
     }
     if (b.length > 0) {
       _badge('${b.length}', from + b.length * tiles, y - 0.95, const Color(0xFF6A55B8), size: 0.55);
+    }
+  }
+
+  /// The light that the shield of the big one is fed from, and the line to it. It goes out when it is hit.
+  void _feed(Offset at, Work b) {
+    final boss = _v.at(world.boss.x, world.boss.y), left = b.fits ? 1 - ((b.run - Work.out) / 0.5).clamp(0.0, 1.0) : 1.0;
+    if (left > 0) {
+      final way = boss - at, side = Offset(-way.dy, way.dx) / math.max(1, way.distance) * _v.tile * 0.16;
+      final path = Path()..moveTo(at.dx, at.dy);
+      for (var i = 1; i <= 24; i++) {
+        final p = at + way * (i / 24) + side * math.sin(i * 1.1 - b.run * 9);
+        path.lineTo(p.dx, p.dy);
+      }
+      _c.drawPath(path, _line(const Color(0xFF59D8FF).withValues(alpha: 0.35 * left), _v.tile * 0.28));
+      _c.drawPath(path, _line(const Color(0xFFD6F7FF).withValues(alpha: left), _v.tile * 0.07));
+    }
+  }
+
+  /// A star that is thrown as far as the answer. Until it is thrown only the line of numbers is seen, so that the place
+  /// of the mark does not tell the number.
+  void _sling() {
+    final stop = world.asking, b = world.work;
+    if (stop == null || b == null || b.kind != WorkKind.sling) {
+      return;
+    }
+    if (!b.sent) {
+      _ruler(stop, b);
+      return;
+    }
+    final from = stop.middle + Work.slingFrom, to = stop.middle + Work.slingTo, lands = stop.middle + b.lands;
+    final done = b.run >= Work.out, hit = done && b.fits;
+    // How far it is, as it is written in a drawing.
+    final low = stop.y - 0.55, mark = _line(Colors.white.withValues(alpha: 0.9), _v.tile * 0.07);
+    _c.drawLine(_v.at(from, low), _v.at(to, low), mark);
+    for (final x in [from, to]) {
+      _c.drawLine(_v.at(x, low - 0.25), _v.at(x, low + 0.25), mark);
+    }
+    _badge(hit ? '${b.goal}' : '?', (from + to) / 2, low, hit ? _found : _asked);
+    _feed(_v.at(to, stop.y + 0.55), b);
+    _in(to, stop.y, () {
+      _c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-0.5, -0.22, 1, 0.22), const Radius.circular(0.08)), _fill(const Color(0xFF2A1E5C)));
+      _c.drawCircle(const Offset(0, -0.6), 0.5, _fill(Colors.white));
+      _c.drawCircle(const Offset(0, -0.6), 0.42, _fill(hit ? _found : const Color(0xFF25B4E8)));
+      star(_c, const Offset(0, -0.6), 0.26, _fill(Colors.white), 0);
+    });
+    // The arm that throws.
+    final swing = Curves.easeOutBack.transform((b.run / 0.3).clamp(0.0, 1.0));
+    _in(from, stop.y, () {
+      _c.drawPath(Path()..addPolygon(const [Offset(-0.5, 0), Offset(0, -0.9), Offset(0.5, 0)], false), _line(const Color(0xFF8A4B22), 0.2));
+      _c.translate(0, -0.85);
+      _c.rotate(-1.2 + swing * 1.5);
+      _c.drawLine(const Offset(0, 0.45), const Offset(0, -1), _line(const Color(0xFFFFB347), 0.18));
+      _c.drawArc(Rect.fromCircle(center: const Offset(0, -1.15), radius: 0.28), 0, math.pi, false, _line(const Color(0xFF8A4B22), 0.14));
+      _c.drawCircle(Offset.zero, 0.14, _fill(const Color(0xFF2A1E5C)));
+    });
+    final fly = ((b.run - 0.2) / (Work.out - 0.2)).clamp(0.0, 1.0);
+    (double, double) way(double p) => (from + (lands - from) * p, stop.y + 1.7 * (1 - p) + 0.4 * p + math.sin(p * math.pi) * 2.6);
+    final fade = b.fits ? 1.0 : 1 - ((b.run - Work.hold) / (Work.end - Work.hold)).clamp(0.0, 1.0);
+    for (var i = 0; i <= 26 * fly; i++) {
+      final (x, y) = way(i / 26);
+      _c.drawCircle(_v.at(x, y), _v.tile * 0.07, _fill(const Color(0xFFFFE27A).withValues(alpha: 0.9 * fade)));
+    }
+    if (!hit) {
+      final (x, y) = way(fly);
+      _in(x, y, () {
+        _c.rotate(fly * 9);
+        star(_c, Offset.zero, 0.52, _fill(Colors.white.withValues(alpha: fade)), 0);
+        star(_c, Offset.zero, 0.42, _fill(_asked.withValues(alpha: fade)), 0);
+      });
+    }
+    if (done && !b.fits) {
+      _badge('${b.length}', lands, stop.y + 1.35, _off);
     }
   }
 
@@ -536,8 +628,9 @@ class QuestPainter extends CustomPainter {
           _c.drawLine(Offset(px, at(b.line)), Offset(math.min(to, px + 0.2), at(b.line)), _line(const Color(0xFF8FF6FF), 0.12));
         }
         if (done && b.fits) {
-          // And the power goes to the gate.
-          final far = ((b.run - Work.out) / 0.5).clamp(0.0, 1.0), end = Offset(stop.wall - x + 0.35, -5.4), from = const Offset(0, -high - 0.3);
+          // And the power goes to the gate, or to the shield of the big one.
+          final end = stop.kind == StopKind.boss ? Offset(world.boss.x - x, y - world.boss.y + 1.2) : Offset(stop.wall - x + 0.35, -5.4);
+          final far = ((b.run - Work.out) / 0.5).clamp(0.0, 1.0), from = const Offset(0, -high - 0.3);
           final bolt = Path()..moveTo(from.dx, from.dy);
           for (var i = 1; i <= 8; i++) {
             final p = Offset.lerp(from, end, far * i / 8)!;
@@ -577,6 +670,9 @@ class QuestPainter extends CustomPainter {
     final sent = b.sent, out = ((b.run - 0.25) / (Work.out - 0.25)).clamp(0.0, 1.0);
     final at = b.length, way = -at * math.pi / 180, goal = -b.lock * math.pi / 180;
     const r = 3.2;
+    if (sent && stop.kind == StopKind.boss) {
+      _feed(_v.at(stop.middle + math.cos(goal) * Work.reach, stop.y + Work.pivot - math.sin(goal) * Work.reach), b);
+    }
     Offset on(double angle, double far) => Offset.fromDirection(angle, far);
     _in(stop.middle, stop.y + Work.pivot, () {
       _c.drawArc(Rect.fromCircle(center: Offset.zero, radius: r), math.pi, math.pi, true, _fill(const Color(0xB31C1147)));
@@ -890,9 +986,14 @@ class QuestPainter extends CustomPainter {
       }
       paintBoss(_c, look.kind, b.t, angry: b.state == BossState.angry || b.state == BossState.shielded, dizzy: b.state == BossState.dizzy || b.state == BossState.beaten, flash: b.hurt > 0.4);
       if (b.state == BossState.shielded) {
-        final shape = Path()..addPolygon([for (var k = 0; k < 8; k++) Offset.fromDirection(k * math.pi / 4 + b.t * 0.6, 1.75)], true);
-        _c.drawPath(shape, _fill(const Color(0x3D59D8FF)));
-        _c.drawPath(shape, _line(const Color(0xFF9CEBFF), 0.09));
+        // What was made hit it: the shield flies apart.
+        final w = world.work, off = w != null && w.sent && w.fits ? ((w.run - Work.out - 0.3) / 0.7).clamp(0.0, 1.0) : 0.0;
+        final corners = [for (var k = 0; k < 8; k++) Offset.fromDirection(k * math.pi / 4 + b.t * 0.6, 1.75)];
+        _c.drawPath(Path()..addPolygon(corners, true), _fill(const Color(0xFF59D8FF).withValues(alpha: 0.24 * (1 - off))));
+        for (var k = 0; k < 8; k++) {
+          final one = corners[k], two = corners[(k + 1) % 8], out = (one + two) * (0.55 * off);
+          _c.drawLine(one + out, two + out, _line(const Color(0xFF9CEBFF).withValues(alpha: 1 - off), 0.09));
+        }
       }
       // What is left of it, and how many shields are behind.
       for (var i = 0; i < Boss.shields; i++) {
@@ -1071,8 +1172,8 @@ class QuestPainter extends CustomPainter {
 
   void _crystals() {
     final many = world.crystals.length;
-    // A shot goes up through where the blocks hang.
-    if (many == 0 || world.asking == null || world.work?.kind == WorkKind.cannon && world.work!.sent) {
+    // A shot goes up through where the blocks hang, and the big one is over them.
+    if (many == 0 || world.asking == null || (world.work?.sent ?? false) && (world.inArena || world.work!.kind == WorkKind.cannon)) {
       return;
     }
     final wide = math.min(Stop.field / many - 0.18, 3.2);
@@ -1103,6 +1204,10 @@ class QuestPainter extends CustomPainter {
         _in(x, y, scale: scale, () {
           if (b.kind == WorkKind.tank) {
             _c.drawPath(Path()..addPolygon(const [Offset(0.12, -0.5), Offset(-0.3, 0.08), Offset(-0.03, 0.08), Offset(-0.12, 0.5), Offset(0.3, -0.1), Offset(0.03, -0.1)], true), _fill(Colors.white));
+            return;
+          }
+          if (b.kind == WorkKind.sling) {
+            star(_c, Offset.zero, 0.5, _fill(Colors.white), 0);
             return;
           }
           if (b.kind == WorkKind.cannon) {

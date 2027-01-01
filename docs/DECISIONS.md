@@ -2,6 +2,18 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2027-01-01: Help never scrolls out of sight
+
+The founder met a question on proof by contradiction that they could not understand, and no help was on the screen. The button was there, below the edge of the box.
+
+**What was decided:** the help button stands outside what scrolls, at every size of screen, and a test presses it at five sizes.
+
+## 2027-01-01: The giant's shields are broken by what is made
+
+At the giant a number is how far a star is thrown, since there is no pit to cross there. Angles and parts use the cannon and the tank.
+
+**Why not at the giant itself:** the star has to land on a small light that feeds the shield. The giant is so wide that a near miss would look like a hit.
+
 ## 2027-01-01: A fraction is made by cutting and then filling
 
 The third thing that is made from an answer is a tank of power, for fractions, decimals under 1, and a percent of something.

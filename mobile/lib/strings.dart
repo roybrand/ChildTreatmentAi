@@ -715,11 +715,18 @@ class Strings {
   static const tankAsk = '🔋 ממלאים את הטנק בדיוק לפי התשובה';
   static const partsAsk = '🔋 מחלקים את הטנק לחלקים שווים, וממלאים לפי התשובה';
   static const tankBlocks = ['אחורה', 'עוד חלק', 'עוד 5 חלקים', 'למלא חלק'];
-  static const tankHow = 'קפיצה כפולה לתוך לבנה, או נגיעה בה. ⚡ שולח את הכוח לשער';
+  static const tankHow = 'קפיצה כפולה לתוך לבנה, או נגיעה בה. ⚡ שולח את הכוח';
   static String tankHowKeys(int many) => 'מקישים 1 עד $many במקלדת, או קופצים פעמיים לתוך הלבנים. כשהטנק מוכן: ⚡ או Enter';
   static const tankLow = 'זה פחות ממה שצריך.';
   static const tankHigh = 'זה יותר ממה שצריך.';
   static const tankFits = 'בדיוק! ⚡';
+  // The big one: a star is thrown as far as the answer, at the light that feeds its shield.
+  static const slingAsk = '🌟 התשובה היא המרחק לזריקה';
+  static const slingHow = 'קפיצה כפולה לתוך לבנה, או נגיעה בה, מוסיפה למרחק. 🌟 זורק';
+  static String slingHowKeys(int many) => 'מקישים 1 עד $many במקלדת, או קופצים פעמיים לתוך הלבנים. כשהמרחק מוכן: 🌟 או Enter';
+  static const slingShort = 'קצר מדי, לפני המטרה.';
+  static const slingLong = 'ארוך מדי, אחרי המטרה.';
+  static const slingFits = 'בדיוק! 🌟';
   // No hearts left: a question fills them.
   static const reviveAsk = 'תשובה אחת ממלאת את כל הלבבות';
   static const reviveFull = 'הלבבות מלאים! ❤️';

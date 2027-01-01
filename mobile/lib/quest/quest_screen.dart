@@ -322,6 +322,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
           WorkKind.bridge => Strings.bridgeFits,
           WorkKind.cannon => Strings.cannonFits,
           WorkKind.tank => Strings.tankFits,
+          WorkKind.sling => Strings.slingFits,
         });
       case Beat.falls:
         Sfx.drop();
@@ -412,15 +413,15 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     _focus.requestFocus();
   }
 
-  /// What is made of the answer here, where there is movement and nobody asked for answers to choose from. Any gate
-  /// can have a cannon or a tank, and only the first has a pit for a bridge.
+  /// What is made of the answer here, where there is movement and nobody asked for answers to choose from. Any place
+  /// can have a cannon or a tank. Only the first gate has a pit for a bridge, and at the big one a star is thrown.
   Work? _workHere(PlayRound round) {
     final kind = _game.asking?.kind;
-    if (!_moves || Support.on(Support.chooseAnswers) || kind == null || kind == StopKind.boss) {
+    if (!_moves || Support.on(Support.chooseAnswers) || kind == null) {
       return null;
     }
     final work = workOf(round);
-    return work?.kind == WorkKind.bridge && kind != StopKind.bridge ? null : work;
+    return work?.kind != WorkKind.bridge || kind == StopKind.bridge ? work : kind == StopKind.boss ? work!.thrown() : null;
   }
 
   String _off(Work work) => switch ((work.kind, work.short)) {
@@ -430,6 +431,8 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
         (WorkKind.cannon, false) => Strings.cannonHigh,
         (WorkKind.tank, true) => Strings.tankLow,
         (WorkKind.tank, false) => Strings.tankHigh,
+        (WorkKind.sling, true) => Strings.slingShort,
+        (WorkKind.sling, false) => Strings.slingLong,
       };
 
   /// Who helped Poppy has the planks. How many are needed is still a question, a small one, and it is one more.
@@ -801,8 +804,8 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
                     if (_shout case final shout? when _revive == null)
                       IgnorePointer(
                         child: Align(
-                          // Never over what there is to catch, or over how full a tank is.
-                          alignment: Alignment(0, _game.work?.kind == WorkKind.tank ? (size.width > size.height ? 0.84 : 0.62) : _game.errand != null ? (size.width > size.height ? -0.4 : -0.1) : size.width > size.height ? 0.3 : 0.12),
+                          // Never over what there is to catch, or over what was made.
+                          alignment: Alignment(0, (_game.work?.kind ?? WorkKind.bridge) != WorkKind.bridge ? (size.width > size.height ? 0.84 : 0.7) : _game.errand != null ? (size.width > size.height ? -0.4 : -0.1) : size.width > size.height ? 0.3 : 0.12),
                           child: _Shout(shout, key: ValueKey(shout), size: size.height < 480 ? 24 : 34),
                         ),
                       ),
@@ -975,8 +978,8 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
   }
 
   /// The room beside the answers, when they hang in the middle.
-  double _side(Size size) => (size.width - Stop.field * QuestView(size, _camera).tile) / 2 - 14;
-  bool _wide(Size size) => size.width > size.height && _side(size) >= (size.height < 480 ? 130 : 190);
+  double _side(Size size) => QuestView.side(size, QuestView(size, _camera).tile);
+  bool _wide(Size size) => QuestView.beside(size, QuestView(size, _camera).tile);
 
   /// The question beside the road, or over it on a narrow screen.
   List<Widget> _panel(Size size) {
@@ -1013,7 +1016,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
           left: 8,
           right: 8,
           top: top,
-          child: Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: 560, maxHeight: _moves ? math.max(140, over - top) : size.height * 0.6), child: panel)),
+          child: Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: 560, maxHeight: _moves ? math.max(150, over - top) : size.height * 0.6), child: panel)),
         ),
     ];
   }
@@ -1264,6 +1267,7 @@ class _Panel extends StatelessWidget {
         WorkKind.bridge => Strings.bridgeAsk,
         WorkKind.cannon => Strings.cannonAsk,
         WorkKind.tank => work is Parts ? Strings.partsAsk : Strings.tankAsk,
+        WorkKind.sling => Strings.slingAsk,
       };
 
   static String _make(Work work, bool keys) => switch ((work.kind, keys)) {
@@ -1273,6 +1277,8 @@ class _Panel extends StatelessWidget {
         (WorkKind.bridge, false) => Strings.bridgeHow,
         (WorkKind.cannon, true) => Strings.cannonHowKeys(work.blocks),
         (WorkKind.cannon, false) => Strings.cannonHow,
+        (WorkKind.sling, true) => Strings.slingHowKeys(work.blocks),
+        (WorkKind.sling, false) => Strings.slingHow,
       };
 
   static String _how(ErrandTask task) => task.sentence
@@ -1287,16 +1293,25 @@ class _Panel extends StatelessWidget {
   Widget build(BuildContext context) {
     final round = kind == null && task == null ? null : play.round;
     const white = Colors.white;
+    final hint = play.hint == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Semantics(liveRegion: true, child: Text('💡 ${play.hint}', key: const ValueKey('quest-hint'), textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFFE9A8), fontSize: 15, height: 1.3))),
+          );
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
       decoration: BoxDecoration(
         color: const Color(0xEB1C1147),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: round == null ? const Color(0xFFFFD36B) : const Color(0xFF8FE3FF), width: 1.6),
         boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 16)],
       ),
-      child: SingleChildScrollView(
-        child: Column(
+      // The way to get help is always seen, however long the question is.
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(child: _Scroll(child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (told case final told? when !still || round == null || play.gone.isEmpty)
@@ -1326,7 +1341,10 @@ class _Panel extends StatelessWidget {
                 }),
               ),
             if (round != null) ...[
-              if (task case final task?)
+              // Where there is little room, what was just said stands over the question, in the place of who asks.
+              if (small && hint != null)
+                hint
+              else if (task case final task?)
                 Text('📜 ${Strings.errandFrom(task.index)}', key: const ValueKey('quest-errand'), textAlign: TextAlign.center, style: _why)
               else if (game.work != null)
                 Text(_ask(game.work!), key: const ValueKey('quest-bridge'), textAlign: TextAlign.center, style: _why.copyWith(fontSize: 16))
@@ -1342,7 +1360,7 @@ class _Panel extends StatelessWidget {
                   return picture == null
                       ? words
                       : box.maxWidth > 320 && small
-                          ? Row(children: [Expanded(child: words), const SizedBox(width: 8), QuestionPicture(picture, height: 112, plate: true)])
+                          ? Row(children: [Expanded(child: words), const SizedBox(width: 8), QuestionPicture(picture, height: 86, plate: true)])
                           : Column(children: [words, const SizedBox(height: 6), QuestionPicture(picture, height: math.min(165, (box.maxWidth - 16) / 1.45), plate: true)]);
                 },
               ),
@@ -1353,11 +1371,7 @@ class _Panel extends StatelessWidget {
                 if (task.step case final step?) Padding(padding: const EdgeInsets.only(top: 4), child: Text(step, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFDCE3FF), fontSize: 15, height: 1.3))),
                 for (final line in task.lines) PlayLine(line, size: small ? 20 : 24, color: const Color(0xFFFFE08A)),
               ],
-              if (play.hint case final hint?)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Semantics(liveRegion: true, child: Text('💡 $hint', key: const ValueKey('quest-hint'), textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFFE9A8), fontSize: 15, height: 1.3))),
-                ),
+              if (!small) ?hint,
               if (still)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -1381,6 +1395,10 @@ class _Panel extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Color(0xFFDCE3FF), fontSize: 14, height: 1.3),
                     ),
+            ],
+          ],
+          ))),
+          if (round != null)
               Wrap(
                 alignment: WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -1409,12 +1427,40 @@ class _Panel extends StatelessWidget {
                   ),
                 ],
               ),
-            ],
-          ],
-        ),
+        ],
       ),
     );
   }
+}
+
+/// What may be longer than its place. When it is, a bar at its side says that there is more.
+class _Scroll extends StatefulWidget {
+  const _Scroll({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Scroll> createState() => _ScrollState();
+}
+
+class _ScrollState extends State<_Scroll> {
+  final _at = ScrollController();
+
+  @override
+  void dispose() {
+    _at.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RawScrollbar(
+        controller: _at,
+        thumbVisibility: true,
+        thumbColor: const Color(0xFF8FE3FF),
+        radius: const Radius.circular(4),
+        thickness: 5,
+        child: SingleChildScrollView(controller: _at, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: widget.child)),
+      );
 }
 
 bool _drawn(PlayRound round) => round.picture?.kind == 'figure' || round.visual != null;

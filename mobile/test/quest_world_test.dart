@@ -275,6 +275,40 @@ void main() {
       expect(world.hero.y, closeTo(stop.y, 0.1));
     });
 
+    test('in front of the big one a star is thrown, and the one that lands on the mark breaks a shield', () {
+      final world = _world(9), sent = <(int, bool)>[];
+      for (final s in world.level.stops.take(3)) {
+        s.open = true;
+      }
+      _at(world, 3);
+      world
+        ..onWork = ((work, fits) => sent.add((work.length, fits)))
+        ..build(Work(const [1, 5], 11, 20).thrown());
+      expect(world.boss.state, BossState.shielded);
+      hit(world, 2);
+      hit(world, 2);
+      world.send();
+      _run(world, Work.end + 0.1, (_) {});
+      expect((sent.single, world.boss.state, world.work!.length), ((10, false), BossState.shielded, 10));
+      hit(world, 1);
+      world.send();
+      _run(world, Work.hold + 0.1, (_) {});
+      expect((sent.last, world.boss.state, world.work, world.crystals.length), ((11, true), BossState.dizzy, null, 0));
+      expect((world.boss.broken, world.boss.life, world.built, world.level.stops.last.open), (0, Boss.lives, null, false));
+      expect(world.hero.hearts, World.fullHearts);
+    });
+
+    test('a star lands as far as its number, and a small miss is still seen', () {
+      double lands(int goal, int to) => (Work(const [1], goal, 1000).thrown()..laid.add(to)).lands - Work.slingFrom;
+      const far = Work.slingTo - Work.slingFrom;
+      expect(lands(20, 20), closeTo(far, 1e-9));
+      expect(lands(20, 10), closeTo(far / 2, 1e-9));
+      expect(lands(20, 19), closeTo(far - 0.9, 1e-9));
+      expect(lands(20, 21), closeTo(far + 0.9, 1e-9));
+      expect(lands(20, 25), closeTo(far * 1.25, 1e-9));
+      expect(lands(20, 900), closeTo(far + 2.5, 1e-9));
+    });
+
     test('a lock that is missed by a little is seen beside the shot, on the right side and never under the road', () {
       Work turned(int goal, int to) => Work(const [1], goal, 180, kind: WorkKind.cannon)..laid.add(to);
       expect(turned(60, 60).lock, 60);

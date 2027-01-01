@@ -322,12 +322,57 @@ void main() {
     expect(w.level.stops.first.open, isTrue);
     expect(key('quest-told'), findsOneWidget);
     expect(recorded, [false]);
-    // At the other gates the answers hang as before.
+    // At the two gates after it there is no pit, and the answers hang.
     await playUntil(tester, (w) => w.asking != null && w.crystals.isNotEmpty, help: false);
     expect(w.work, isNull);
     expect(w.crystals, hasLength(3));
+    // And each shield of the big one is broken by a star that is thrown as far as the answer.
+    final thrown = <int>{};
+    await playUntil(tester, (w) {
+      if (w.work?.kind == WorkKind.sling) {
+        thrown.add(w.boss.broken);
+      }
+      return w.done;
+    }, help: false);
+    expect(thrown, {0, 1, 2});
+    expect(recorded, [false, true, true, true, true, true]);
     expect(tester.takeException(), isNull);
   });
+
+  for (final (size, text) in const [(Size(930, 927), 1.0), (Size(1024, 768), 1.0), (Size(412, 860), 1.0), (Size(360, 640), 1.3), (Size(860, 412), 1.0)]) {
+    testWidgets('the way to get help is always seen, at a gate and at the big one, $size', (tester) async {
+      Scene.animate = true;
+      build = true;
+      figure = true;
+      await open(tester, quest(client()), size: size, text: text);
+      await tester.tap(key('quest-go'));
+      await run(tester, 0.2);
+      final w = game(tester);
+      Future<void> help() async {
+        expect(key('quest-how').hitTestable(), findsOneWidget);
+        await tester.tap(key('quest-how'));
+        await run(tester, 0.6);
+        expect(find.text('מוסיפים 2.'), findsOneWidget);
+        await tester.ensureVisible(key('play-start'));
+        await tester.tap(key('play-start'));
+        await run(tester, 0.3);
+      }
+
+      await atFirst(tester);
+      await help();
+      for (final s in w.level.stops.take(3)) {
+        s.open = true;
+      }
+      w.hero
+        ..x = w.level.stops.last.start + 2
+        ..y = w.level.stops.last.y;
+      w.asking = null;
+      await run(tester, 2);
+      expect(w.work?.kind, WorkKind.sling);
+      await help();
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('whoever has the planks is still asked how long, with one question more, and the level ends', (tester) async {
     Scene.animate = true;
@@ -346,7 +391,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('an angle is turned to on a cannon, at every gate but the last', (tester) async {
+  testWidgets('an angle is turned to on a cannon, at every gate and at the big one', (tester) async {
     Scene.animate = true;
     angle = true;
     await open(tester, quest(client()), size: const Size(412, 860));
@@ -379,7 +424,7 @@ void main() {
       }
       return w.done;
     }, help: false);
-    expect(kinds, {StopKind.cage, StopKind.forge});
+    expect(kinds, {StopKind.cage, StopKind.forge, StopKind.boss});
     expect(tester.takeException(), isNull);
   });
 
@@ -460,7 +505,7 @@ void main() {
     // The answers hang across the middle of a phone, the first on the left.
     final field = tester.getRect(key('quest-field'));
     await run(tester, 1);
-    final y = field.top + field.height * 0.72 - 5 * (412 / 11.4);
+    final y = field.top + field.height * 0.77 - 5 * (412 / 11.4);
     await tester.tapAt(Offset(412 / 2 - 412 / 11.4 * 3.4, y));
     await run(tester, 1.2);
     expect(w.crystals[0].gone, isTrue);
@@ -677,8 +722,8 @@ void main() {
       // The answers are never behind the question.
       final panel = tester.getRect(key('quest-panel'));
       final field = tester.getRect(key('quest-field'));
-      final tile = [size.width / 11.4, field.height * (size.width > size.height ? 0.8 : 0.72) / 8.6].reduce((a, b) => a < b ? a : b);
-      final left = size.width / 2 - 5.2 * tile, top = field.top + field.height * (size.width > size.height ? 0.8 : 0.72) - 5.8 * tile;
+      final tile = [size.width / 11.4, field.height * (size.width > size.height ? 0.8 : 0.77) / 8.6].reduce((a, b) => a < b ? a : b);
+      final left = size.width / 2 - 5.2 * tile, top = field.top + field.height * (size.width > size.height ? 0.8 : 0.77) - 5.8 * tile;
       expect(panel.right <= left + 1 || panel.bottom <= top + 26, isTrue, reason: '$panel, answers from $left, $top');
     });
   }

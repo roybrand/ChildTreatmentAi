@@ -8,7 +8,7 @@ An action game: run, jump and fight through a world of enemies, and solve mathem
 2. **Three missions.** Popi, Nini and Koko each need help on the way. See below
 3. **Three places where the way is shut:** a bridge that is missing, a cage with the friend Nitzotz, and a place that gives a super power for a while. What was won in the mission opens each of them. From then on Nitzotz flies along
 4. **The chase.** The giant of this world runs after the hero over a long stretch
-5. **The giant.** It has three shields. Each is broken by an answer, and then the giant is open to stars and jumps. Everyone who was helped comes to help, and the giant falls sooner
+5. **The giant.** It has three shields. Each is broken by what is made of an answer, see below, and then the giant is open to stars and jumps. Everyone who was helped comes to help, and the giant falls sooner
 6. **The end.** A clear one: the light is back, what the answers built in the kingdom, what was done, and a choice of another world, this one again, or going back
 
 There are six worlds with six giants, one for each look of the app. Five things to do besides: helping all three, 15 blobs, 60 gems, the hidden star, and reaching the giant before Zik, a small robot run by the computer. The topic is chosen from the same map as in Sky Riders, and every sub-topic with questions is on it.
@@ -46,7 +46,7 @@ When a question asks for an angle, the learner turns a cannon to it. A ramp was 
 
 - **It stands on half a circle of degrees, like a protractor:** 0 on the right, and it opens upwards. Blocks add 1, 10 or 45 degrees, and the angle is seen opening as it grows
 - **Then it shoots at a lock.** Too small goes under it, and too large goes over it. The cannon always stands at its true degrees. A lock that is missed by very little is moved aside a few degrees so the miss can be seen
-- **Any of the three gates can have one**, and so with the tank. A bridge only the first, where the pit is. The giant still hangs answers
+- **Any of the three gates, and the giant, can have one**, and so with the tank. A bridge only the first gate, where the pit is
 - Used for questions that ask "בת כמה מעלות". A question that only mentions a right angle, as in Pythagoras, asks for a length and gets a bridge
 
 ## The tank of power
@@ -59,6 +59,17 @@ A fraction, a decimal under 1, or a percent of something is how full a tank is.
 - **Then the line of what the gate needs comes across,** and what is missing or too much is coloured. A line that would be hidden by the level itself is moved a little, as with the lock
 - **"Which fraction is larger?"** is written only in its answers, so there the two are shown with the question. Filling the smaller one is seen to be less. A question that compares whole numbers gets no bridge, for the same reason
 - Not for fractions over 1, or with more than 25 parts
+
+## The shields of the giant
+
+The same three ideas, aimed at the giant:
+
+- **A number that can be a length is how far a star is thrown.** The learner builds the distance on the line of numbers, and a sling throws the star. It has to land on the light that feeds the shield. Before it or past it, in the true proportion, is what is seen when it is not the answer
+- **An angle** turns the cannon at the same light. The giant keeps out of the way of the shot, so a miss is not taken for a hit
+- **A fraction, a decimal or a percent** fills the tank, and its power goes to the shield
+- The light and the sling are seen only once the star is thrown. Beside the line of numbers, their place would tell the answer
+- What falls from the giant comes half as often as with answers that hang, since making takes more jumps. As everywhere, standing still stops it
+- Questions that cannot be made, such as English and numbers under zero, hang their answers here too
 
 The next gates in the same spirit, not built: a scale that opens the gate for equations, a lift that goes under zero, and in English an instruction that is carried out.
 
@@ -83,6 +94,8 @@ Algebra without a shape, word problems and English mostly have no drawing with t
 ## How it teaches
 
 Six questions in a level, the same ones as in Sky Riders, made and checked by code. The answers hang over the road and are hit with a jump, a star or a touch. Under the question there is always "איך מחשבים את זה?", the same explanation as in the other games. A short example can be seen before the level.
+
+**The way to get help is always on the screen.** The button stands under the question and does not scroll with it. Where the question is over the road and not beside it, the world is drawn a little smaller to give it room, and a bar at its side says when there is more.
 
 An answer that is not the one turns out to be a blob in disguise. It says what it is, for example "זה 10 ועוד 1", and the others stay. Once the answer is found, the whole solution line is shown while the game goes on.
 
