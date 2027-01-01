@@ -1,0 +1,139 @@
+// Pictures of the adventure, to look at, not to compare. See shop_look_test.dart for how to make them. The sets are
+// real ones, written by the server's code: <sub-topic>.json in the folder QUEST_SETS.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:child_treatment/api/api_client.dart';
+import 'package:child_treatment/api/models.dart';
+import 'package:child_treatment/api/token_store.dart';
+import 'package:child_treatment/home/look.dart';
+import 'package:child_treatment/main.dart';
+import 'package:child_treatment/quest/bot.dart';
+import 'package:child_treatment/quest/level.dart';
+import 'package:child_treatment/quest/quest_door.dart';
+import 'package:child_treatment/quest/quest_screen.dart';
+import 'package:child_treatment/quest/world.dart';
+import 'package:child_treatment/widgets/scene.dart';
+import 'package:child_treatment/widgets/sfx.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+final _sets = Platform.environment['QUEST_SETS'];
+
+Future<void> _font(String family, List<String> files) async {
+  final loader = FontLoader(family);
+  for (final file in files) {
+    loader.addFont(File(file).readAsBytes().then((b) => ByteData.view(b.buffer)));
+  }
+  await loader.load();
+}
+
+void main() {
+  final skip = Platform.environment['LOOK'] == null || _sets == null;
+
+  setUpAll(() async {
+    if (skip) {
+      return;
+    }
+    Sfx.muted = true;
+    await _font('Look', ['C:/Windows/Fonts/arial.ttf', 'C:/Windows/Fonts/arialbd.ttf']);
+    await _font('LookEmoji', ['C:/Windows/Fonts/seguiemj.ttf']);
+    await _font('Fredoka', ['assets/fonts/play/Fredoka.ttf']);
+    await _font('MaterialIcons', ['${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
+  });
+
+  const child = Child(id: 'c1', nickname: 'נועה', age: 13, isTeen: true, grade: 7);
+
+  Future<void> pump(WidgetTester tester, Widget Function(ApiClient) page, Size size, {LookKind look = LookKind.meadow}) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
+    Look.chosen.value = look;
+    final theme = appTheme(Look.current);
+    final api = ApiClient(
+      baseUrl: 'http://test',
+      tokens: MemoryTokenStore(),
+      httpClient: MockClient((request) async => request.url.path.endsWith('/play/sky')
+          ? http.Response.bytes(File('$_sets/${request.url.queryParameters['topic']!}.json').readAsBytesSync(), 200, headers: {'content-type': 'application/json; charset=utf-8'})
+          : http.Response.bytes(utf8.encode('[]'), 404)),
+    );
+    await tester.pumpWidget(MaterialApp(
+      key: UniqueKey(),
+      debugShowCheckedModeBanner: false,
+      locale: const Locale('he'),
+      supportedLocales: const [Locale('he')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: theme.copyWith(textTheme: theme.textTheme.apply(fontFamily: 'Look', fontFamilyFallback: ['LookEmoji'])),
+      builder: (context, child) => DefaultTextStyle.merge(style: const TextStyle(fontFamilyFallback: ['LookEmoji']), child: child!),
+      home: page(api),
+    ));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+  }
+
+  Future<void> shot(String name) => expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/quest_$name.png'));
+
+  /// Plays by itself until [when], and then as many frames more.
+  Future<void> until(WidgetTester tester, bool Function(World) when, {int more = 0}) async {
+    final screen = tester.state(find.byType(QuestScreen)) as dynamic;
+    final game = screen.game as World;
+    final pad = screen.pad as Pad;
+    final round = screen.round as int? Function();
+    final bot = Bot(game, round);
+    for (var i = 0; i < 9000 && (more > 0); i++) {
+      bot.think(1 / 60);
+      pad
+        ..left = bot.pad.left
+        ..right = bot.pad.right
+        ..jump = bot.pad.jump
+        ..fire = bot.pad.fire;
+      await tester.pump(const Duration(microseconds: 16667));
+      if (when(game)) {
+        more--;
+      }
+    }
+    pad.clear();
+  }
+
+  for (final (name, topic, size) in const [
+    ('wide', 'g8-systems-word', Size(1280, 720)),
+    ('phone', 'g7-angles-parallel', Size(412, 860)),
+    ('low', 'en7-reported', Size(860, 412)),
+  ]) {
+    testWidgets('the adventure, $name', skip: skip, timeout: const Timeout(Duration(minutes: 3)), (tester) async {
+      Scene.animate = true;
+      addTearDown(() => Scene.animate = false);
+      await pump(tester, (api) => QuestScreen(api: api, child: child, world: null, subject: topic.startsWith('en') ? 'english' : 'math', topic: topic, seed: 21), size, look: LookKind.values[name.length]);
+      await shot('${name}_0');
+      await tester.tap(find.byKey(const ValueKey('quest-go')));
+      await until(tester, (w) => w.hero.x > 3, more: 10);
+      await shot('${name}_1');
+      await until(tester, (w) => w.hero.x > 32, more: 2);
+      await shot('${name}_2');
+      await until(tester, (w) => w.asking != null && w.crystals.isNotEmpty, more: 28);
+      await shot('${name}_3');
+      await until(tester, (w) => w.level.stops[0].open, more: 40);
+      await shot('${name}_4');
+      await until(tester, (w) => w.asking?.kind == StopKind.cage, more: 24);
+      await shot('${name}_5');
+      await until(tester, (w) => w.chaser != null, more: 130);
+      await shot('${name}_6');
+      await until(tester, (w) => w.boss.state == BossState.shielded, more: 60);
+      await shot('${name}_7');
+      await until(tester, (w) => w.boss.state == BossState.dizzy, more: 50);
+      await shot('${name}_8');
+      await until(tester, (w) => w.done, more: 30);
+      await shot('${name}_9');
+    });
+  }
+
+  testWidgets('the door', skip: skip, (tester) async {
+    await pump(tester, (_) => Scaffold(body: Center(child: SizedBox(width: 860, child: QuestDoorCard(onOpen: () {}, onMap: () {})))), const Size(900, 460));
+    await shot('door');
+  });
+}

@@ -98,7 +98,7 @@ public class PlaySetsTests
                 played++;
             }
         }
-        Assert.True(played >= 8 * 60, $"{played}");
+        Assert.True(played >= 8 * 120, $"{played}");
     }
 
     [Fact]

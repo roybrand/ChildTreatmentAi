@@ -17,16 +17,17 @@ public sealed record PlayTarget(int Nail, IReadOnlyList<int> Colors, string Hint
 /// <param name="HelpId">The question to ask help about. In the lab it is another question on the same idea, since a recipe is
 /// not a question of the bank. Null in English.</param>
 /// <param name="Words">In the sky: the whole sentence, in pieces to put in order. Null when there is no sentence.</param>
+/// <param name="Picture">In the sky: what the question is about, when it has to be seen, such as a graph to read.</param>
 public sealed record PlayRound(
     string Text, string? Math, IReadOnlyList<PlayAnswer> Answers, IReadOnlyList<Line> Steps, Visual? Visual = null,
     IReadOnlyList<PlayTarget>? Targets = null, IReadOnlyList<PlayPour>? Pours = null, int? Most = null, string? Hint = null,
-    string? HelpId = null, IReadOnlyList<string>? Words = null);
+    string? HelpId = null, IReadOnlyList<string>? Words = null, Visual? Picture = null);
 
 /// <summary>What is shown before the playing starts: one worked example, or the words that will be used.</summary>
 /// <param name="Words">True when each step is a word: its meaning, and the English.</param>
 public sealed record PlayTeach(
     string Text, string? Math, IReadOnlyList<Line> Steps, Visual? Visual = null, bool Words = false, string? Answer = null,
-    string? HelpId = null);
+    string? HelpId = null, Visual? Picture = null);
 
 /// <summary>A set of rounds on one sub-topic: an explanation, and then rounds that use it.</summary>
 /// <param name="SubtopicId">Where the rounds are recorded. Null when they belong to no sub-topic.</param>
@@ -171,7 +172,7 @@ public static class PlaySets
         var easy = subject == Math ? Take(curriculum, game, id, EasierRounds, true, random, seen) : [];
         var first = example[0];
         return new PlaySet(subject, id, curriculum.Find(id)!.Title, new PlayTeach(first.Text, first.Math, first.Steps, first.Visual,
-            Answer: first.Answers.Single(a => a.Right).Text, HelpId: first.HelpId), rounds, easy);
+            Answer: first.Answers.Single(a => a.Right).Text, HelpId: first.HelpId, Picture: first.Picture), rounds, easy);
     }
 
     private static List<PlayRound> Take(Curriculum curriculum, string game, string id, int count, bool easy, Random random, HashSet<string> seen)
@@ -187,14 +188,14 @@ public static class PlaySets
                 continue;
             }
             var (handed, made) = curriculum.Make(id, random.Next(), easy: easy)!.Value;
-            var round = game switch
+            // Only the sky has room for a question that has to be seen.
+            var round = made.Picture is not null && game != Sky ? null : game switch
             {
                 Arena => InTheGoal(made, random),
-                Sky => InTheGoal(made, random, LongestSkyText, LongestSkyAnswer) is { } gate ? gate with { Words = Pieces(made) } : null,
+                Sky => InTheGoal(made, random, LongestSkyText, LongestSkyAnswer) is { } gate ? gate with { Words = Pieces(made), Picture = made.Picture } : null,
                 _ => OnTheHand(made),
             };
-            // Two fractions to compare are asked in the same words, and only the answers tell the questions apart.
-            if (round is not null && seen.Add(round.Text + round.Math + (made.Choices is null ? "" : string.Join('|', made.Choices))))
+            if (round is not null && seen.Add(Curriculum.SameAs(made)))
                 rounds.Add(HelpBank.Generators.Contains(curriculum.Find(id)!.Generator!) ? round with { HelpId = handed.Id } : round);
         }
         return rounds;
@@ -231,7 +232,8 @@ public static class PlaySets
             return null;
         List<PlayAnswer> answers;
         if (q.Choices is { } choices)
-            answers = [.. choices.Select((c, i) => new PlayAnswer(c, q.Answer == i, q.Answer == i ? null : Start(q)))];
+            answers = [.. choices.Select((c, i) => new PlayAnswer(c, q.Answer == i,
+                q.Answer == i ? null : q.Slips?.FirstOrDefault(s => s.Wrong == i)?.Hint ?? Start(q)))];
         else
         {
             // The common mistakes come first, since each has its own explanation. A number near the answer fills in.

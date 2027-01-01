@@ -6,6 +6,8 @@ import '../api/api_client.dart';
 import '../api/models.dart';
 import '../home/home_hub.dart';
 import '../home/look.dart';
+import '../quest/quest_door.dart';
+import '../quest/quest_screen.dart';
 import '../sky/missions_screen.dart';
 import '../sky/sky_screen.dart';
 import '../strings.dart';
@@ -212,8 +214,26 @@ class _PracticeScreenState extends State<PracticeScreen> {
     await Future.wait([_loadPlace(), _loadProgress()]);
   }
 
-  /// The map of the sky, on the class that is open now.
-  Future<void> _openSky() async {
+  /// Straight into the adventure, on what is next for this learner.
+  Future<void> _openQuest() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => QuestScreen(
+          api: widget.api,
+          child: widget.child,
+          world: widget.world,
+          onMap: () {
+            Navigator.of(context).pop();
+            _openSky(quest: true);
+          },
+        ),
+      ),
+    );
+    await _loadProgress();
+  }
+
+  /// The map of the sky, on the class that is open now. The adventure is chosen on the same map.
+  Future<void> _openSky({bool quest = false}) async {
     final subjects = _subjects;
     if (subjects == null) {
       return;
@@ -228,6 +248,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
           subjects: subjects,
           grade: _class,
           been: _progress.keys.toSet(),
+          quest: quest,
         ),
       ),
     );
@@ -811,6 +832,9 @@ class _PracticeScreenState extends State<PracticeScreen> {
           children: [
             _backToTree(),
             const SizedBox(height: 14),
+            // The adventure is the fastest way in, and it too holds every topic.
+            QuestDoorCard(onOpen: _openQuest, onMap: () => _openSky(quest: true)),
+            const SizedBox(height: 8),
             // The sky holds every topic of every class, so it comes before the games of one world.
             SkyDoorCard(onOpen: _openSky),
             const SizedBox(height: 8),
@@ -1721,6 +1745,10 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                   says: question.ask.text,
                   lively: solved,
                 ),
+                if (question.picture case final picture?) ...[
+                  const SizedBox(height: 16),
+                  Center(child: QuestionPicture(picture)),
+                ],
                 if (question.ask.math != null) ...[
                   const SizedBox(height: 16),
                   _Board(question.ask.math!, large: true),

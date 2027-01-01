@@ -15,6 +15,9 @@ public class HelpTests
         "graph", "square-cut", "factors", "ladder", "pairs", "parallelogram", "angle", "midsegment", "median", "deal", "walk", "corners", "scales",
         "cut-rect", "percent", "towers", "bag", "twins", "side-squares", "machine", "dots", "square", "faces", "half", "cuts", "parts", "grid",
         "layers", "groups", "two-fractions",
+        "hundred", "fraction-area", "plane", "to-rectangle", "two-trapezoids", "roll", "circle-slices", "two-angles", "parallel", "prism", "net",
+        "story-graph", "try-line", "congruent", "bars", "cylinder", "unroll", "tile-square", "given", "tiles-rect", "trick", "kite", "compass", "bisect",
+        "trapezoid-mid", "rhombus",
     ];
 
     public static TheoryData<string> Topics() =>
@@ -43,7 +46,9 @@ public class HelpTests
             var numbers = made.Kind switch
             {
                 "graph" => made.Frames.Count + 1,
-                "walk" or "dots" or "angle" or "parallelogram" => made.Frames.Count,
+                "walk" or "dots" or "angle" or "parallelogram" or "story-graph" => made.Frames.Count,
+                "try-line" => made.Frames.Count + 1,
+                "bars" => 4 + made.Frames.Count - 1,
                 "towers" => 1 + made.Numbers[0] * made.Frames.Count,
                 _ => made.Numbers.Count,
             };
@@ -53,7 +58,7 @@ public class HelpTests
 
             // What was found by moving is the answer to the question.
             var answer = check.Answer.Replace("-", "−");
-            if (help.Similar.Choices is null && !answer.Contains('/'))
+            if (Curriculum.Make(topic, seed, easy: seed % 2 != 0)!.Value.Made.Choices is null && !answer.Contains('/'))
                 Assert.Matches($@"(?<![\d−]){Regex.Escape(answer)}(?!\d)", made.Found);
 
             var small = help.Small!;
@@ -81,13 +86,13 @@ public class HelpTests
     {
         foreach (var math in line.Split(" ,  "))
         {
-            if (Regex.IsMatch(math, "[a-zA-Zא-ת□|/%]") || !Regex.IsMatch(math, "[=<>]"))
+            if (Regex.IsMatch(math, "[a-zA-Zא-ת□|/%π√≤≥]") || !Regex.IsMatch(math, "[=<>]"))
                 continue;
             var values = Regex.Split(math, "[=<>]").Select(Value).ToList();
             if (math.Contains('='))
                 Assert.True(values.All(v => System.Math.Abs(v - values[0]) < 1e-9), math);
             else
-                Assert.True(math.Contains('>') ? values[0] > values[1] : values[0] < values[1], math);
+                Assert.True(values.Zip(values.Skip(1)).All(p => math.Contains('>') ? p.First > p.Second : p.First < p.Second), math);
         }
     }
 
@@ -155,7 +160,8 @@ public class HelpTests
                 Assert.True(made.Steps.Count >= 3, subtopic.Id);
                 Assert.True(made.Visual is not null || subtopic.Generator == "negative-exponent", subtopic.Id);
                 // A sum on its own, and not the answer, opens no solution.
-                Assert.DoesNotContain($"= {made.Answer}", made.Steps[0].Math ?? "");
+                if (made.Choices is null)
+                    Assert.DoesNotContain($"= {made.Answer}", made.Steps[0].Math ?? "");
                 foreach (var line in made.Steps.Select(s => s.Math).OfType<string>().SelectMany(m => m.Split('\n')))
                     Right(line.Replace('/', ':'));
             }

@@ -1,0 +1,849 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../home/landscape.dart';
+import '../home/look.dart';
+import '../sky/gates.dart' show gateColors;
+import 'level.dart';
+import 'world.dart';
+
+/// Where the game is looked at from. It follows the hero, and where something is asked it stands over the answers.
+class Camera {
+  double x = 1.5, y = 3, lead = 2;
+
+  /// From 0 to 1: how far back it stands, so the big one is whole in the picture.
+  double far = 0;
+  bool _set = false;
+
+  void follow(World world, double dt, {bool still = false}) {
+    final h = world.hero, a = world.asking;
+    // While something runs after the hero, a little more of what is behind is seen.
+    lead += ((world.chaser != null ? 0.4 : h.face * 2.2) - lead) * math.min(1, dt * 1.8);
+    final back = world.inArena ? 1.0 : 0.0;
+    far += (back - far) * (still ? 1 : math.min(1, dt * 2));
+    final (tx, ty) = a != null ? (a.middle, a.y) : world.boss.state == BossState.beaten ? (world.boss.x, world.level.stops.last.y) : (h.x + lead, math.max(h.y - 1.2, world.level.top(h.x).clamp(1, 9)));
+    if (!_set || still) {
+      _set = true;
+      x = tx;
+      y = ty.toDouble();
+      return;
+    }
+    x += (tx - x) * math.min(1, dt * (a != null ? 4 : 7));
+    y += (ty - y) * math.min(1, dt * 3.2);
+  }
+}
+
+/// How the world is laid out on a screen of some size.
+class QuestView {
+  QuestView(this.size, this.camera) : base = size.height * (size.width > size.height ? 0.8 : 0.72) {
+    // The answers and the big one over them are always in the picture, below the bar of the screen.
+    final near = base / 8.6, back = (base - math.min(48, size.height * 0.1)) / 9.3;
+    tile = math.min(near + (back - near) * camera.far, size.width / 11.4);
+  }
+
+  final Size size;
+  final Camera camera;
+
+  /// Where the ground is on the screen.
+  final double base;
+  late final double tile;
+
+  Offset at(num x, num y) => Offset((x - camera.x) * tile + size.width / 2, base - (y - camera.y) * tile);
+  (double, double) back(Offset p) => ((p.dx - size.width / 2) / tile + camera.x, (base - p.dy) / tile + camera.y);
+  double get left => camera.x - size.width / 2 / tile;
+  double get right => camera.x + size.width / 2 / tile;
+}
+
+/// Words are laid out once and drawn many times.
+class _Words {
+  final _kept = <Object, TextPainter>{};
+
+  TextPainter of(String text, double size, Color color, {double? wide, bool outline = false, double weight = 700}) =>
+      _kept.putIfAbsent((text, size.round(), color, wide?.round(), outline), () {
+        if (_kept.length > 300) {
+          for (final p in _kept.values) {
+            p.dispose();
+          }
+          _kept.clear();
+        }
+        return TextPainter(
+          text: TextSpan(
+            text: text,
+            style: play(size, color: color, weight: weight, height: 1.12).copyWith(shadows: outline ? [const Shadow(color: Color(0xCC1C1147), blurRadius: 6), const Shadow(color: Color(0xFF1C1147), blurRadius: 2)] : null),
+          ),
+          textAlign: TextAlign.center,
+          textDirection: RegExp('[א-ת]').hasMatch(text) ? TextDirection.rtl : TextDirection.ltr,
+        )..layout(maxWidth: wide ?? double.infinity);
+      });
+}
+
+class QuestPainter extends CustomPainter {
+  QuestPainter({required this.world, required this.camera, required this.look, required this.friend, this.answers = const [], this.signs = const [], this.calm = false})
+      : land = LandscapePainter(look, ValueNotifier(0)),
+        super(repaint: world);
+
+  final World world;
+  final Camera camera;
+
+  /// The place, and the look whose friend is the hero.
+  final Look look, friend;
+  final LandscapePainter land;
+  final List<String> answers;
+  final List<String> signs;
+
+  /// No shaking and no flashes.
+  final bool calm;
+
+  static final _words = _Words();
+
+  late Canvas _c;
+  late QuestView _v;
+  late double _t;
+
+  @override
+  bool shouldRepaint(QuestPainter old) => old.world != world || old.look != look || old.friend != friend || old.answers != answers || old.calm != calm;
+
+  Paint _fill(Color c) => Paint()..color = c;
+  Paint _line(Color c, double w) => Paint()
+    ..color = c
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round
+    ..strokeWidth = w;
+
+  /// Draws in tiles around a place in the world, with y going down as on any canvas.
+  void _in(num x, num y, void Function() draw, {double scale = 1}) {
+    final p = _v.at(x, y);
+    _c.save();
+    _c.translate(p.dx, p.dy);
+    _c.scale(_v.tile * scale);
+    draw();
+    _c.restore();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) {
+      return;
+    }
+    _c = canvas;
+    _v = QuestView(size, camera);
+    _t = world.t;
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    land.air(canvas, size, _t + 8, Offset((camera.x * 0.05) % 2 - 1, 0) * 0.5);
+    _hills(size);
+    if (!calm && world.shake > 0) {
+      canvas.translate(math.sin(_t * 90) * world.shake * 9, math.cos(_t * 77) * world.shake * 7);
+    }
+    _ground(size);
+    _ledges();
+    _things();
+    _stops();
+    _rival();
+    _chaser();
+    _foes();
+    _boss();
+    _friend();
+    _hero();
+    _shots();
+    _crystals();
+    _sparks();
+    _mood(size);
+    canvas.restore();
+  }
+
+  // ---- The place ----
+
+  void _hills(Size size) {
+    for (var row = 0; row < 2; row++) {
+      final slow = 0.12 + row * 0.16, shift = camera.x * slow;
+      final base = _v.base + (camera.y - 3) * _v.tile * slow * 0.6;
+      final high = _v.tile * (3.4 - row * 1.2);
+      double top(double x) => base - high * (0.55 + 0.45 * math.sin(x * 0.55 + row * 2)) - _v.tile * 0.6 * math.sin(x * 1.3 + row);
+      final path = Path()..moveTo(0, size.height);
+      for (var px = 0.0; px <= size.width + 12; px += 12) {
+        path.lineTo(px, top(px / _v.tile * (0.6 + 0) + shift));
+      }
+      path
+        ..lineTo(size.width, size.height)
+        ..close();
+      _c.drawPath(path, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(look.hills[row], Colors.white, 0.1)!, look.hills[row]]).createShader(Offset(0, base - high) & Size(size.width, high * 2)));
+      // What grows there.
+      final from = (shift / 1.7).floor() - 1;
+      for (var i = from; i < from + size.width / _v.tile * 0.6 / 1.7 + 3; i++) {
+        final wx = (i + scatter(i, 31 + row) * 0.6) * 1.7;
+        final px = (wx - shift) / 0.6 * _v.tile;
+        _c.save();
+        _c.translate(px, top(wx) + 4);
+        land.plant(_c, _v.tile * (0.22 + 0.16 * scatter(i, 33)) * (1 + row * 0.35), i, row, _t, scatter(i, 32));
+        _c.restore();
+      }
+    }
+  }
+
+  /// The colours of the ground: what is on it, and what it is made of.
+  (Color, Color, Color) get _soil => switch (look.kind) {
+        LookKind.sea => (const Color(0xFFFFE7B0), const Color(0xFFE2B975), const Color(0xFFB98A55)),
+        LookKind.space => (const Color(0xFFC9B4FF), const Color(0xFF6C55B5), const Color(0xFF3B2C78)),
+        LookKind.candy => (const Color(0xFFFF9ED0), const Color(0xFFB8764F), const Color(0xFF7E4A33)),
+        LookKind.snow => (Colors.white, const Color(0xFF8FB9DC), const Color(0xFF5A86B5)),
+        _ => (const Color(0xFF7ED35E), const Color(0xFFB07B4B), const Color(0xFF7C5233)),
+      };
+
+  void _ground(Size size) {
+    final ground = world.level.ground;
+    final (top, body, deep) = _soil;
+    var c = _v.left.floor() - 1;
+    final to = math.min(ground.length + 30, _v.right.ceil() + 1);
+    int at(int i) => i < 0 || i >= ground.length ? 3 : ground[i];
+    while (c < to) {
+      final h = at(c);
+      var end = c + 1;
+      while (end < to && at(end) == h) {
+        end++;
+      }
+      if (h > 0) {
+        final a = _v.at(c, h), b = Offset(_v.at(end, h).dx, size.height + 20), tile = _v.tile;
+        final box = Rect.fromPoints(a, b);
+        final corner = Radius.circular(tile * 0.3);
+        final shape = RRect.fromRectAndCorners(box, topLeft: at(c - 1) < h ? corner : Radius.zero, topRight: at(end) < h ? corner : Radius.zero);
+        _c.drawRRect(shape, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [body, deep]).createShader(Rect.fromLTWH(box.left, box.top, box.width, tile * 6)));
+        _c.save();
+        _c.clipRRect(shape);
+        for (var i = c; i < end; i++) {
+          // Stones in it, each where it always is.
+          for (var k = 0; k < 2; k++) {
+            final p = _v.at(i + scatter(i, 40 + k), h - 0.9 - scatter(i, 42 + k) * 2.6);
+            _c.drawOval(Rect.fromCenter(center: p, width: tile * (0.2 + 0.25 * scatter(i, 44 + k)), height: tile * 0.16), _fill(Color.lerp(body, k == 0 ? Colors.white : deep, 0.28)!));
+          }
+        }
+        _c.restore();
+        // The top, with drops of itself over the edge.
+        final edge = Path()
+          ..moveTo(box.left, box.top + tile * 0.24)
+          ..lineTo(box.left, box.top + tile * 0.1)
+          ..quadraticBezierTo(box.left, box.top, box.left + tile * 0.16, box.top)
+          ..lineTo(box.right - tile * 0.16, box.top)
+          ..quadraticBezierTo(box.right, box.top, box.right, box.top + tile * 0.1)
+          ..lineTo(box.right, box.top + tile * 0.24);
+        for (var i = end * 2; i > c * 2; i--) {
+          final x = _v.at(i / 2, h).dx, next = _v.at((i - 1) / 2, h).dx;
+          edge.quadraticBezierTo((x + next) / 2, box.top + tile * (0.3 + 0.24 * scatter(i, 50)), next, box.top + tile * 0.24);
+        }
+        edge.close();
+        _c.drawPath(edge, _fill(top));
+        _c.drawLine(box.topLeft + Offset(tile * 0.15, tile * 0.06), box.topRight + Offset(-tile * 0.15, tile * 0.06), _line(Colors.white.withValues(alpha: 0.5), tile * 0.05));
+        for (var i = c; i < end; i++) {
+          if (scatter(i, 52) < 0.34) {
+            final p = _v.at(i + 0.5, h);
+            _c.save();
+            _c.translate(p.dx, p.dy + 2);
+            land.plant(_c, tile * (0.15 + 0.1 * scatter(i, 53)), i, 2, _t, scatter(i, 54));
+            _c.restore();
+          }
+        }
+      }
+      c = end;
+    }
+  }
+
+  void _ledges() {
+    final (top, body, _) = _soil;
+    for (final l in world.level.ledges) {
+      if (!l.there || l.x1 < _v.left - 1 || l.x0 > _v.right + 1) {
+        continue;
+      }
+      final y = l.at(_t), a = _v.at(l.x0, y), b = _v.at(l.x0 + (l.x1 - l.x0) * l.grown, y - 0.42), tile = _v.tile;
+      final box = RRect.fromRectAndRadius(Rect.fromPoints(a, b), Radius.circular(tile * 0.2));
+      if (l.x1 - l.x0 > 8) {
+        // The bridge that an answer built is made of light.
+        for (var i = 0; i < 9 * l.grown; i++) {
+          _c.drawRRect(
+            RRect.fromRectAndRadius(Rect.fromLTWH(a.dx + i * tile + 2, a.dy, tile - 4, tile * 0.34), Radius.circular(tile * 0.1)),
+            _fill(HSLColor.fromAHSL(0.95, (i * 40 + _t * 60) % 360, 0.9, 0.66).toColor()),
+          );
+        }
+        _c.drawLine(a, Offset(b.dx, a.dy), _line(Colors.white, 3));
+        continue;
+      }
+      _c.drawRRect(box.shift(Offset(0, tile * 0.1)), _fill(const Color(0x33000000)));
+      _c.drawRRect(box, _fill(body));
+      _c.drawRRect(RRect.fromRectAndRadius(Rect.fromPoints(a, Offset(b.dx, a.dy + tile * 0.2)), Radius.circular(tile * 0.14)), _fill(top));
+    }
+  }
+
+  void _things() {
+    final level = world.level;
+    bool seen(double x) => x > _v.left - 1.5 && x < _v.right + 1.5;
+    for (final s in level.signs) {
+      if (seen(s.x) && s.kind < signs.length) {
+        _in(s.x, s.y, () {
+          _c.drawRect(const Rect.fromLTWH(-0.07, -1.5, 0.14, 1.5), _fill(const Color(0xFF8A5A3B)));
+          final board = RRect.fromRectAndRadius(const Rect.fromLTWH(-1.5, -2.9, 3, 1.5), const Radius.circular(0.18));
+          _c.drawRRect(board, _fill(const Color(0xFFB77B4D)));
+          _c.drawRRect(board.deflate(0.09), _fill(const Color(0xFFFFE9C2)));
+        });
+        final words = _words.of(signs[s.kind], _v.tile * 0.34, const Color(0xFF4A2C17), wide: _v.tile * 2.7);
+        words.paint(_c, _v.at(s.x, s.y + 2.15) - Offset(words.width / 2, words.height / 2));
+      }
+    }
+    for (final s in level.springs) {
+      if (seen(s.x)) {
+        _in(s.x, s.y, () {
+          final up = 0.34 + s.push * 0.5;
+          for (var i = 0; i < 3; i++) {
+            _c.drawLine(Offset(-0.25, -up * i / 3), Offset(0.25, -up * (i + 1) / 3), _line(const Color(0xFF8792A8), 0.09));
+          }
+          _c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(-0.45, -up - 0.16, 0.9, 0.2), const Radius.circular(0.1)), _fill(const Color(0xFFFF4D6D)));
+        });
+      }
+    }
+    for (final b in level.boxes) {
+      if (seen(b.x)) {
+        _in(b.x, b.y + b.bump * 0.3, () {
+          final box = RRect.fromRectAndRadius(const Rect.fromLTWH(-0.48, -0.98, 0.96, 0.96), const Radius.circular(0.16));
+          final main = b.full ? const Color(0xFFFFB627) : const Color(0xFFB9A58C);
+          _c.drawRRect(box.shift(const Offset(0, 0.07)), _fill(Color.lerp(main, Colors.black, 0.4)!));
+          _c.drawRRect(box, Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(main, Colors.white, 0.45)!, main]).createShader(box.outerRect));
+          _c.drawRRect(box.deflate(0.04), _line(Colors.white.withValues(alpha: 0.7), 0.05));
+          if (b.full) {
+            star(_c, const Offset(0, -0.5), 0.27, _fill(Colors.white), math.sin(_t * 2 + b.x) * 0.2);
+          }
+        });
+      }
+    }
+    for (final (i, g) in level.gems.indexed) {
+      if (!g.taken && seen(g.x)) {
+        _in(g.x, g.y + math.sin(_t * 3 + i) * 0.07, () {
+          if (g.star) {
+            for (var k = 3; k > 0; k--) {
+              _c.drawCircle(Offset.zero, 0.3 + k * 0.22, _fill(const Color(0xFFFFE27A).withValues(alpha: 0.16)));
+            }
+            star(_c, Offset.zero, 0.62, _fill(const Color(0xFFFFC53D)), _t);
+            star(_c, Offset.zero, 0.36, _fill(const Color(0xFFFFF3B8)), _t);
+            return;
+          }
+          final wide = 0.24 * (0.25 + 0.75 * math.cos(_t * 2.6 + i * 0.5).abs());
+          final shape = Path()..addPolygon([const Offset(0, -0.32), Offset(wide, -0.05), const Offset(0, 0.32), Offset(-wide, -0.05)], true);
+          _c.drawPath(shape, _fill(const Color(0xFF28D7E8)));
+          _c.drawPath(Path()..addPolygon([const Offset(0, -0.32), Offset(wide, -0.05), Offset(-wide, -0.05)], true), _fill(const Color(0xFFB8FBFF)));
+          _c.drawPath(shape, _line(Colors.white.withValues(alpha: 0.9), 0.035));
+        });
+      }
+    }
+  }
+
+  void _stops() {
+    for (final s in world.level.stops) {
+      if (s.kind == StopKind.boss || s.wall < _v.left - 3 || s.wall > _v.right + 4) {
+        continue;
+      }
+      _in(s.wall + 0.35, s.y, () {
+        // Two posts, and a wall of light between them that opens from its middle.
+        for (final x in const [-0.45, 0.45]) {
+          final post = RRect.fromRectAndRadius(Rect.fromLTWH(x - 0.2, -5.4, 0.4, 5.4), const Radius.circular(0.16));
+          _c.drawRRect(post, _fill(const Color(0xFF3A2C6E)));
+          _c.drawRRect(post.deflate(0.07), _fill(const Color(0xFF6A55B8)));
+        }
+        _c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-0.85, -5.9, 1.7, 0.6), const Radius.circular(0.2)), _fill(const Color(0xFF3A2C6E)));
+        star(_c, const Offset(0, -5.6), 0.26, _fill(s.open ? const Color(0xFF7CFFB2) : const Color(0xFFFF6B8B)), _t);
+        if (s.opened < 1) {
+          final open = s.opened * 2.6;
+          final glow = 0.55 + 0.2 * math.sin(_t * 6);
+          for (final half in [Rect.fromLTWH(-0.24, -5.3, 0.48, math.max(0, 2.65 - open)), Rect.fromLTWH(-0.24, -2.65 + open, 0.48, math.max(0, 2.65 - open))]) {
+            _c.drawRect(half, Paint()..shader = LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [const Color(0x00FF5FA8), const Color(0xFFFF5FA8).withValues(alpha: glow + 0.2), const Color(0x00FF5FA8)]).createShader(half.inflate(0.2)));
+            _c.drawRect(half.deflate(0.17), _fill(Colors.white.withValues(alpha: glow)));
+          }
+        }
+        if (s.kind == StopKind.cage && !s.open) {
+          // Somebody small is waiting inside.
+          _c.save();
+          _c.translate(1.9, -1.2);
+          _spark(0);
+          _c.restore();
+          final cage = const Rect.fromLTWH(1.1, -2.1, 1.6, 2.1);
+          for (var i = 0; i <= 4; i++) {
+            _c.drawLine(Offset(cage.left + i * 0.4, cage.top), Offset(cage.left + i * 0.4, cage.bottom), _line(const Color(0xFF4B4F66), 0.07));
+          }
+          _c.drawLine(cage.topLeft, cage.topRight, _line(const Color(0xFF4B4F66), 0.16));
+          _c.drawLine(cage.bottomLeft, cage.bottomRight, _line(const Color(0xFF4B4F66), 0.16));
+        }
+      });
+    }
+  }
+
+  // ---- Those who live here ----
+
+  void _eyes(double wide, double y, double r, double look, {bool cross = true, Color white = Colors.white}) {
+    for (final side in const [-1.0, 1.0]) {
+      _c.drawCircle(Offset(side * wide, y), r, _fill(white));
+      _c.drawCircle(Offset(side * wide + look * r * 0.35, y + r * 0.1), r * 0.5, _fill(const Color(0xFF1E1233)));
+      if (cross) {
+        _c.drawLine(Offset(side * (wide + r * 1.05), y - r * 1.35), Offset(side * (wide - r * 0.9), y - r * 0.6), _line(const Color(0xFF1E1233), r * 0.42));
+      }
+    }
+  }
+
+  void _foes() {
+    for (final f in world.level.foes) {
+      if (f.gone || f.x < _v.left - 1.5 || f.x > _v.right + 1.5) {
+        continue;
+      }
+      _in(f.x, f.y, () {
+        final beat = math.sin(f.t * 9) * 0.06;
+        final flash = f.hurt > 0.4;
+        _c.drawOval(Rect.fromCenter(center: const Offset(0, 0.03), width: 0.9, height: 0.16), _fill(f.kind == FoeKind.bat ? const Color(0x00000000) : const Color(0x44000000)));
+        switch (f.kind) {
+          case FoeKind.blob || FoeKind.thorn:
+            final thorn = f.kind == FoeKind.thorn;
+            final main = flash ? Colors.white : thorn ? const Color(0xFFE8394F) : const Color(0xFF9A4DFF);
+            if (thorn) {
+              for (var k = 0; k < 7; k++) {
+                final way = -math.pi + k * math.pi / 6;
+                _c.drawPath(
+                  Path()..addPolygon([Offset.fromDirection(way - 0.22, 0.42) - const Offset(0, 0.36), Offset.fromDirection(way, 0.74) - const Offset(0, 0.36), Offset.fromDirection(way + 0.22, 0.42) - const Offset(0, 0.36)], true),
+                  _fill(const Color(0xFFFFE3C2)),
+                );
+              }
+            }
+            final body = Rect.fromLTRB(-0.46 - beat, -0.82 + beat, 0.46 + beat, 0);
+            _c.drawRRect(
+              RRect.fromRectAndCorners(body, topLeft: const Radius.circular(0.45), topRight: const Radius.circular(0.45), bottomLeft: const Radius.circular(0.16), bottomRight: const Radius.circular(0.16)),
+              Paint()..shader = RadialGradient(center: const Alignment(-0.4, -0.6), colors: [Color.lerp(main, Colors.white, 0.5)!, main, Color.lerp(main, Colors.black, 0.25)!], stops: const [0, 0.55, 1]).createShader(body),
+            );
+            _eyes(0.17, -0.46, 0.13, f.dir);
+            _c.drawPath(
+              Path()
+                ..moveTo(-0.2, -0.2)
+                ..quadraticBezierTo(0, -0.32, 0.2, -0.2),
+              _line(const Color(0xFF1E1233), 0.06),
+            );
+          case FoeKind.bat:
+            final flap = math.sin(f.t * 16) * 0.35;
+            for (final side in const [-1.0, 1.0]) {
+              _c.drawPath(
+                Path()
+                  ..moveTo(side * 0.2, -0.45)
+                  ..quadraticBezierTo(side * 0.6, -0.95 - flap, side * 0.95, -0.5 - flap)
+                  ..quadraticBezierTo(side * 0.72, -0.42 - flap * 0.4, side * 0.6, -0.2)
+                  ..quadraticBezierTo(side * 0.4, -0.35, side * 0.2, -0.2)
+                  ..close(),
+                _fill(const Color(0xFF2B5FD9)),
+              );
+            }
+            _c.drawCircle(const Offset(0, -0.4), 0.36, _fill(flash ? Colors.white : const Color(0xFF4E8BFF)));
+            _eyes(0.14, -0.44, 0.11, f.dir);
+          case FoeKind.spitter:
+            final main = flash ? Colors.white : const Color(0xFF18A37A);
+            _c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-0.42, -0.5, 0.84, 0.5), const Radius.circular(0.12)), _fill(const Color(0xFFB5543A)));
+            _c.drawRect(const Rect.fromLTWH(-0.5, -0.58, 1, 0.18), _fill(const Color(0xFFD86E4D)));
+            final puff = f.t < 0.3 ? 0.12 : 0.0;
+            _c.drawCircle(const Offset(0, -0.95), 0.42 + puff, _fill(main));
+            _c.drawOval(Rect.fromCenter(center: Offset(f.dir * 0.42, -0.9), width: 0.34, height: 0.42 + puff), _fill(Color.lerp(main, Colors.black, 0.35)!));
+            _eyes(0.13, -1.12, 0.11, f.dir);
+        }
+      });
+    }
+  }
+
+  /// The little light that was let out, or still waits.
+  void _spark(double t) {
+    _c.drawCircle(Offset.zero, 0.55, _fill(const Color(0x33FFF3A0)));
+    for (final side in const [-1.0, 1.0]) {
+      _c.drawOval(Rect.fromCenter(center: Offset(side * 0.34, -0.1 - math.sin(t * 20) * 0.08), width: 0.34, height: 0.2), _fill(const Color(0xCCFFFFFF)));
+    }
+    star(_c, Offset.zero, 0.36, _fill(const Color(0xFFFFD34E)));
+    _c.drawCircle(const Offset(-0.09, -0.03), 0.05, _fill(const Color(0xFF4A2C17)));
+    _c.drawCircle(const Offset(0.09, -0.03), 0.05, _fill(const Color(0xFF4A2C17)));
+    _c.drawArc(Rect.fromCircle(center: const Offset(0, 0.03), radius: 0.08), 0.3, math.pi - 0.6, false, _line(const Color(0xFF4A2C17), 0.035));
+  }
+
+  void _friend() {
+    if (world.friend) {
+      _in(world.friendX, world.friendY, () => _spark(_t));
+    }
+  }
+
+  void _hero() {
+    final h = world.hero;
+    // A hero that was hit blinks until something can touch it again.
+    if (!calm && h.safe > 0 && (h.safe * 9).floor().isOdd) {
+      return;
+    }
+    if (h.mega > 0) {
+      for (var i = 1; i < 5; i++) {
+        final p = _v.at(h.x - h.vx * i * 0.02, h.y + 0.55);
+        _c.drawCircle(p, _v.tile * (0.62 - i * 0.08), _fill(HSLColor.fromAHSL(0.2, (_t * 200 + i * 40) % 360, 1, 0.65).toColor()));
+      }
+    }
+    _in(h.x, h.y, () {
+      _c.drawOval(Rect.fromCenter(center: const Offset(0, 0.03), width: 0.8, height: 0.14), _fill(h.grounded ? const Color(0x44000000) : const Color(0x00000000)));
+      if (h.safe > 1.7) {
+        _c.drawCircle(const Offset(0, -0.55), 0.95, _fill(const Color(0x4499E8FF)));
+        _c.drawCircle(const Offset(0, -0.55), 0.95, _line(Colors.white, 0.05));
+      }
+      _c.scale(h.face, 1);
+      paintQuestHero(_c, friend, _t, run: h.run, moving: h.vx.abs() > 0.8 && h.grounded, air: !h.grounded, vy: h.vy, squash: h.squash, spin: h.spin, shooting: h.shooting > 0, mega: h.mega > 0);
+    });
+  }
+
+  void _rival() {
+    final x = world.rival;
+    if (world.second && world.asking != null || x < 0.5 || x < _v.left - 2 || x > _v.right + 2) {
+      return;
+    }
+    // It jumps over what it has to, a little behind the road.
+    final level = world.level;
+    final ahead = level.top(x + 1), here = level.top(x), behind = level.top(x - 1);
+    final ground = math.max(here, math.max(behind, ahead)), pit = here < 0 || ahead < 0 || behind < 0;
+    final y = (ground < 0 ? 4.0 : ground) + (pit ? 1.0 + 0.3 * math.sin(_t * 9) : 0.0);
+    _in(x, y, () {
+      _c.scale(0.92);
+      paintRival(_c, _t, pit);
+    });
+  }
+
+  void _chaser() {
+    final x = world.chaser;
+    if (x == null) {
+      return;
+    }
+    _in(x, world.level.top(x).clamp(2, 9), () {
+      // A wave of dark with the big one in it.
+      for (var i = 0; i < 9; i++) {
+        final up = -i * 0.95 + 1;
+        _c.drawCircle(Offset(-1.2 + math.sin(_t * 5 + i * 1.3) * 0.5, up), 1.5, _fill(Color.lerp(const Color(0xFF3B1263), const Color(0xFF7A2BBF), i / 9)!.withValues(alpha: 0.9)));
+      }
+      _c.drawRect(const Rect.fromLTWH(-40, -9, 39, 14), _fill(const Color(0xE63B1263)));
+      _c.translate(-1, -2.4 + math.sin(_t * 8) * 0.15);
+      paintBoss(_c, look.kind, _t, angry: true);
+    });
+  }
+
+  void _boss() {
+    final b = world.boss;
+    if (b.state == BossState.away) {
+      return;
+    }
+    _in(b.x, b.y, () {
+      if (b.state == BossState.beaten) {
+        _c.rotate(math.sin(b.t * 20) * 0.1);
+        _c.scale(math.max(0.3, 1 - b.t * 0.22));
+      }
+      paintBoss(_c, look.kind, b.t, angry: b.state == BossState.angry || b.state == BossState.shielded, dizzy: b.state == BossState.dizzy || b.state == BossState.beaten, flash: b.hurt > 0.4);
+      if (b.state == BossState.shielded) {
+        final shape = Path()..addPolygon([for (var k = 0; k < 8; k++) Offset.fromDirection(k * math.pi / 4 + b.t * 0.6, 1.75)], true);
+        _c.drawPath(shape, _fill(const Color(0x3D59D8FF)));
+        _c.drawPath(shape, _line(const Color(0xFF9CEBFF), 0.09));
+      }
+      // What is left of it, and how many shields are behind.
+      for (var i = 0; i < Boss.shields; i++) {
+        final at = Offset((i - 1) * 0.6, -2.15);
+        star(_c, at, 0.24, _fill(i < b.broken ? const Color(0x66FFFFFF) : const Color(0xFFFF4D6D)));
+      }
+      if (b.state == BossState.dizzy || b.state == BossState.angry) {
+        final bar = RRect.fromRectAndRadius(const Rect.fromLTWH(-1, -1.8, 2, 0.2), const Radius.circular(0.1));
+        _c.drawRRect(bar, _fill(const Color(0x88000000)));
+        _c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(-1, -1.8, 2 * math.max(0, b.life) / Boss.lives, 0.2), const Radius.circular(0.1)), _fill(const Color(0xFFFF4D6D)));
+      }
+    });
+  }
+
+  void _shots() {
+    for (final s in world.shots) {
+      _in(s.x, s.y, () {
+        if (s.mine) {
+          final c = s.big ? HSLColor.fromAHSL(1, (s.t * 700) % 360, 1, 0.65).toColor() : const Color(0xFFFFE066);
+          _c.drawLine(Offset.zero, Offset(-s.vx, s.vy) * 0.045, _line(c.withValues(alpha: 0.6), 0.16));
+          star(_c, Offset.zero, s.big ? 0.34 : 0.26, _fill(c), s.t * 14);
+          _c.drawCircle(Offset.zero, 0.1, _fill(Colors.white));
+        } else {
+          final r = s.heavy ? 0.36 : 0.24;
+          _c.drawCircle(Offset.zero, r + 0.1, _fill(const Color(0x55FF3B6B)));
+          _c.drawCircle(Offset.zero, r, _fill(const Color(0xFF3B1263)));
+          _c.drawCircle(Offset(-r * 0.3, -r * 0.35), r * 0.3, _fill(const Color(0xFFFF8FB5)));
+        }
+      });
+    }
+  }
+
+  void _crystals() {
+    final many = world.crystals.length;
+    if (many == 0 || world.asking == null) {
+      return;
+    }
+    final wide = math.min(Stop.field / many - 0.18, 3.2);
+    for (final c in world.crystals) {
+      if (c.gone) {
+        continue;
+      }
+      final flying = c.fly >= 0;
+      final (x, y) = flying ? world.flyAt(c) : (c.x, c.y + Crystal.high / 2 + c.bump * 0.35 + math.sin(_t * 1.6 + c.index * 1.4) * 0.05);
+      final color = gateColors[c.index % gateColors.length];
+      final scale = flying ? 1 - 0.55 * math.min(1, c.fly) : Curves.easeOutBack.transform(c.born);
+      _in(x, y, scale: scale, () {
+        if (flying) {
+          _c.rotate(c.fly * 7);
+        }
+        final box = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: wide, height: Crystal.high), const Radius.circular(0.28));
+        _c.drawRRect(box.inflate(0.12), _fill(color.withValues(alpha: 0.28 + 0.1 * math.sin(_t * 4 + c.index))));
+        _c.drawRRect(box.shift(const Offset(0, 0.1)), _fill(Color.lerp(color, Colors.black, 0.5)!));
+        _c.drawRRect(box, Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(color, Colors.white, 0.35)!, color, Color.lerp(color, Colors.black, 0.18)!]).createShader(box.outerRect));
+        _c.drawRRect(box.deflate(0.05), _line(Colors.white.withValues(alpha: 0.85), 0.06));
+      });
+      if (!flying && c.index < answers.length && c.born > 0.6) {
+        final text = answers[c.index], room = (wide - 0.24) * _v.tile, tall = Crystal.high * _v.tile * 0.9;
+        var size = _v.tile * (text.length <= 5 ? 0.62 : text.length <= 9 ? 0.46 : 0.36);
+        var words = _words.of(text, size, Colors.white, wide: room, outline: true);
+        while ((words.height > tall || words.maxIntrinsicWidth > room && !text.contains(' ')) && size > 9) {
+          size -= 1.5;
+          words = _words.of(text, size, Colors.white, wide: room, outline: true);
+        }
+        words.paint(_c, _v.at(x, y) - Offset(words.width / 2, words.height / 2));
+      }
+    }
+  }
+
+  void _sparks() {
+    for (final s in world.sparks) {
+      final left = 1 - s.t / s.life;
+      _c.drawCircle(_v.at(s.x, s.y), s.size * _v.tile * left, _fill(HSLColor.fromAHSL(left.clamp(0, 1).toDouble(), s.hue * 360 % 360, 1, 0.68).toColor()));
+    }
+    for (final c in world.cries) {
+      final words = _words.of(c.text, _v.tile * (c.text.startsWith('×') ? 0.8 : 0.48), const Color(0xFFFFF0A8), outline: true);
+      words.paint(_c, _v.at(c.x, c.y + c.t * 1.2) - Offset(words.width / 2, words.height / 2));
+    }
+  }
+
+  /// The light of the moment: cold and quiet while the world waits, hot while something is after the hero.
+  void _mood(Size size) {
+    final box = Offset.zero & size;
+    final quiet = world.crystals.isNotEmpty ? 1 - world.pace : 0.0;
+    if (quiet > 0.02) {
+      _c.drawRect(box, Paint()..shader = RadialGradient(radius: 0.9, colors: [const Color(0x004FB7FF), const Color(0xFF12307A).withValues(alpha: 0.5 * quiet)]).createShader(box));
+    }
+    if (world.chaser != null && !calm) {
+      _c.drawRect(box, Paint()..shader = RadialGradient(radius: 1, colors: [const Color(0x00FF2D55), const Color(0xFFFF2D55).withValues(alpha: 0.25 + 0.08 * math.sin(_t * 8))]).createShader(box));
+    }
+  }
+}
+
+/// The learner's friend from the side, on the run. It looks to the right, stands on the middle of the canvas, and is
+/// a little more than 1 tall.
+void paintQuestHero(Canvas canvas, Look look, double t, {double run = 0, bool moving = false, bool air = false, double vy = 0, double squash = 0, double spin = 1, bool shooting = false, bool mega = false}) {
+  Paint fill(Color c) => Paint()..color = c;
+  final fur = mega ? Color.lerp(look.fur, const Color(0xFFFFE066), 0.45)! : look.fur;
+  final dark = Color.lerp(fur, const Color(0xFF3B2450), 0.3)!;
+  canvas.save();
+  canvas.scale(1 + squash * 0.7, 1 - squash);
+  if (spin < 1) {
+    canvas.translate(0, -0.55);
+    canvas.rotate(Curves.easeOut.transform(spin) * math.pi * 2);
+    canvas.translate(0, 0.55);
+  }
+  // The cape is behind it, and the faster, the flatter.
+  final blow = moving ? 0.55 : air ? 0.4 : 0.08;
+  final wave = [for (var i = 0; i < 3; i++) math.sin(t * 12 + i * 1.7) * 0.05];
+  canvas.drawPath(
+    Path()
+      ..moveTo(-0.06, -0.72)
+      ..quadraticBezierTo(-0.5 - blow * 0.4, -0.74 + wave[0], -0.46 - blow, -0.3 + wave[1] - vy * 0.012)
+      ..quadraticBezierTo(-0.3 - blow * 0.5, -0.16 + wave[2], -0.14, -0.2)
+      ..close(),
+    Paint()..shader = LinearGradient(colors: [Color.lerp(look.seed, Colors.black, 0.25)!, Color.lerp(look.seed, Colors.white, 0.15)!]).createShader(const Rect.fromLTWH(-1, -0.8, 1, 0.7)),
+  );
+  // Feet.
+  for (final (i, way) in const [0.0, math.pi].indexed) {
+    final p = air ? Offset(i == 0 ? 0.2 : -0.16, -0.1 - (i == 0 ? 0.1 : 0)) : moving ? Offset(math.cos(run + way) * 0.26, -0.07 - math.max(0, math.sin(run + way)) * 0.2) : Offset(i == 0 ? 0.16 : -0.14, -0.06);
+    canvas.drawOval(Rect.fromCenter(center: p, width: 0.3, height: 0.17), fill(dark));
+  }
+  final bob = moving ? math.sin(run * 2) * 0.03 : math.sin(t * 2.4) * 0.012;
+  canvas.translate(0, bob);
+  canvas.rotate(moving ? 0.1 : 0);
+  // Ears, which fall back on the run.
+  for (final x in const [-0.15, 0.1]) {
+    canvas.save();
+    canvas.translate(x, -0.88);
+    canvas.rotate((moving ? -0.55 : -0.12) + vy * 0.02 + x);
+    canvas.drawOval(const Rect.fromLTRB(-0.1, -0.36, 0.1, 0.08), fill(Color.lerp(fur, dark, x < 0 ? 0.6 : 0.2)!));
+    canvas.drawOval(const Rect.fromLTRB(-0.045, -0.28, 0.045, 0), fill(const Color(0xFFFFB3C7)));
+    canvas.restore();
+  }
+  const body = Rect.fromLTRB(-0.4, -1, 0.42, -0.08);
+  canvas.drawRRect(
+    RRect.fromRectAndCorners(body, topLeft: const Radius.circular(0.4), topRight: const Radius.circular(0.42), bottomLeft: const Radius.circular(0.3), bottomRight: const Radius.circular(0.3)),
+    Paint()..shader = RadialGradient(center: const Alignment(0.3, -0.6), radius: 1.1, colors: [Color.lerp(fur, Colors.white, 0.45)!, fur, dark], stops: const [0, 0.55, 1]).createShader(body),
+  );
+  canvas.drawOval(const Rect.fromLTRB(-0.06, -0.5, 0.36, -0.12), fill(Color.lerp(fur, Colors.white, 0.6)!));
+  // The mask of a hero, and two bright eyes in it.
+  canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTRB(-0.16, -0.84, 0.43, -0.53), const Radius.circular(0.15)), fill(look.seed));
+  final blink = (t * 0.37) % 1 > 0.96 ? 0.15 : 1.0;
+  for (final x in const [0.05, 0.29]) {
+    canvas.drawOval(Rect.fromCenter(center: Offset(x, -0.69), width: 0.17, height: 0.2 * blink), fill(Colors.white));
+    canvas.drawOval(Rect.fromCenter(center: Offset(x + 0.035, -0.68), width: 0.085, height: 0.13 * blink), fill(const Color(0xFF21143A)));
+  }
+  canvas.drawArc(Rect.fromCircle(center: const Offset(0.2, -0.47), radius: 0.09), 0.2, math.pi - 0.5, false, Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round
+    ..strokeWidth = 0.045
+    ..color = const Color(0xFF4A2350));
+  // The hand the stars come from.
+  final hand = shooting ? const Offset(0.55, -0.42) : Offset(0.38 + (moving ? math.sin(run) * 0.1 : 0), -0.32);
+  if (shooting) {
+    star(canvas, hand + const Offset(0.16, 0), 0.22, fill(const Color(0xFFFFF3A0)), t * 9);
+  }
+  canvas.drawCircle(hand, 0.13, fill(dark));
+  canvas.drawCircle(hand, 0.07, fill(const Color(0xFFFFE066)));
+  canvas.restore();
+}
+
+/// The one who runs the same way: a quick little machine on a wheel.
+void paintRival(Canvas canvas, double t, bool air) {
+  Paint fill(Color c) => Paint()..color = c;
+  final tilt = air ? -0.2 : 0.14;
+  canvas.drawCircle(const Offset(0, -0.24), 0.24, fill(const Color(0xFF22283A)));
+  for (var k = 0; k < 3; k++) {
+    canvas.drawLine(const Offset(0, -0.24), const Offset(0, -0.24) + Offset.fromDirection(t * 14 + k * 2.1, 0.18), Paint()
+      ..strokeWidth = 0.05
+      ..color = const Color(0xFFFFA23D));
+  }
+  canvas.save();
+  canvas.rotate(tilt);
+  final body = RRect.fromRectAndRadius(const Rect.fromLTRB(-0.34, -1.06, 0.34, -0.42), const Radius.circular(0.2));
+  canvas.drawRRect(body, Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFC46B), Color(0xFFE8641B)]).createShader(body.outerRect));
+  canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTRB(-0.1, -0.94, 0.37, -0.64), const Radius.circular(0.12)), fill(const Color(0xFF1B2136)));
+  for (final x in const [0.04, 0.24]) {
+    canvas.drawRect(Rect.fromCenter(center: Offset(x, -0.79), width: 0.1, height: 0.12), fill(const Color(0xFF7DF0FF)));
+  }
+  canvas.drawLine(const Offset(-0.1, -1.05), const Offset(-0.2, -1.34), Paint()
+    ..strokeWidth = 0.05
+    ..color = const Color(0xFF22283A));
+  canvas.drawCircle(const Offset(-0.2, -1.36), 0.08, fill(const Color(0xFFFF4D6D)));
+  canvas.restore();
+}
+
+/// The big one of each world, around the middle of the canvas and about 2.5 wide. It is cross, and never frightening.
+void paintBoss(Canvas canvas, LookKind kind, double t, {bool angry = false, bool dizzy = false, bool flash = false}) {
+  Paint fill(Color c) => Paint()..color = c;
+  Paint line(Color c, double w) => Paint()
+    ..color = c
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round
+    ..strokeWidth = w;
+  final main = flash
+      ? Colors.white
+      : switch (kind) {
+          LookKind.sea => const Color(0xFFB04AD8),
+          LookKind.space => const Color(0xFF4A3BC9),
+          LookKind.candy => const Color(0xFFD9782F),
+          LookKind.snow => const Color(0xFF7FC4EE),
+          LookKind.meadow => const Color(0xFF3FA04B),
+          LookKind.world => const Color(0xFF5B5F86),
+        };
+  final dark = Color.lerp(main, Colors.black, 0.35)!;
+  final breath = math.sin(t * 3) * 0.04;
+  switch (kind) {
+    case LookKind.sea:
+      for (var k = 0; k < 6; k++) {
+        final x = -0.95 + k * 0.38;
+        final arm = Path()
+          ..moveTo(x, 0.5)
+          ..quadraticBezierTo(x + math.sin(t * 4 + k) * 0.4, 1.2, x + math.sin(t * 4 + k + 1) * 0.5, 1.65);
+        canvas.drawPath(arm, line(k.isEven ? main : dark, 0.3));
+      }
+    case LookKind.space:
+      canvas.save();
+      canvas.rotate(-0.35);
+      canvas.drawOval(const Rect.fromLTRB(-2, -0.45, 2, 0.45), line(const Color(0xFFFFC53D), 0.2));
+      canvas.restore();
+    case LookKind.meadow:
+      for (final side in const [-1.0, 1.0]) {
+        final flap = math.sin(t * 7) * 0.3;
+        canvas.drawPath(
+          Path()
+            ..moveTo(side * 0.8, 0)
+            ..lineTo(side * 2.1, -0.9 - flap)
+            ..lineTo(side * 1.8, 0 - flap * 0.5)
+            ..lineTo(side * 1.5, 0.3)
+            ..lineTo(side * 1.1, 0.5)
+            ..close(),
+          fill(const Color(0xFFFFB627)),
+        );
+      }
+      for (var k = 0; k < 5; k++) {
+        final way = -math.pi * 0.85 + k * math.pi * 0.175;
+        canvas.drawPath(Path()..addPolygon([Offset.fromDirection(way - 0.14, 1.1), Offset.fromDirection(way, 1.65), Offset.fromDirection(way + 0.14, 1.1)], true), fill(const Color(0xFFFF7043)));
+      }
+    case LookKind.candy:
+      for (final side in const [-1.0, 1.0]) {
+        canvas.drawLine(Offset(side * 0.7, -0.8), Offset(side * 1, -1.5), line(Colors.white, 0.12));
+        canvas.drawCircle(Offset(side * 1.05, -1.6), 0.34, fill(const Color(0xFFFF5FA8)));
+        canvas.drawArc(Rect.fromCircle(center: Offset(side * 1.05, -1.6), radius: 0.19), t * 3, 4.5, false, line(Colors.white, 0.08));
+      }
+    case LookKind.snow:
+      for (var k = 0; k < 7; k++) {
+        final way = -math.pi * 0.95 + k * math.pi * 0.15;
+        canvas.drawPath(Path()..addPolygon([Offset.fromDirection(way - 0.16, 1.05), Offset.fromDirection(way, 1.5 + (k.isOdd ? 0.25 : 0)), Offset.fromDirection(way + 0.16, 1.05)], true), fill(const Color(0xFFE8F8FF)));
+      }
+    case LookKind.world:
+      for (var k = 0; k < 3; k++) {
+        final x = -0.7 + k * 0.7, y = 0.9 + (math.sin(t * 9 + k * 2) > 0 ? 0.1 : 0);
+        canvas.drawPath(Path()..addPolygon([Offset(x, y), Offset(x - 0.22, y + 0.45), Offset(x + 0.02, y + 0.42), Offset(x - 0.12, y + 0.85), Offset(x + 0.3, y + 0.3), Offset(x + 0.06, y + 0.32), Offset(x + 0.2, y)], true), fill(const Color(0xFFFFE066)));
+      }
+  }
+  final body = Rect.fromCenter(center: Offset.zero, width: 2.5 + breath, height: 2.3 - breath);
+  final shade = Paint()..shader = RadialGradient(center: const Alignment(-0.35, -0.55), radius: 0.95, colors: [Color.lerp(main, Colors.white, 0.45)!, main, dark], stops: const [0, 0.5, 1]).createShader(body);
+  if (kind == LookKind.world) {
+    for (final (x, y, r) in const [(-0.95, 0.25, 0.62), (0.95, 0.25, 0.62), (-0.55, -0.45, 0.72), (0.55, -0.45, 0.72), (0.0, 0.3, 0.95), (0.0, -0.7, 0.66)]) {
+      canvas.drawCircle(Offset(x, y), r + breath, shade);
+    }
+  } else {
+    canvas.drawOval(body, shade);
+  }
+  if (kind == LookKind.candy) {
+    for (final (x, y, c) in const [(-0.8, 0.5, Color(0xFFFF5FA8)), (0.75, 0.6, Color(0xFF7DF0FF)), (0.1, -0.9, Color(0xFFFFE066)), (0.9, -0.25, Color(0xFFB7FF8A))]) {
+      canvas.drawCircle(Offset(x, y), 0.13, fill(c));
+    }
+  }
+  if (kind == LookKind.space) {
+    // One eye sees more than enough.
+    canvas.drawCircle(const Offset(0, -0.2), 0.58, fill(Colors.white));
+    canvas.drawCircle(Offset(math.sin(t * 1.4) * 0.18, -0.16), 0.3, fill(const Color(0xFFFF4D6D)));
+    canvas.drawCircle(Offset(math.sin(t * 1.4) * 0.18, -0.16), 0.15, fill(const Color(0xFF1E1233)));
+    if (angry) {
+      canvas.drawLine(const Offset(-0.7, -0.78), const Offset(0.7, -0.62), line(const Color(0xFF1E1233), 0.2));
+    }
+  } else {
+    for (final side in const [-1.0, 1.0]) {
+      final at = Offset(side * 0.45, -0.22);
+      if (dizzy) {
+        for (final a in const [math.pi / 4, -math.pi / 4]) {
+          canvas.drawLine(at - Offset.fromDirection(a, 0.24), at + Offset.fromDirection(a, 0.24), line(const Color(0xFF1E1233), 0.12));
+        }
+        continue;
+      }
+      canvas.drawCircle(at, 0.32, fill(Colors.white));
+      canvas.drawCircle(at + Offset(math.sin(t * 1.4) * 0.1, 0.04), 0.15, fill(const Color(0xFF1E1233)));
+      if (angry) {
+        canvas.drawLine(at + Offset(side * 0.4, -0.46), at + Offset(-side * 0.3, -0.24), line(const Color(0xFF1E1233), 0.15));
+      }
+    }
+  }
+  final mouth = Path()
+    ..moveTo(-0.5, 0.42)
+    ..quadraticBezierTo(0, angry ? 0.3 : 0.62, 0.5, 0.42)
+    ..quadraticBezierTo(0, 0.98, -0.5, 0.42)
+    ..close();
+  canvas.drawPath(mouth, fill(const Color(0xFF2A0F2E)));
+  for (final x in const [-0.24, 0.24]) {
+    canvas.drawPath(Path()..addPolygon([Offset(x - 0.1, 0.42), Offset(x + 0.1, 0.42), Offset(x, 0.6)], true), fill(Colors.white));
+  }
+  if (dizzy) {
+    for (var k = 0; k < 4; k++) {
+      final way = t * 4 + k * math.pi / 2;
+      star(canvas, Offset(math.cos(way) * 1.1, -1.35 + math.sin(way) * 0.25), 0.2, fill(const Color(0xFFFFE066)));
+    }
+  }
+}

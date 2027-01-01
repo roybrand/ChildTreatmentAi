@@ -16,6 +16,7 @@ The project began as a coaching app for families of children with anxiety. That 
 | [docs/LEARNING_NEEDS.md](docs/LEARNING_NEEDS.md) | How the tutor fits learners with learning difficulties: the rule (name the help, never the label), the supports built, and the next levels |
 | [docs/SHOP_NEXT.md](docs/SHOP_NEXT.md) | The learner's shop: where it lives, its rules, and its three steps: surprises in the day, decorating the shop, and a gift-wrapping game, and the two games of making: the nail studio and the arena. All built |
 | [docs/SKY_RIDERS.md](docs/SKY_RIDERS.md) | The flight in the sky: the one game that holds every topic in mathematics and English, how each round teaches, and what it will not do to bring a child back |
+| [docs/PORTAL_HEROES.md](docs/PORTAL_HEROES.md) | The action game: run, jump, enemies and a giant, with questions that open the way. Where the line is between fast playing and unhurried thinking, and what playing online with others would need |
 | [docs/PLAYTEST.md](docs/PLAYTEST.md) | How to try the shop and the team with two or three children, what to watch, and what the answers lead to. Not run yet |
 | [docs/WELLBEING.md](docs/WELLBEING.md) | Design for emotional skills inside the tutor, as social-emotional learning, with its rules and three example activities. Not built; needs a child psychologist's review first |
 | [docs/SAFETY.md](docs/SAFETY.md) | Clinical safety rules. These override feature requests |

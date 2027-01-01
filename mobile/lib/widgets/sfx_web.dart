@@ -37,6 +37,37 @@ class SfxPlayer {
     }
   }
 
+  /// Many notes at once: when each begins, its frequency, its length, its wave, and how loud it is. A note whose
+  /// wave is "drum" falls fast, like a drum.
+  static void tune(List<(double, double, double, String, double)> notes) {
+    try {
+      final context = _context ??= web.AudioContext();
+      if (context.state == 'suspended') {
+        context.resume();
+      }
+      final now = context.currentTime + 0.05;
+      for (final (start, frequency, length, wave, volume) in notes) {
+        final at = now + start;
+        final drum = wave == 'drum';
+        final tone = context.createOscillator()..type = drum ? 'sine' : wave;
+        final level = context.createGain();
+        tone.frequency.setValueAtTime(frequency, at);
+        if (drum) {
+          tone.frequency.exponentialRampToValueAtTime(40, at + length);
+        }
+        level.gain.setValueAtTime(0.0001, at);
+        level.gain.exponentialRampToValueAtTime(volume, at + 0.008);
+        level.gain.exponentialRampToValueAtTime(0.0001, at + length);
+        tone.connect(level);
+        level.connect(context.destination);
+        tone.start(at);
+        tone.stop(at + length + 0.02);
+      }
+    } catch (_) {
+      // As above.
+    }
+  }
+
   static web.AudioBuffer? _noise;
 
   /// Many voices together, far away: soft noise around the pitch of a voice, rising and fading.

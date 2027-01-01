@@ -1,0 +1,372 @@
+import 'dart:convert';
+
+import 'package:child_treatment/api/api_client.dart';
+import 'package:child_treatment/api/models.dart';
+import 'package:child_treatment/api/token_store.dart';
+import 'package:child_treatment/home/look.dart';
+import 'package:child_treatment/main.dart';
+import 'package:child_treatment/quest/bot.dart';
+import 'package:child_treatment/quest/quest_book.dart';
+import 'package:child_treatment/quest/quest_door.dart';
+import 'package:child_treatment/quest/quest_screen.dart';
+import 'package:child_treatment/quest/world.dart';
+import 'package:child_treatment/sky/missions_screen.dart';
+import 'package:child_treatment/strings.dart';
+import 'package:child_treatment/widgets/crisis_button.dart';
+import 'package:child_treatment/widgets/scene.dart';
+import 'package:child_treatment/widgets/sfx.dart';
+import 'package:child_treatment/widgets/supports.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+const _child = Child(id: 'c1', nickname: 'נועה', age: 9, isTeen: false, grade: 3);
+
+/// The right answer is always the second.
+Map<String, dynamic> _round(int n, {bool picture = false}) => {
+      'text': picture ? 'מהם השיעורים של הנקודה?' : 'חשבו.',
+      if (!picture) 'math': '$n + 2',
+      if (picture) 'picture': {'kind': 'plane', 'numbers': [3, 4], 'labels': <String>[], 'caption': 'נקודה, 3 ימינה ו-4 למעלה.', 'at': 0, 'frames': 1},
+      'answers': [
+        {'text': '${n + 1}', 'right': false, 'hint': 'זה $n ועוד 1.'},
+        {'text': '${n + 2}', 'right': true},
+        {'text': '${n + 3}', 'right': false, 'hint': 'זה $n ועוד 3.'},
+      ],
+      'steps': [
+        {'text': 'מוסיפים 2.', 'math': '$n + 2 = ${n + 2}'},
+      ],
+    };
+
+Finder key(String name) => find.byKey(ValueKey(name));
+
+void main() {
+  final asked = <String>[];
+  final recorded = <bool>[];
+  var refuse = false, rounds = 6, picture = false;
+
+  setUp(() {
+    Scene.animate = false;
+    Sfx.muted = true;
+    asked.clear();
+    recorded.clear();
+    refuse = false;
+    rounds = 6;
+    picture = false;
+    Look.chosen.value = LookKind.meadow;
+    QuestBook.store = MemoryLookStore();
+    QuestBook.pages.value = const {};
+    Support.current.value = {};
+  });
+  tearDown(() => Scene.animate = false);
+
+  ApiClient client() => ApiClient(
+        baseUrl: 'http://test',
+        tokens: MemoryTokenStore(),
+        httpClient: MockClient((request) async {
+          http.Response json(Object? body, [int status = 200]) => http.Response.bytes(utf8.encode(jsonEncode(body)), status, headers: {'content-type': 'application/json; charset=utf-8'});
+          final path = request.url.path;
+          if (refuse) {
+            return json(null, 500);
+          }
+          if (path.endsWith('/play/sky')) {
+            asked.add('${request.url.queryParameters['subject']}:${request.url.queryParameters['topic'] ?? '-'}');
+            return json({
+              'subtopicId': 'g3-add-subtract',
+              'title': 'חיבור',
+              'teach': {
+                'text': 'חשבו.',
+                'math': '5 + 2',
+                'steps': [
+                  {'text': 'מוסיפים 2.', 'math': '5 + 2 = 7'},
+                ],
+                'answer': '7',
+              },
+              'rounds': [for (var i = 0; i < rounds; i++) _round(10 + i, picture: picture)],
+            });
+          }
+          if (path.endsWith('/result')) {
+            recorded.add((jsonDecode(request.body) as Map)['gotIt'] as bool);
+            return http.Response('', 204);
+          }
+          return json([], 404);
+        }),
+      );
+
+  Future<void> open(WidgetTester tester, Widget page, {Size size = const Size(412, 860), double text = 1, bool calm = false}) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('he'),
+      supportedLocales: const [Locale('he')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: appTheme(Look.current),
+      builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(text), disableAnimations: calm), child: child!),
+      home: page,
+    ));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  Widget quest(ApiClient api, {String? topic, VoidCallback? onMap}) => QuestScreen(api: api, child: _child, world: null, topic: topic, seed: 5, onMap: onMap);
+  World game(WidgetTester tester) => (tester.state(find.byType(QuestScreen)) as dynamic).game as World;
+  Pad pad(WidgetTester tester) => (tester.state(find.byType(QuestScreen)) as dynamic).pad as Pad;
+
+  Future<void> run(WidgetTester tester, double seconds) async {
+    for (var i = 0; i < seconds * 60; i++) {
+      await tester.pump(const Duration(microseconds: 16667));
+    }
+  }
+
+  /// Puts the hero at the first place where something is asked.
+  Future<void> atFirst(WidgetTester tester) async {
+    final w = game(tester);
+    w.hero
+      ..x = w.level.stops.first.start + 1
+      ..y = w.level.stops.first.y;
+    await run(tester, 1);
+  }
+
+  testWidgets('without movement the whole adventure is played by touching answers', (tester) async {
+    await open(tester, quest(client()));
+    expect(key('quest-intro'), findsOneWidget);
+    expect(find.byType(CrisisButton), findsOneWidget);
+    await tester.tap(key('quest-go'));
+    await tester.pumpAndSettle();
+    // Not this one: what it is, and it can not be touched again. Nothing says "wrong".
+    await tester.tap(key('quest-answer-0'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('זה 10 ועוד 1.'), findsOneWidget);
+    expect(tester.widget<FilledButton>(key('quest-answer-0')).onPressed, isNull);
+    for (var i = 0; i < 6; i++) {
+      expect(find.text('${10 + i} + 2'), findsOneWidget, reason: '$i');
+      await tester.ensureVisible(key('quest-answer-1'));
+      await tester.tap(key('quest-answer-1'));
+      await tester.pumpAndSettle();
+      if (i < 5) {
+        expect(find.text('${10 + i} + 2 = ${12 + i}'), findsOneWidget);
+      }
+    }
+    expect(key('quest-won'), findsOneWidget);
+    expect(recorded, [false, true, true, true, true, true]);
+    expect(QuestBook.pages.value.keys, ['g3-add-subtract']);
+    // Nothing was collected on a still screen, so no points are told.
+    expect(find.textContaining('נקודות'), findsNothing);
+    await tester.ensureVisible(key('quest-next'));
+    await tester.tap(key('quest-next'));
+    await tester.pumpAndSettle();
+    expect(key('quest-intro'), findsOneWidget);
+    expect(asked, ['math:-', 'math:-']);
+  });
+
+  testWidgets('a real level is played to its end, and the record is kept', (tester) async {
+    Scene.animate = true;
+    await open(tester, quest(client(), topic: 'g3-add-subtract'), size: const Size(1280, 720));
+    await tester.tap(key('quest-go'));
+    await tester.pump();
+    final w = game(tester);
+    final bot = Bot(w, () => 1);
+    for (var i = 0; i < 60 * 150 && !w.done; i++) {
+      bot.think(1 / 60);
+      pad(tester)
+        ..right = bot.pad.right
+        ..left = bot.pad.left
+        ..jump = bot.pad.jump
+        ..fire = bot.pad.fire;
+      await tester.pump(const Duration(microseconds: 16667));
+    }
+    expect(w.done, isTrue);
+    await run(tester, 0.5);
+    expect(key('quest-won'), findsOneWidget);
+    expect(recorded, List.filled(6, true));
+    expect(QuestBook.pages.value['g3-add-subtract']!.best, w.score);
+    // The first time there was nothing to beat.
+    expect(key('quest-record'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a touch on an answer hits it, and the game goes on around the question', (tester) async {
+    Scene.animate = true;
+    await open(tester, quest(client()));
+    await tester.tap(key('quest-go'));
+    await run(tester, 0.2);
+    await atFirst(tester);
+    final w = game(tester);
+    expect(w.crystals, hasLength(3));
+    expect(key('quest-panel'), findsOneWidget);
+    expect(find.text(Strings.questWaits), findsOneWidget);
+    // The answers hang across the middle of a phone, the first on the left.
+    final field = tester.getRect(key('quest-field'));
+    final y = field.top + field.height * 0.72 - 5 * (412 / 11.4);
+    await tester.tapAt(Offset(412 / 2 - 412 / 11.4 * 3.4, y));
+    await run(tester, 1.2);
+    expect(w.crystals[0].gone, isTrue);
+    expect(key('quest-hint'), findsOneWidget);
+    expect(w.hero.hearts, World.fullHearts);
+    await tester.tapAt(Offset(412 / 2, y));
+    await run(tester, 2);
+    expect(w.level.stops.first.open, isTrue);
+    expect(key('quest-told'), findsOneWidget);
+    expect(recorded, [false]);
+  });
+
+  testWidgets('the keys run, jump and pause, in any language of the keyboard', (tester) async {
+    Scene.animate = true;
+    await open(tester, quest(client()), size: const Size(1280, 720));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await run(tester, 0.2);
+    final w = game(tester), from = w.hero.x;
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+    await run(tester, 0.5);
+    expect(w.hero.x, greaterThan(from + 2));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    await run(tester, 0.1);
+    expect(w.hero.grounded, isFalse);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await run(tester, 0.3);
+    final t = w.t;
+    await run(tester, 1);
+    expect(w.t, t);
+    expect(key('quest-resume'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await run(tester, 0.5);
+    expect(w.t, greaterThan(t));
+  });
+
+  testWidgets('the thumbs have buttons, and more than one can be held', (tester) async {
+    Scene.animate = true;
+    await open(tester, quest(client()));
+    await tester.tap(key('quest-go'));
+    await run(tester, 0.2);
+    final right = await tester.startGesture(tester.getCenter(key('quest-right')));
+    await run(tester, 0.3);
+    final jump = await tester.startGesture(tester.getCenter(key('quest-jump')), pointer: 7);
+    await run(tester, 0.1);
+    final w = game(tester);
+    expect((w.hero.vx > 3, w.hero.grounded), (true, false));
+    await jump.up();
+    await right.up();
+    await run(tester, 1);
+    expect(pad(tester).still, isTrue);
+  });
+
+  testWidgets('the way to solve it is a touch away, and the world waits for it', (tester) async {
+    Scene.animate = true;
+    await open(tester, quest(client()), size: const Size(1280, 720));
+    await tester.tap(key('quest-go'));
+    await run(tester, 0.2);
+    await atFirst(tester);
+    await tester.tap(key('quest-how'));
+    await run(tester, 0.5);
+    expect(key('play-explain'), findsOneWidget);
+    final t = game(tester).t;
+    await run(tester, 1);
+    expect(game(tester).t, t);
+    await tester.tap(key('play-start'));
+    await run(tester, 0.5);
+    expect(key('play-explain'), findsNothing);
+    expect(game(tester).crystals, hasLength(3));
+  });
+
+  testWidgets('an example first, and from it straight to the road', (tester) async {
+    await open(tester, quest(client()));
+    await tester.ensureVisible(key('quest-teach'));
+    await tester.tap(key('quest-teach'));
+    await tester.pumpAndSettle();
+    expect(key('play-explain'), findsOneWidget);
+    await tester.tap(key('play-start'));
+    await tester.pumpAndSettle();
+    expect(key('quest-answer-1'), findsOneWidget);
+  });
+
+  testWidgets('a set that is too short brings another, and the game goes on', (tester) async {
+    rounds = 2;
+    await open(tester, quest(client()));
+    await tester.tap(key('quest-go'));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 6; i++) {
+      await tester.ensureVisible(key('quest-answer-1'));
+      await tester.tap(key('quest-answer-1'));
+      await tester.pumpAndSettle();
+    }
+    expect(key('quest-won'), findsOneWidget);
+    expect(asked, ['math:-', 'math:g3-add-subtract', 'math:g3-add-subtract']);
+  });
+
+  testWidgets('when the server is away there is another try', (tester) async {
+    refuse = true;
+    await open(tester, quest(client()));
+    expect(key('quest-retry'), findsOneWidget);
+    refuse = false;
+    await tester.tap(key('quest-retry'));
+    await tester.pumpAndSettle();
+    expect(key('quest-intro'), findsOneWidget);
+  });
+
+  for (final (size, text) in const [(Size(320, 568), 1.0), (Size(360, 740), 2.0), (Size(740, 360), 1.3), (Size(1600, 900), 1.0)]) {
+    testWidgets('everything fits on ${size.width.round()}x${size.height.round()} with text $text', (tester) async {
+      picture = true;
+      Scene.animate = true;
+      await open(tester, quest(client(), onMap: () {}), size: size, text: text);
+      expect(tester.takeException(), isNull);
+      await tester.tap(key('quest-go'));
+      await run(tester, 0.2);
+      await atFirst(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.bySemanticsLabel('נקודה, 3 ימינה ו-4 למעלה.'), findsOneWidget);
+      // The answers are never behind the question.
+      final panel = tester.getRect(key('quest-panel'));
+      final field = tester.getRect(key('quest-field'));
+      final tile = [size.width / 11.4, field.height * (size.width > size.height ? 0.8 : 0.72) / 8.6].reduce((a, b) => a < b ? a : b);
+      final left = size.width / 2 - 5.2 * tile, top = field.top + field.height * (size.width > size.height ? 0.8 : 0.72) - 5.8 * tile;
+      expect(panel.right <= left + 1 || panel.bottom <= top + 26, isTrue, reason: '$panel, answers from $left, $top');
+    });
+  }
+
+  testWidgets('the map leads into the adventure, and remembers what was won', (tester) async {
+    QuestBook.write('g3-add-subtract', 300, {0, 2});
+    expect(QuestBook.write('g3-add-subtract', 200, {1}), isFalse);
+    expect(QuestBook.write('g3-add-subtract', 400, {}), isTrue);
+    expect(QuestBook.pages.value['g3-add-subtract']!.done, {0, 1, 2});
+    await QuestBook.restore();
+    expect(QuestBook.pages.value['g3-add-subtract']!.best, 400);
+    const subject = CurriculumSubject(subject: 'mathematics', grades: [
+      CurriculumGrade(grade: 3, name: 'כיתה ג', topics: [
+        CurriculumTopic(title: 'נושא', domain: 'number', subtopics: [Subtopic(id: 'g3-add-subtract', title: 'חיבור', hasQuestions: true)]),
+      ]),
+    ]);
+    await open(tester, MissionsScreen(api: client(), child: _child, world: null, subjects: const [subject], grade: 3, quest: true));
+    expect(find.text(Strings.questTitle), findsOneWidget);
+    expect(key('sky-garage'), findsNothing);
+    final mission = tester.widget<MissionIsland>(key('mission-g3-add-subtract')).mission;
+    expect((mission.been, mission.stars), (true, 3));
+    await tester.tap(key('mission-g3-add-subtract'));
+    await tester.pumpAndSettle();
+    expect(key('quest-intro'), findsOneWidget);
+    expect(asked, ['math:g3-add-subtract']);
+  });
+
+  testWidgets('the door shows a real level that plays by itself', (tester) async {
+    Scene.animate = true;
+    var opened = 0, map = 0;
+    await open(tester, Scaffold(body: SingleChildScrollView(child: QuestDoorCard(onOpen: () => opened++, onMap: () => map++))), size: const Size(360, 740), text: 1.5);
+    await run(tester, 3);
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(key('quest-topics'));
+    await tester.tap(key('quest-open'));
+    await tester.tap(key('quest-topics'));
+    expect((opened, map), (1, 1));
+  });
+
+  test('no word of the adventure hurries or measures the one who thinks', () {
+    for (final text in [Strings.questCardBody, Strings.questFreeze, Strings.questHow, ...Strings.questAsk, ...Strings.questOpened, Strings.questBubble, Strings.questFirst, Strings.questShield]) {
+      expect(text, isNot(matches(RegExp('טעות|לא נכון|הפסד|מהר|זמן|נכשל'))), reason: text);
+    }
+  });
+}

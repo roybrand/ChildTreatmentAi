@@ -62,6 +62,16 @@ Redesign on 2026-10-04, after the founder called the app a mess, with no model c
 - The Hebrew of the questions and solutions was written by Claude and has not been read by a mathematics teacher
 - Not done: real pictures. The faces and symbols are emoji. Drawn or generated artwork for each world is a separate piece of work
 
+## Built on 2027-01-01: Portal Heroes, and questions for every topic
+
+With no model calls. See [PORTAL_HEROES.md](PORTAL_HEROES.md) and the two entries in [DECISIONS.md](DECISIONS.md).
+
+- **Portal Heroes**, an action game in the spirit of Mario, is the first card on the games page: enemies, a chase, a giant with three shields, side quests, a robot to race, music, and six worlds. Six questions in each level open the way. The learner can choose the topic on the map
+- **The 35 sub-topics that had no questions have them now.** All 120 are in practice and in both games
+- Checked: a player made of code finished 60 different levels. A mathematics level and an English level were played to the end in a browser with real key presses, at about 60 frames a second. 530 backend tests and the app's tests pass
+- **Not checked:** with a child, or on a real phone. No teacher has read the new questions. There is no music in the app for phones
+- Next, if wanted: playing online with others. What has to be settled first is in PORTAL_HEROES.md
+
 ## Built on 2027-01-01: Sky Riders, a game for every topic
 
 With no model calls. See [SKY_RIDERS.md](SKY_RIDERS.md) and the entry in [DECISIONS.md](DECISIONS.md).

@@ -340,9 +340,9 @@ public class CurriculumTests
     }
 
     [Fact]
-    public void A_sub_topic_without_questions_and_an_unknown_question_are_not_found()
+    public void Every_sub_topic_has_questions_and_an_unknown_one_is_not_found()
     {
-        Assert.Null(Curriculum.Questions("g9-contradiction-proofs", 5, new Random(1)));
+        Assert.All(Subtopics, s => Assert.Equal(5, Curriculum.Questions(s.Id, 5, new Random(1))!.Count));
         Assert.Null(Curriculum.Questions("no-such-topic", 5, new Random(1)));
         Assert.Null(Curriculum.Check("no-such-topic:1", "1"));
         Assert.Null(Curriculum.Check("garbage", "1"));

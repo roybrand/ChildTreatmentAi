@@ -1,0 +1,53 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
+import '../home/look.dart';
+
+/// What was won in one world: the best score, and which of the side quests were ever done. Nothing is taken back.
+class QuestPage {
+  const QuestPage(this.best, this.done);
+
+  final int best;
+
+  /// For each of the four: blobs, gems, the hidden star, and the race.
+  final Set<int> done;
+}
+
+/// The learner's own records. They are kept on this device only, are never sent, and are compared with no one.
+class QuestBook {
+  const QuestBook._();
+
+  static LookStore store = MemoryLookStore();
+  static final pages = ValueNotifier<Map<String, QuestPage>>(const {});
+
+  static Future<void> restore() async {
+    try {
+      final kept = await store.read();
+      if (kept != null) {
+        pages.value = {
+          for (final e in (jsonDecode(kept) as Map<String, dynamic>).entries)
+            if (e.value case [final int best, ...final done]) e.key: QuestPage(best, done.cast<int>().toSet()),
+        };
+      }
+    } catch (_) {
+      // A device that keeps nothing starts a new book.
+    }
+  }
+
+  /// Returns whether this is a new record. The first time is no record, since there was nothing to beat.
+  static bool write(String topic, int score, Set<int> done) {
+    final before = pages.value[topic];
+    pages.value = {...pages.value, topic: QuestPage(before == null || score > before.best ? score : before.best, {...?before?.done, ...done})};
+    _keep();
+    return before != null && score > before.best;
+  }
+
+  static Future<void> _keep() async {
+    try {
+      await store.write(jsonEncode({for (final e in pages.value.entries) e.key: [e.value.best, ...e.value.done]}));
+    } catch (_) {
+      // The book is still right for this visit.
+    }
+  }
+}

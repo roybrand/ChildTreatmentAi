@@ -2,6 +2,24 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2027-01-01: An action game, fast in the playing and unhurried in the thinking
+
+The founder found that Sky Riders has no real adventure: the questions are the game, and they stop the learner. They asked for missions, enemies, competition and high adrenaline, in the spirit of Mario, with mathematics or English to solve in order to go on, good enough to be chosen over Fortnite, and later for several players online.
+
+**Now:** Portal Heroes, described in [PORTAL_HEROES.md](PORTAL_HEROES.md). A level is a run through a world of enemies to a giant. Six questions open the way in it. Sky Riders stays as the quiet game.
+
+**What this changes:** the games had no points, no hearts and no rivals. This one has all three, for the playing only. **What it does not change:** rule 3 of [SAFETY.md](SAFETY.md). While a question is open the world moves only when the learner moves, the race with the robot stops, a wrong answer costs nothing, and a fast one gains nothing. The time to answer is not measured. The learner competes with a robot, a giant and their own record, never with another child.
+
+**Left out on purpose:** streaks, daily prizes, chance prizes, things to buy, and calling the learner back.
+
+**Online play was not started.** Together against a giant fits the rules as they are. Against each other needs a new decision here first, and so does the question of who may meet whom
+
+## 2027-01-01: Every topic has questions
+
+The 35 sub-topics that had none, mostly word problems, proofs, graphs, circles and solids, now have them, so all 120 sub-topics are in practice and on the map of both games: 92 in mathematics and 28 in English. Each has hints for its usual mistakes and a picture that moves, made by code from the very question. A proof is asked as a choice: the reason, the next step, or the claim that holds. Writing a proof needs a person to read it, so it is not asked.
+
+**Who wrote them:** Claude. Code checks the numbers. No teacher has read the wording or the choice of questions
+
 ## 2027-01-01: One game for every topic, chosen by the learner
 
 The founder saw that the games are mostly about powers, and asked that every subject can be played and seen, English too, in a game children run to the way they run to Fortnite or GTA. The reason was in the design: the studio, the lab and the arena ask only what fits a hand, a glass or a goal, and the topic comes by chance.

@@ -90,10 +90,14 @@ public sealed record Story(string Place, IReadOnlyList<string> Things)
 /// way the mistake would make it, with a hint about that one mistake.</param>
 /// <param name="OfX">The answer is the number before x, so "4x" is as right as "4".</param>
 /// <param name="Of">The numbers the question was made of, for the help in <see cref="HelpBank"/>.</param>
+/// <param name="Picture">What the question is about, when it has to be seen: a graph to read, a point on axes. Its caption
+/// says the same in words, for a learner who listens.</param>
+/// <param name="Try">The picture to move for help, when the question was made together with it.</param>
+/// <param name="Small">The smaller question that goes with <paramref name="Try"/>.</param>
 public sealed record Question(
     Line Ask, Rational Answer, IReadOnlyList<Line> Steps, Visual? Visual = null, IReadOnlyList<Line>? More = null,
     IReadOnlyList<string>? Choices = null, Visual? Game = null, IReadOnlyList<Slip>? Slips = null, bool OfX = false,
-    IReadOnlyList<int>? Of = null);
+    IReadOnlyList<int>? Of = null, Visual? Picture = null, HelpTry? Try = null, HelpSmall? Small = null);
 
 /// <summary>
 /// A known mistake: the wrong answer it leads to, and a hint about that step. The hint points to the step and
@@ -131,7 +135,10 @@ public sealed record Slip(Rational Wrong, string Hint);
 /// on it stops at the lowest place.
 /// triangle: a triangle with base Numbers[0] and height Numbers[1], as half of the rectangle around it.</param>
 /// <param name="Labels">Names for the parts of the picture, when it has named parts: the two sides of a share.</param>
-public sealed record Visual(string Kind, IReadOnlyList<int> Numbers, IReadOnlyList<string>? Labels = null);
+/// <param name="Caption">What the picture shows, in words. With it, the kind is one of the pictures that move, listed at
+/// <see cref="HelpTry"/>: it plays from its first frame to frame <paramref name="At"/>, out of <paramref name="Frames"/>.</param>
+public sealed record Visual(
+    string Kind, IReadOnlyList<int> Numbers, IReadOnlyList<string>? Labels = null, string? Caption = null, int At = 0, int Frames = 1);
 
 /// <summary>
 /// Makes questions for the sub-topics of the curriculum. A question is rebuilt from its generator's
@@ -141,8 +148,8 @@ public static class QuestionBank
 {
     private const string M = "−";
 
-    /// <summary>Every generator: the mathematics ones here, and the English ones in <see cref="EnglishBank"/>.</summary>
-    public static IReadOnlyCollection<string> Generators => [.. Makers.Keys, .. EnglishBank.Makers.Keys];
+    /// <summary>Every generator: the mathematics ones here and in <see cref="TopicQuestions"/>, and the English ones in <see cref="EnglishBank"/>.</summary>
+    public static IReadOnlyCollection<string> Generators => [.. Makers.Keys, .. TopicQuestions.Makers.Keys, .. EnglishBank.Makers.Keys];
 
     /// <param name="story">When given, a question that has a story is told in this world. The numbers, the
     /// answer, and the steps are the same either way, so an answer is checked without knowing the world.</param>
@@ -150,6 +157,8 @@ public static class QuestionBank
     public static Question Make(string generator, int seed, Story? story = null, bool easy = false) =>
         EnglishBank.Makers.TryGetValue(generator, out var english)
             ? english(new Random(seed))
+            : TopicQuestions.Makers.TryGetValue(generator, out var topic)
+            ? topic(easy ? new EasyRandom(seed) : new Random(seed))
             : Makers[generator](easy ? new EasyRandom(seed) : new Random(seed), story);
 
     /// <summary>The generators that also have questions small enough to be acted out with things in the hand.</summary>
@@ -204,7 +213,10 @@ public static class QuestionBank
         "proportion", "percent-of", "percent-change", "mean",
     };
 
-    private static int R(Random r, int from, int to)
+    /// <summary>The question is to be an easy one.</summary>
+    internal static bool IsEasy(Random r) => r is EasyRandom;
+
+    internal static int R(Random r, int from, int to)
     {
         if (r is not EasyRandom)
             return r.Next(from, to + 1);
@@ -214,7 +226,7 @@ public static class QuestionBank
         var low = from < 0 && to > 0 ? 1 : from;
         return r.Next(low, Math.Min(to, low + Math.Max(1, (to - low) / 3)) + 1);
     }
-    private static T Pick<T>(Random r, params T[] options) => options[r.Next(options.Length)];
+    internal static T Pick<T>(Random r, params T[] options) => options[r.Next(options.Length)];
     /// <summary>A number as a term after the first: "+ 5" or "− 5".</summary>
     private static string Plus(int n) => n < 0 ? $"{M} {-n}" : $"+ {n}";
     /// <summary>A number that may be negative, in brackets when it is.</summary>
@@ -229,7 +241,7 @@ public static class QuestionBank
     /// The slips of a question. A slip that would land on the right answer is dropped, and so are two slips
     /// that land on the same wrong answer: a hint is given only when the answer can mean that one mistake.
     /// </summary>
-    private static List<Slip> Slips(Rational answer, params (Rational? Wrong, string Hint)[] slips) =>
+    internal static List<Slip> Slips(Rational answer, params (Rational? Wrong, string Hint)[] slips) =>
         slips
             .Where(s => s.Wrong is { } w && w != answer)
             .Select(s => new Slip(s.Wrong!.Value, s.Hint))
@@ -243,11 +255,11 @@ public static class QuestionBank
         Slips(whole / 2, (whole, same), (2 * whole, "כאן מחפשים חצי, אז מחלקים ב-2 ולא כופלים."));
 
     /// <summary>A fraction, or nothing when its denominator would not be a positive number.</summary>
-    private static Rational? Frac(int numerator, int denominator) =>
+    internal static Rational? Frac(int numerator, int denominator) =>
         denominator > 0 ? new Rational(numerator, denominator) : null;
 
     /// <summary>A whole-number quotient, or nothing when it does not divide.</summary>
-    private static Rational? Whole(int numerator, int denominator) =>
+    internal static Rational? Whole(int numerator, int denominator) =>
         denominator != 0 && numerator % denominator == 0 ? numerator / denominator : null;
 
     private static readonly Dictionary<string, Func<Random, Story?, Question>> Makers = new()

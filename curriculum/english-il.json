@@ -92,7 +92,7 @@
           "title": "פועלי עזר", "title_en": "Modal verbs",
           "subtopics": [
             { "id": "en7-should", "title": "should לעצה", "title_en": "'Should' for advice", "generator": "en-should" },
-            { "id": "en7-reported", "title": "דיווח על מה שמישהו אמר", "title_en": "Reporting what someone has said", "generator": null }
+            { "id": "en7-reported", "title": "דיווח על מה שמישהו אמר", "title_en": "Reporting what someone has said", "generator": "en-reported" }
           ]
         }
       ]
@@ -114,7 +114,7 @@
           "subtopics": [
             { "id": "en8-passive", "title": "סביל בהווה ובעבר", "title_en": "Passive voice, present and past simple", "generator": "en-passive" },
             { "id": "en8-gerund", "title": "Gerund: פועל עם ing כשם עצם", "title_en": "Gerund as subject or object", "generator": "en-gerund" },
-            { "id": "en8-noun-modifiers", "title": "שם עצם שמתאר שם עצם", "title_en": "Nouns as modifiers", "generator": null }
+            { "id": "en8-noun-modifiers", "title": "שם עצם שמתאר שם עצם", "title_en": "Nouns as modifiers", "generator": "en-noun-modifiers" }
           ]
         }
       ]
@@ -135,7 +135,7 @@
           "title": "הרגלים בעבר", "title_en": "Past habits",
           "subtopics": [
             { "id": "en9-used-to", "title": "used to", "title_en": "'Used to' for past habitual states or actions", "generator": "en-used-to" },
-            { "id": "en9-passive-perfect", "title": "סביל ב-Present Perfect", "title_en": "Passive voice, present perfect", "generator": null }
+            { "id": "en9-passive-perfect", "title": "סביל ב-Present Perfect", "title_en": "Passive voice, present perfect", "generator": "en-passive-perfect" }
           ]
         }
       ]

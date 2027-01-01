@@ -7,6 +7,8 @@ import '../api/models.dart';
 import '../home/home_hub.dart';
 import '../home/landscape.dart';
 import '../home/look.dart';
+import '../quest/quest_book.dart';
+import '../quest/quest_screen.dart';
 import '../screens/topic_map.dart' show curriculumDomains;
 import '../strings.dart';
 import '../widgets/crisis_button.dart';
@@ -20,15 +22,22 @@ import 'sky_screen.dart';
 
 /// Somewhere to fly to: one topic, with the sign that stands on its island.
 class Mission {
-  const Mission({required this.topic, required this.title, required this.sign, required this.subject, this.been = false});
+  const Mission({required this.topic, required this.title, required this.sign, required this.subject, this.been = false, this.stars = 0});
 
   final String topic, title, sign, subject;
 
   /// The learner was here before. It says nothing of how it went.
   final bool been;
+
+  /// How many of the side quests of the adventure were ever done here.
+  final int stars;
 }
 
 const _signs = [
+  ('decimals', '0.5'), ('fractions-operations', '½·⅓'), ('signed-line', '−3 < 2'), ('signed-axes', '(x, y)'), ('areas-quadrilaterals', '🔷'), ('areas-circle', '⭕'), ('angles-compare', '📐'), ('angles-parallel', '🛤'),
+  ('functions-graphs', '📈'), ('functions-change', '📈'), ('equations-word', '💬'), ('systems-word', '🐑🐔'), ('triangle-prism', '⛺'), ('prism', '⛺'), ('linear-phenomena', '🔋'), ('inequalit', '<'), ('congruent', '👯'), ('stats-data', '📊'),
+  ('irrational', '√5'), ('cylinder', '🥫'), ('powers-roots', '√√'), ('probability-conditional', '🎲'), ('technique-factor', '(x+2)'), ('technique-fractions', 'x/2'), ('uses-proof', '🎩'), ('kite', '🪁'), ('constructions', '🧭'),
+  ('trapezoid', '🔻'), ('contradiction', '🤔'), ('rhombus', '🔶'), ('reported', 'said'), ('noun-modifiers', 'who'), ('passive-perfect', 'been'),
   ('percent', '%'), ('fraction', '½'), ('power', 'x²'), ('root', '√'), ('quadratic', 'x²'), ('equation', '='), ('system', '{ }'), ('angle', '📐'), ('triangle', '🔺'), ('pythagoras', '🔺'),
   ('isosceles', '🔺'), ('similar', '🔺'), ('midsegment', '🔺'), ('rectangle', '🟦'), ('parallelogram', '🔷'), ('box', '📦'), ('signed', '±'), ('probability', '🎲'), ('mean', '⚖️'), ('stats', '📊'),
   ('ratio', '2:3'), ('proportion', '2:3'), ('scale', '🗺'), ('linear', '↗'), ('functions', 'f(x)'), ('absolute', '|x|'), ('expressions-variables', '3x'), ('expressions-substitute', 'x=2'), ('like-terms', 'x+x'), ('technique', '( )'), ('add-subtract', '+'), ('division', '÷'),
@@ -42,7 +51,10 @@ String signOf(String topic, bool english) => _signs.where((s) => topic.contains(
 /// The map of the sky: every topic of a class that can be played is an island to fly to, in mathematics and in
 /// English. All of them are open, in every class.
 class MissionsScreen extends StatefulWidget {
-  const MissionsScreen({super.key, required this.api, required this.child, required this.world, required this.subjects, required this.grade, this.guide, this.been = const {}});
+  const MissionsScreen({super.key, required this.api, required this.child, required this.world, required this.subjects, required this.grade, this.guide, this.been = const {}, this.quest = false});
+
+  /// The same map leads into the adventure, and not to a flight.
+  final bool quest;
 
   final ApiClient api;
   final Child child;
@@ -64,6 +76,10 @@ class _MissionsScreenState extends State<MissionsScreen> {
   bool _english = false;
   late int _grade = widget.grade;
   late final _been = {...widget.been};
+
+  /// The adventure has its own flags: where the big one was beaten.
+  bool _wasAt(String topic) => widget.quest ? QuestBook.pages.value.containsKey(topic) : _been.contains(topic);
+  int _stars(String topic) => widget.quest ? QuestBook.pages.value[topic]?.done.length ?? 0 : 0;
   int _surprise = 0;
 
   List<(int, String)> get _classes {
@@ -84,19 +100,21 @@ class _MissionsScreenState extends State<MissionsScreen> {
       // The words of the learner's own world come first, and are for every class.
       if (_english)
         for (var circle = 1; circle <= (widget.guide?.openCircle ?? 1); circle++)
-          Mission(topic: 'en-words-$circle', title: Strings.skyWordsMission[circle - 1], sign: widget.guide?.words.where((w) => w.circle == circle).firstOrNull?.emoji ?? 'Aa', subject: 'english', been: _been.contains('en-words-$circle')),
+          Mission(topic: 'en-words-$circle', title: Strings.skyWordsMission[circle - 1], sign: widget.guide?.words.where((w) => w.circle == circle).firstOrNull?.emoji ?? 'Aa', subject: 'english', been: _wasAt('en-words-$circle'), stars: _stars('en-words-$circle')),
       for (final domain in curriculumDomains)
         for (final topic in topics)
           if (topic.domain == domain)
             for (final sub in topic.subtopics)
-              if (sub.hasQuestions) Mission(topic: sub.id, title: sub.title, sign: signOf(sub.id, _english), subject: _english ? 'english' : 'math', been: _been.contains(sub.id)),
+              if (sub.hasQuestions) Mission(topic: sub.id, title: sub.title, sign: signOf(sub.id, _english), subject: _english ? 'english' : 'math', been: _wasAt(sub.id), stars: _stars(sub.id)),
     ];
   }
 
   Future<void> _fly(Mission mission) async {
     Sfx.whoosh();
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => SkyScreen(api: widget.api, child: widget.child, world: widget.world, subject: mission.subject, topic: mission.topic),
+      builder: (_) => widget.quest
+          ? QuestScreen(api: widget.api, child: widget.child, world: widget.world, subject: mission.subject, topic: mission.topic)
+          : SkyScreen(api: widget.api, child: widget.child, world: widget.world, subject: mission.subject, topic: mission.topic),
     ));
     if (mounted) {
       setState(() => _been.add(mission.topic));
@@ -115,7 +133,7 @@ class _MissionsScreenState extends State<MissionsScreen> {
               backgroundColor: Colors.transparent,
               foregroundColor: look.ink,
               scrolledUnderElevation: 0,
-              title: Text(Strings.skyTitle, style: play(24, color: look.ink)),
+              title: Text(widget.quest ? Strings.questTitle : Strings.skyTitle, style: play(24, color: look.ink)),
               actions: const [CrisisButton()],
             ),
             body: Landscape(
@@ -130,7 +148,7 @@ class _MissionsScreenState extends State<MissionsScreen> {
                       key: const ValueKey('sky-missions'),
                       maxWidth: 1080,
                       children: [
-                        Text(Strings.skyMissions, textAlign: TextAlign.center, style: play(30, color: look.ink)),
+                        Text(widget.quest ? Strings.questMapTitle : Strings.skyMissions, textAlign: TextAlign.center, style: play(30, color: look.ink)),
                         const SizedBox(height: 10),
                         Wrap(
                           alignment: WrapAlignment.center,
@@ -156,8 +174,8 @@ class _MissionsScreenState extends State<MissionsScreen> {
                           spacing: 10,
                           runSpacing: 8,
                           children: [
-                            PillButton(key: const ValueKey('sky-garage'), icon: Icons.skateboarding, label: Strings.skyGarage, onTap: () => openGarage(context, clock)),
-                            PillButton(
+                            if (!widget.quest) PillButton(key: const ValueKey('sky-garage'), icon: Icons.skateboarding, label: Strings.skyGarage, onTap: () => openGarage(context, clock)),
+                            if (!widget.quest) PillButton(
                               key: const ValueKey('sky-my-island'),
                               icon: Icons.landscape_outlined,
                               label: Strings.skyIsland,
@@ -314,6 +332,9 @@ class _MissionPainter extends CustomPainter {
       ..color = Colors.white.withValues(alpha: 0.6));
     words.paint(canvas, block.center - Offset(words.width / 2, words.height / 2));
     words.dispose();
+    for (var i = 0; i < mission.stars; i++) {
+      star(canvas, at + Offset((i - (mission.stars - 1) / 2) * r * 0.32, r * 0.14), r * 0.15, Paint()..color = const Color(0xFFFFC53D));
+    }
     if (mission.been) {
       // A flag: somebody flew here.
       final pole = at + Offset(r * 0.5, -r * 0.05);

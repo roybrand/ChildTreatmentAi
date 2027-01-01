@@ -638,6 +638,50 @@ class Strings {
   // Learning by playing, in the studio and in the arena.
   static const playSubjects = ['🔢 חשבון', '🔤 אנגלית'];
   static const playMore = ['🔢 לשחק בחשבון', '🔤 לשחק באנגלית'];
+  // The adventure: run, jump, and hit the answer.
+  static const questTitle = 'גיבורי הפורטל';
+  static const questCardBody = 'לרוץ, לקפוץ, לחלץ את ניצוץ ולנצח את הענק. התשובות הן הכוח שלך, בחשבון ובאנגלית';
+  static const questOpen = 'לשחק!';
+  static const questMap = 'לבחור נושא';
+  static const questMapTitle = 'לאיזה עולם נכנסים?';
+  static const questBosses = ['ענן הרעם', 'דרקון הקוצים', 'תמנון הדיו', 'העין מהחלל', 'מפלצת הקרמל', 'ענק הקרח'];
+  static String questStory(String boss) => '$boss כלא את ניצוץ וגנב את האור של הפורטל. יוצאים להחזיר אותו!';
+  static String questTopic(String topic) => 'הכוח של העולם הזה: $topic';
+  static const questGo = 'יוצאים לדרך!';
+  static const questTeach = 'קודם דוגמה';
+  static const questSide = ['לתפוס 15 בלובים', 'לאסוף 60 יהלומים', 'למצוא את הכוכב החבוי'];
+  static const questRace = 'להגיע אל הענק לפני זיק';
+  static const questFreeze = 'כשעומדים במקום ליד שאלה, גם העולם עומד. אפשר לחשוב בנחת.';
+  static const questKeys = ['חצים: לרוץ\nרווח: לקפוץ', 'רווח פעמיים: גבוה!\nX: כוכב'];
+  static const questTouch = ['החצים: לרוץ\nהכחול: לקפוץ', 'כחול פעמיים: גבוה!\nהזהוב: כוכב'];
+  static const questAsk = ['התשובה בונה את הגשר', 'התשובה פותחת את הכלוב של ניצוץ', 'התשובה נותנת כוח-על', 'התשובה שוברת את המגן של הענק'];
+  static const questHow = 'קפיצה כפולה לתוך התשובה, או נגיעה בה';
+  static const questHowStill = 'נוגעים בתשובה';
+  static const questWaits = '⏸ העולם מחכה לך';
+  static const questOpened = ['הגשר נבנה! 🌉', 'ניצוץ חופשי, ועוזר לך! ✨', 'כוח-על! ⚡'];
+  static const questChase = 'הענק בא! לרוץ! 💨';
+  static const questFirst = 'מקום ראשון! זיק עוד בדרך';
+  static const questBoss = 'הנה הענק! 🛡';
+  static const questStruck = 'המגן נשבר! עכשיו לתקוף! 💥';
+  static const questShield = 'יש לו עוד מגן! 🛡';
+  static const questBubble = 'בועה הצילה אותך. ממשיכים מכאן 🫧';
+  static const questStar = 'הכוכב החבוי! ⭐';
+  static const questWin = 'ניצחון! 🎉';
+  static const questWon = 'האור חזר לפורטל!';
+  static String questScore(int score) => '$score נקודות';
+  static const questRecord = 'שיא חדש!';
+  static const questNext = 'לעולם הבא';
+  static const questAgain = 'עוד סיבוב כאן';
+  static const questDoor = 'חזרה';
+  static const questPaused = 'הפסקה';
+  static const questResume = 'להמשיך';
+  static const questRetry = 'הפורטל לא נפתח הפעם. מנסים שוב?';
+  static const questLeft = 'שמאלה';
+  static const questRight = 'ימינה';
+  static const questJump = 'לקפוץ';
+  static const questFire = 'לירות כוכב';
+  static String questHearts(int n) => 'לבבות: $n';
+
   // The flight in the sky.
   static const skyTitle = 'רוכבי הרקיע';
   static const skyCardBody = 'לעוף על לוח, לפרוץ שערים לעולמות חדשים, ולבנות אי משלך בשמיים. בחשבון ובאנגלית, בכל נושא';

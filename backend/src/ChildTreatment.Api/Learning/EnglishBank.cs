@@ -209,6 +209,22 @@ public static class EnglishBank
                 return Gap(r, $"{situation} You ___ {advice}.", right ? "should" : "shouldn't", ["should", "shouldn't"],
                     "should לעצה לעשות משהו. shouldn't לעצה לא לעשות. אחרי שתיהן הפועל בצורת הבסיס.");
             },
+            ["en-reported"] = r =>
+            {
+                // What someone says about themselves, told by someone else: I becomes he or she, and the verb changes with it.
+                var (who, he, his, him) = Pick(r, ("Dana", "she", "her", "hers"), ("Tom", "he", "his", "him"), ("My brother", "he", "his", "him"), ("My sister", "she", "her", "hers"));
+                var verb = Pick(r, Verbs);
+                var thing = Pick(r, "bag", "room", "dog", "book", "bike");
+                var feeling = Pick(r, "tired", "happy", "ready", "at home", "hungry");
+                var (said, sentence, right, options) = r.Next(3) switch
+                {
+                    0 => ($"I am {feeling}.", $"{who} says that {he} ___ {feeling}.", "is", new[] { "is", "am", "are" }),
+                    1 => ($"I {verb.Base} {verb.After} every day.", $"{who} says that {he} ___ {verb.After} every day.", verb.S, new[] { verb.S, verb.Base, verb.Ing }),
+                    _ => ($"I like my {thing}.", $"{who} says that {he} likes ___ {thing}.", his, new[] { his, "my", him }),
+                };
+                return Gap(r, sentence, right, options,
+                    "כשמספרים מה מישהו אמר, I הופך ל-he או ל-she, ו-my הופך ל-his או ל-her. גם הפועל משתנה בהתאם.", $"\u2066{who}: \"{said}\"\u2069");
+            },
             ["en-adverbs"] = r =>
             {
                 var (sentence, adjective, adverb) = Pick(r, ("She sings", "beautiful", "beautifully"), ("He runs", "quick", "quickly"),
@@ -251,6 +267,21 @@ public static class EnglishBank
                     "אחרי פעלים כמו enjoy, finish, keep, stop ו-don't mind הפועל בא עם ing. הצורה הזאת נקראת Gerund, והיא מתנהגת כמו שם עצם.");
             },
 
+            ["en-noun-modifiers"] = r =>
+            {
+                // The first noun says what kind, and it stays in the singular.
+                var (about, kind, kinds, noun) = Pick(r,
+                    ("A shop that sells shoes", "shoe", "shoes", "shop"), ("A shop that sells toys", "toy", "toys", "shop"),
+                    ("Juice made from apples", "apple", "apples", "juice"), ("Soup made from tomatoes", "tomato", "tomatoes", "soup"),
+                    ("A player of tennis", "tennis", "tennises", "player"), ("A teacher of music", "music", "musics", "teacher"),
+                    ("A key that opens a car", "car", "cars", "key"), ("A garden full of flowers", "flower", "flowers", "garden"),
+                    ("A box for pencils", "pencil", "pencils", "box"), ("A cake made with carrots", "carrot", "carrots", "cake"),
+                    ("A bag for school", "school", "schools", "bag"), ("A story about animals", "animal", "animals", "story"));
+                var a = noun is "juice" or "soup" ? "" : "aeiou".Contains(kind[0]) ? "an " : "a ";
+                return Gap(r, $"{about} is {a}___.", $"{kind} {noun}", [$"{kind} {noun}", $"{kinds} {noun}", $"{noun} {kind}"],
+                    "כששם עצם אחד מתאר שם עצם אחר, הוא בא לפניו, כמו תואר, ונשאר ביחיד. המילה האחרונה אומרת מה זה הדבר עצמו.");
+            },
+
             // ---- Grade 9 ----
             ["en-first-conditional"] = r =>
             {
@@ -273,6 +304,14 @@ public static class EnglishBank
                 return Gap(r, $"{start} ___ {verb.Base} {verb.After} {often}.", "used to", ["used to", "use to", "am used"],
                     "used to ואחריו פועל בצורת הבסיס: משהו שהיה קורה בקביעות בעבר, והיום כבר לא.");
             },
+            ["en-passive-perfect"] = r =>
+            {
+                var (thing, verb) = Pick(r, Passives);
+                var when = Pick(r, "twice this week", "many times", "three times this month", "once this year");
+                return Gap(r, $"{thing} ___ {when}.", $"has been {verb.Participle}",
+                    [$"has been {verb.Participle}", $"has {verb.Participle}", $"has been {verb.Ing}"],
+                    "הנושא לא עושה את הפעולה, היא נעשית בו, והתוצאה קשורה לעכשיו: has been ואחריו הצורה השלישית של הפועל.");
+            },
             ["en-second-conditional"] = r =>
             {
                 var verb = Pick(r, Verbs);
@@ -294,13 +333,13 @@ public static class EnglishBank
 
     /// <summary>
     /// A sentence with a gap and the words to choose from, in a random order. The answer is the place of
-    /// the right word among the choices, so it is checked the same way as a number.
+    /// the right word among the choices, so it is checked the same way as a number. A lead is read before the sentence.
     /// </summary>
-    private static Question Gap(Random r, string sentence, string right, string[] options, string rule)
+    private static Question Gap(Random r, string sentence, string right, string[] options, string rule, string? lead = null)
     {
         var choices = options.Distinct().OrderBy(_ => r.Next()).ToList();
         return new Question(
-            new Line(Choose, sentence),
+            new Line(lead is null ? Choose : $"{Choose}\n{lead}", sentence),
             choices.IndexOf(right),
             [new Line(rule), new Line("המשפט המלא:", sentence.Replace("___", right))],
             Choices: choices);

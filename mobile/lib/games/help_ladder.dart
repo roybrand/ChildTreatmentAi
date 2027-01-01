@@ -10,7 +10,10 @@ import '../widgets/reading_text.dart';
 import '../widgets/sfx.dart';
 import '../widgets/speaker.dart';
 import '../widgets/supports.dart';
+import '../widgets/visuals.dart';
 import 'help_pictures.dart';
+
+final _hebrew = RegExp('[א-ת]');
 
 /// How the learner left the help.
 enum HelpEnd {
@@ -582,7 +585,7 @@ class _Options extends StatelessWidget {
                 disabledBackgroundColor: right == i ? Theme.of(context).colorScheme.primaryContainer : null,
                 disabledForegroundColor: right == i ? Theme.of(context).colorScheme.onPrimaryContainer : null,
               ),
-              child: Text(option.replaceAll('-', '−'), textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              child: Text(_hebrew.hasMatch(option) ? option : option.replaceAll('-', '−'), textDirection: _hebrew.hasMatch(option) ? TextDirection.rtl : TextDirection.ltr, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             ),
         ],
       );
@@ -706,6 +709,7 @@ class _SimilarQuestionState extends State<_SimilarQuestion> {
         Text(Strings.helpSimilarWhy, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
         const SizedBox(height: 6),
         ReadingText(question.ask.text, textAlign: TextAlign.center, style: theme.textTheme.titleMedium?.copyWith(height: 1.4)),
+        if (question.picture case final picture?) Center(child: QuestionPicture(picture)),
         if (question.ask.math case final math?) _Math(math),
         const SizedBox(height: 10),
         _Options(options: question.choices.isNotEmpty ? question.choices : question.options, gone: _gone, right: _right, onChosen: _busy ? null : _choose),

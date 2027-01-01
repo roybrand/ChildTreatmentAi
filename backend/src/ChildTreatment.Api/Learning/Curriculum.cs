@@ -25,9 +25,10 @@ public sealed record CurriculumFile(string Subject, string Country, CurriculumSo
 /// <param name="Story">True when the question is told as a situation in the learner's world. Only then does the
 /// person of the world who asks it say who they are: a shop role asking a bare equation would be beside the point.</param>
 /// <param name="Method">The steps of the method, with no numbers, to tick while working. Null for one-step questions.</param>
+/// <param name="Picture">What the question is about, when it has to be seen, such as a graph to read.</param>
 public sealed record PracticeQuestion(
     string Id, string Text, string? Math, IReadOnlyList<string>? Choices = null, Visual? Game = null, bool Story = false,
-    IReadOnlyList<string>? Options = null, IReadOnlyList<string>? Method = null);
+    IReadOnlyList<string>? Options = null, IReadOnlyList<string>? Method = null, Visual? Picture = null);
 
 /// <param name="Hint">When the answer is one a known mistake leads to, a hint about that mistake. Never a mark.</param>
 public sealed record PracticeCheck(
@@ -93,7 +94,7 @@ public sealed class Curriculum
             var seed = random.Next();
             var question = QuestionBank.Make(subtopic.Generator, seed, story, easy);
             // An easy question says so in its id, so it is rebuilt as an easy one when its answer is checked.
-            if (seen.Add(question.Ask.Text + question.Ask.Math))
+            if (seen.Add(SameAs(question)))
                 questions.Add(Handed(subtopicId, subtopic.Generator, seed, easy, question, Told(subtopic, story)));
         }
         return questions;
@@ -118,10 +119,14 @@ public sealed class Curriculum
         return (Handed(subtopicId, subtopic.Generator, seed, easy, question, Told(subtopic, story)), question);
     }
 
+    /// <summary>What tells one question from another. Some are asked in the same words, and differ in their answers or their picture.</summary>
+    internal static string SameAs(Question question) =>
+        question.Ask.Text + question.Ask.Math + string.Join('|', (question.Choices ?? []).Order(StringComparer.Ordinal)) + string.Join(',', question.Picture?.Numbers ?? []);
+
     // An easy question says so in its id, so it is rebuilt as an easy one when its answer is checked.
     private static PracticeQuestion Handed(string subtopicId, string generator, int seed, bool easy, Question question, bool story) =>
         new($"{subtopicId}:{seed}{(easy ? ":e" : "")}", question.Ask.Text, question.Ask.Math, question.Choices, question.Game, story,
-            question.Choices is null ? AnswerOptions.Around(question.Answer, seed) : null, MethodBank.For(generator));
+            question.Choices is null ? AnswerOptions.Around(question.Answer, seed) : null, MethodBank.For(generator), question.Picture);
 
     private static bool Told(Subtopic subtopic, Story? story) =>
         story is not null && QuestionBank.WithStory.Contains(subtopic.Generator!);

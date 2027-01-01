@@ -6,5 +6,7 @@ class SfxPlayer {
 
   static void crowd(double volume, double seconds) {}
 
+  static void tune(List<(double, double, double, String, double)> notes) {}
+
   static void buzz({bool strong = false}) {}
 }

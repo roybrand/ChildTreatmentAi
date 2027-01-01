@@ -434,7 +434,11 @@ class PracticeQuestion {
     this.story = false,
     this.options = const [],
     this.method = const [],
+    this.picture,
   });
+
+  /// What has to be seen to answer, such as a graph. Its caption says the same in words.
+  final SolutionVisual? picture;
 
   /// The steps of the method, with no numbers of the question, to tick while working. Empty for one step.
   final List<String> method;
@@ -463,6 +467,7 @@ class PracticeQuestion {
         story: json['story'] as bool? ?? false,
         options: ((json['options'] as List<dynamic>?) ?? const []).cast<String>(),
         method: ((json['method'] as List<dynamic>?) ?? const []).cast<String>(),
+        picture: _visual(json['picture']),
       );
 }
 
@@ -797,7 +802,12 @@ class PracticeCheck {
 
 /// What a picture of a solution shows, as numbers worked out by the server. The app only draws them.
 class SolutionVisual {
-  const SolutionVisual({required this.kind, required this.numbers, this.labels = const []});
+  const SolutionVisual({required this.kind, required this.numbers, this.labels = const [], this.caption, this.at = 0, this.frames = 1});
+
+  /// With a caption it is a picture of the help: it moves from its first place to [at], out of [frames] places.
+  final String? caption;
+  final int at;
+  final int frames;
 
   /// Names for the parts of the picture, when it has named parts: the two sides of a share.
   final List<String> labels;
@@ -811,6 +821,9 @@ class SolutionVisual {
         kind: json['kind'] as String,
         numbers: (json['numbers'] as List<dynamic>).cast<int>(),
         labels: ((json['labels'] as List<dynamic>?) ?? const []).cast<String>(),
+        caption: json['caption'] as String?,
+        at: json['at'] as int? ?? 0,
+        frames: json['frames'] as int? ?? 1,
       );
 }
 
@@ -861,7 +874,10 @@ SolutionVisual? _visual(Object? json) => json == null ? null : SolutionVisual.fr
 
 /// One thing to work out by playing. Everything in it was made and checked by the server.
 class PlayRound {
-  const PlayRound({required this.text, this.math, this.answers = const [], required this.steps, this.visual, this.targets = const [], this.pours = const [], this.most, this.hint, this.helpId, this.words});
+  const PlayRound({required this.text, this.math, this.answers = const [], required this.steps, this.visual, this.targets = const [], this.pours = const [], this.most, this.hint, this.helpId, this.words, this.picture});
+
+  /// What has to be seen to answer.
+  final SolutionVisual? picture;
 
   final String text;
   final String? math;
@@ -895,6 +911,7 @@ class PlayRound {
         hint: json['hint'] as String?,
         helpId: json['helpId'] as String?,
         words: (json['words'] as List<dynamic>?)?.cast<String>(),
+        picture: _visual(json['picture']),
       );
 }
 
@@ -914,7 +931,9 @@ class IslandPiece {
 
 /// What is shown before the playing starts: a worked example, or the words that will be used.
 class PlayTeach {
-  const PlayTeach({required this.text, this.math, required this.steps, this.visual, this.words = false, this.answer, this.helpId});
+  const PlayTeach({required this.text, this.math, required this.steps, this.visual, this.words = false, this.answer, this.helpId, this.picture});
+
+  final SolutionVisual? picture;
 
   final String text;
   final String? math;
@@ -934,6 +953,7 @@ class PlayTeach {
         words: json['words'] as bool? ?? false,
         answer: json['answer'] as String?,
         helpId: json['helpId'] as String?,
+        picture: _visual(json['picture']),
       );
 }
 

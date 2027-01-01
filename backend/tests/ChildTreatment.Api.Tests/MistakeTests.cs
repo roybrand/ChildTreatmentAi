@@ -14,6 +14,7 @@ public class MistakeTests
         "percent-of", "rectangle-area", "triangle-area", "square-of-sum", "equivalent-fraction",
         "box-surface", "parabola-vertex", "power-rule", "negative-exponent", "two-events", "quadratic-root",
         "parallelogram-angle", "midsegment", "median-to-hypotenuse",
+        .. TopicQuestions.Makers.Keys,
     ];
 
     public static TheoryData<string> Generators() => new(WithSlips);

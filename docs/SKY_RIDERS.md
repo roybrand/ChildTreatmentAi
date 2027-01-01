@@ -20,7 +20,7 @@ The one game that holds every topic. Built on 2027-01-01. The studio, the lab an
 | 5 | Gates | Gates |
 | 6 | Gates | A sentence |
 
-The rounds on the words of the learner's world have gates only. All 60 mathematics topics that have questions have a picture to move. It is the same picture as in "עדיין לא הבנתי", made by code from the very question.
+The rounds on the words of the learner's world have gates only. All 92 mathematics topics have a picture to move. It is the same picture as in "עדיין לא הבנתי", made by code from the very question.
 
 A word that does not come next shakes its head, and the one that does is lit. In English the sentence is read aloud once it is whole.
 
@@ -45,5 +45,5 @@ Games such as Fortnite bring children back with a world to move in, things that 
 
 ## Not yet
 
-- Sub-topics that have no questions of their own are not on the map: mostly word problems, proofs, graphs, circles, prisms and cylinders. Each needs its questions written first
+- Proofs are asked by choosing the reason, the next step or the right claim. The learner does not write a proof
 - It has not been tried with a child. Whether the speed between questions pulls a learner away from the question, or back to it, is the first thing to watch

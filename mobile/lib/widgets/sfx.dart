@@ -80,6 +80,63 @@ class Sfx {
   /// The camera.
   static void shutter() => _play([(2400, 0.02), (900, 0.05), (1047, 0.12), (1568, 0.3)], volume: 0.12, buzz: true);
 
+  /// Off the ground, and off the air.
+  static void jump() => _play([(330, 0.05), (494, 0.06), (659, 0.07)], volume: 0.09, wave: 'triangle');
+  static void leap() => _play([(494, 0.05), (740, 0.06), (988, 0.08)], volume: 0.09, wave: 'triangle');
+
+  /// A star is sent.
+  static void zap() => _play([(1400, 0.03), (880, 0.04), (520, 0.05)], volume: 0.05, wave: 'square');
+
+  /// Somebody was caught: the more in a row, the higher.
+  static void caught(int inRow) => _play([(440 * (1 + 0.12 * (inRow > 10 ? 10 : inRow)), 0.05), (880 * (1 + 0.12 * (inRow > 10 ? 10 : inRow)), 0.1)], volume: 0.11, wave: 'square', buzz: true);
+
+  /// The hero was touched: a soft fall, and up again.
+  static void oof() => _play([(392, 0.07), (294, 0.1), (440, 0.08)], volume: 0.1, wave: 'triangle', buzz: true);
+
+  /// Something heavy came down.
+  static void slam() => _play([(140, 0.06), (70, 0.2)], volume: 0.28, wave: 'triangle', strong: true);
+
+  /// How long the piece of music of [music] is, in seconds.
+  static double bar(MusicMood mood) => 16 * _eighth(mood);
+  static double _eighth(MusicMood mood) => switch (mood) { MusicMood.run => 0.2, MusicMood.rush => 0.165, MusicMood.think => 0.3 };
+
+  /// Two bars of the music of the adventure, made on the spot. While the world waits, only its quiet part is heard.
+  static void music(int part, MusicMood mood) {
+    if (muted) {
+      return;
+    }
+    final e = _eighth(mood);
+    // Four chords that go around: the root of each, and its tune.
+    const roots = [110.0, 87.31, 130.81, 98.0];
+    const third = [1.2, 1.25, 1.25, 1.25];
+    final notes = <(double, double, double, String, double)>[];
+    for (var half = 0; half < 2; half++) {
+      final c = (part * 2 + half) % 4, root = roots[c];
+      final chord = [root * 4, root * 4 * third[c], root * 6, root * 8];
+      for (var i = 0; i < 8; i++) {
+        final at = (half * 8 + i) * e;
+        if (mood == MusicMood.think) {
+          if (i % 2 == 0) {
+            notes.add((at, chord[const [0, 1, 2, 1][i ~/ 2]], e * 2.4, 'sine', 0.022));
+          }
+          continue;
+        }
+        notes.add((at, root * (i.isOdd ? 2 : 1), e * 0.85, 'triangle', 0.075));
+        final tune = const [[0, 2, 3, 2, 1, 2, 0, -1], [3, -1, 2, 1, 2, -1, 1, 0], [0, 1, 2, 3, 2, 3, 1, 2]][(part ~/ 2 + half) % 3][i];
+        if (tune >= 0) {
+          notes.add((at, chord[tune], e * 0.7, 'square', mood == MusicMood.rush ? 0.02 : 0.016));
+        }
+        if (i % 4 == 0 || (mood == MusicMood.rush && i.isEven)) {
+          notes.add((at, 150, 0.13, 'drum', 0.16));
+        }
+        if (i % 4 == 2) {
+          notes.add((at, 1900, 0.04, 'square', 0.012));
+        }
+      }
+    }
+    SfxPlayer.tune(notes);
+  }
+
   static void _play(
     List<(double, double)> notes, {
     double volume = 0.18,
@@ -96,3 +153,6 @@ class Sfx {
     }
   }
 }
+
+/// What the music goes with: the road, something that runs after the hero, or a quiet moment to think.
+enum MusicMood { run, rush, think }

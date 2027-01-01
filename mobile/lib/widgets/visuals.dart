@@ -22,6 +22,9 @@ class SolutionPicture extends StatelessWidget {
 
   Widget _picture() {
     final n = visual.numbers;
+    if (visual.caption case final caption?) {
+      return _Moving(kind: visual.kind, numbers: n, labels: visual.labels, goal: visual.at, frames: visual.frames, caption: caption);
+    }
     return switch (visual.kind) {
       'shelves' when n.length == 3 => _Shelves(
           first: n[0],
@@ -55,6 +58,42 @@ class SolutionPicture extends StatelessWidget {
       // A picture this version of the app does not know how to draw is left out.
       _ => const SizedBox.shrink(),
     };
+  }
+}
+
+/// What has to be seen to answer a question. It stands still, and a screen reader says it in words.
+class QuestionPicture extends StatelessWidget {
+  const QuestionPicture(this.picture, {super.key, this.height = 220, this.plate = false});
+
+  final SolutionVisual picture;
+  final double height;
+
+  /// On a light plate, over a dark game.
+  final bool plate;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = HelpColors.of(theme);
+    final move = HelpTry(
+        kind: picture.kind, numbers: picture.numbers, labels: picture.labels, task: '', found: '', start: 0, goal: 0, frames: List.filled(picture.frames, const HelpFrame(say: '')));
+    final drawing = SizedBox(
+      width: math.min(320, height * 1.45),
+      height: height,
+      child: CustomPaint(painter: HelpPainter(move, picture.at.toDouble(), plate ? HelpColors(main: colors.main, second: colors.second, ink: const Color(0xFF2A2140), soft: const Color(0xFFB9B3CC)) : colors, DefaultTextStyle.of(context).style)),
+    );
+    return Semantics(
+      image: true,
+      label: picture.caption,
+      excludeSemantics: true,
+      child: plate
+          ? Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: const Color(0xFFFDFBFF), borderRadius: BorderRadius.circular(18)),
+              child: drawing,
+            )
+          : drawing,
+    );
   }
 }
 
@@ -103,7 +142,7 @@ double _arrived(double t, int index, int count) {
 
 /// A picture of the help, moving once by itself from its first frame to [goal], where it stays.
 class _Moving extends StatelessWidget {
-  const _Moving({required this.kind, required this.numbers, required this.goal, required this.caption});
+  const _Moving({required this.kind, required this.numbers, required this.goal, required this.caption, this.labels = const [], this.frames});
 
   /// A parabola, and a point that slides down it and stops at the lowest place.
   factory _Moving.graph(List<int> n) {
@@ -115,12 +154,14 @@ class _Moving extends StatelessWidget {
   final String kind;
   final List<int> numbers;
   final int goal;
+  final List<String> labels;
+  final int? frames;
   final String caption;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final move = HelpTry(kind: kind, numbers: numbers, task: '', found: '', start: 0, goal: goal, frames: List.filled(goal + 1, const HelpFrame(say: '')));
+    final move = HelpTry(kind: kind, numbers: numbers, labels: labels, task: '', found: '', start: 0, goal: goal, frames: List.filled(frames ?? goal + 1, const HelpFrame(say: '')));
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [

@@ -37,24 +37,25 @@ public static class HelpBank
 {
     private const string M = "−";
 
-    public static IReadOnlyCollection<string> Generators => Makers.Keys;
+    public static IReadOnlyCollection<string> Generators => [.. Makers.Keys, .. TopicQuestions.Makers.Keys];
 
     /// <returns>Nulls when the question did not say which numbers it was made of.</returns>
     public static (HelpTry? Try, HelpSmall? Small) For(string generator, Question question) =>
+        question.Try is not null ? (question.Try, question.Small) :
         question.Of is { } n && Makers.TryGetValue(generator, out var make) ? make(n) : (null, null);
 
     // ---- Writing ----
 
-    private static string N(int n) => n < 0 ? $"({M}{-n})" : $"{n}";
-    private static string Bare(int n) => n < 0 ? $"{M}{-n}" : $"{n}";
-    private static string Plus(int n) => n < 0 ? $"{M} {-n}" : $"+ {n}";
-    private static string Sup(int n) => string.Concat($"{n}".Select(c => c == '-' ? '⁻' : "⁰¹²³⁴⁵⁶⁷⁸⁹"[c - '0']));
+    internal static string N(int n) => n < 0 ? $"({M}{-n})" : $"{n}";
+    internal static string Bare(int n) => n < 0 ? $"{M}{-n}" : $"{n}";
+    internal static string Plus(int n) => n < 0 ? $"{M} {-n}" : $"+ {n}";
+    internal static string Sup(int n) => string.Concat($"{n}".Select(c => c == '-' ? '⁻' : "⁰¹²³⁴⁵⁶⁷⁸⁹"[c - '0']));
     /// <summary>Mathematics inside a Hebrew sentence, kept in its own order and on one line.</summary>
-    private static string L(string math) => $"\u2066{math.Replace(' ', '\u00A0')}\u2069";
+    internal static string L(string math) => $"\u2066{math.Replace(' ', '\u00A0')}\u2069";
     private static int Pow(int a, int n) => (int)System.Math.Pow(a, n);
-    private static IEnumerable<int> To(int from, int to) => Enumerable.Range(from, to - from + 1);
+    internal static IEnumerable<int> To(int from, int to) => Enumerable.Range(from, to - from + 1);
 
-    private static HelpTry T(
+    internal static HelpTry T(
         string kind, int[] numbers, string task, string found, int goal, IEnumerable<HelpFrame> frames, string[]? labels = null, int? start = null)
     {
         List<HelpFrame> all = [.. frames];
@@ -62,13 +63,13 @@ public static class HelpBank
     }
 
     /// <summary>Pictures that are uncovered one stage after another. The last stage is the goal.</summary>
-    private static HelpTry Stages(string kind, int[] numbers, string task, string found, HelpFrame[] frames, string[]? labels = null) =>
+    internal static HelpTry Stages(string kind, int[] numbers, string task, string found, HelpFrame[] frames, string[]? labels = null) =>
         T(kind, numbers, task, found, frames.Length - 1, frames, labels);
 
-    private static HelpSmall S(string text, string? math, Rational answer, string why, string? whyMath) =>
+    internal static HelpSmall S(string text, string? math, Rational answer, string why, string? whyMath) =>
         new(text, math, answer.ToString(), AnswerOptions.Around(answer, text.Length + (int)answer.Numerator), new Line(why, whyMath));
 
-    private static HelpSmall S(string text, string? math, string answer, string[] options, string why, string? whyMath) =>
+    internal static HelpSmall S(string text, string? math, string answer, string[] options, string why, string? whyMath) =>
         new(text, math, answer, options, new Line(why, whyMath));
 
     /// <summary>Which number was it multiplied by?</summary>
@@ -79,7 +80,7 @@ public static class HelpBank
         ? S("קו באורך 12 ס\"מ, ונקודה בדיוק באמצע שלו. כמה ס\"מ יש מהנקודה עד הקצה?", null, 6, "האמצע מחלק לשני חלקים שווים.", "12 : 2 = 6")
         : S("קו באורך 10 ס\"מ, ונקודה בדיוק באמצע שלו. כמה ס\"מ יש מהנקודה עד הקצה?", null, 5, "האמצע מחלק לשני חלקים שווים.", "10 : 2 = 5");
 
-    private static IEnumerable<HelpFrame> Scales(int most, Func<int, int> left, Func<int, int> right, Func<int, string> math) =>
+    internal static IEnumerable<HelpFrame> Scales(int most, Func<int, int> left, Func<int, int> right, Func<int, string> math) =>
         To(0, most).Select(i => new HelpFrame(math(i),
             left(i) == right(i) ? "שני הצדדים שווים." : left(i) < right(i) ? "צד שמאל עוד קל מדי." : "צד שמאל כבר כבד מדי.", left(i), right(i)));
 
@@ -561,7 +562,7 @@ public static class HelpBank
         T("grid", [across], task, found, rows, To(0, most).Select(i => new HelpFrame($"{across}·{i} = {across * i}", $"שורות: {i}.")));
 
     /// <summary>A line that turns until one angle is as in the question; the other angle is what is asked for.</summary>
-    private static HelpTry Turn(string kind, int angle, string other, string why)
+    internal static HelpTry Turn(string kind, int angle, string other, string why)
     {
         List<int> at = [.. To(1, 17).Select(i => 10 * i).Append(angle).Distinct().Order()];
         return T(kind, [.. at], $"סובבו עד שהזווית הצבועה תהיה {angle}°.", $"{why} {other} היא {180 - angle}°.", at.IndexOf(angle),

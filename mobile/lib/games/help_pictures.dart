@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../api/models.dart';
 
+part 'topic_pictures.dart';
+
 /// The colours of a help picture.
 class HelpColors {
   const HelpColors({required this.main, required this.second, required this.ink, required this.soft});
@@ -157,6 +159,8 @@ class HelpPainter extends CustomPainter {
         _groups();
       case 'two-fractions':
         _twoFractions();
+      default:
+        drawTopic();
     }
   }
 
@@ -830,6 +834,18 @@ final Map<String, HelpTry> wordPictures = {
   'קודקוד': _still('graph', [1, 9, 4, 1, 0, 1, 4, 9], 3, frames: 7),
   'שיעור ה-x': _still('graph', [1, 1, 3, 5, 7, 9], 3),
   'שיפוע': _still('graph', [0, 1, 4, 7, 10], 2, frames: 4),
+  'רדיוס': _still('circle-slices', [5], 0, frames: 3),
+  'π': _still('roll', [5], 4),
+  'טרפז': _still('two-trapezoids', [8, 4, 4], 0, frames: 3),
+  'מעוין': _still('rhombus', [6, 10], 0, frames: 3),
+  'דלתון': _still('kite', [90, 50], 0, frames: 3),
+  'מנסרה': _still('prism', [3, 4, 5], 2, frames: 3),
+  'גליל': _still('cylinder', [3, 5], 2, frames: 3),
+  'מעטפת': _still('unroll', [3, 5], 1, frames: 3),
+  'חופפים': _still('congruent', [0], 0, frames: 3),
+  'מקבילים': _still('parallel', [60, 0], 1, frames: 2),
+  'חוצה זווית': _still('bisect', [60], 3, frames: 4),
+  'אנך אמצעי': _still('compass', [10], 3, frames: 4, labels: ['A', 'B']),
   'פונקציה': _still('machine', [], 0, filled: const [HelpFrame(say: '', left: 3, right: 6)]),
   'f(x)': _still('machine', [], 0, filled: const [HelpFrame(say: '', left: 5, right: 7)]),
   'מקבילית': _still('parallelogram', [65], 0, frames: 1),

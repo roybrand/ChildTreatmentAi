@@ -1,0 +1,1123 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+
+import '../api/api_client.dart';
+import '../api/models.dart';
+import '../games/play_learning.dart';
+import '../home/look.dart';
+import '../strings.dart';
+import '../widgets/calm_break.dart';
+import '../widgets/crisis_button.dart';
+import '../widgets/read_aloud_button.dart';
+import '../widgets/scene.dart';
+import '../widgets/sfx.dart';
+import '../widgets/speaker.dart';
+import '../widgets/studio_parts.dart';
+import '../widgets/visuals.dart';
+import 'level.dart';
+import 'quest_book.dart';
+import 'quest_painter.dart';
+import 'world.dart';
+
+/// An adventure over one topic. The game never stops for a question: the answers hang over the road, and hitting the
+/// right one builds the bridge, frees a friend, and breaks the shield of the big one at the end.
+class QuestScreen extends StatefulWidget {
+  const QuestScreen({super.key, required this.api, required this.child, required this.world, this.subject = 'math', this.topic, this.seed, this.onMap});
+
+  final ApiClient api;
+  final Child child;
+  final LessonWorld? world;
+  final String subject;
+
+  /// The sub-topic that was chosen. Without one, the server chooses what is next for this learner.
+  final String? topic;
+
+  /// The level, for tests.
+  final int? seed;
+
+  /// The map of topics, when it is not where the learner came from.
+  final VoidCallback? onMap;
+
+  @override
+  State<QuestScreen> createState() => _QuestScreenState();
+}
+
+class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  late final _play = PlayLearning(widget.api, widget.child.id, 'sky')..addListener(_changed);
+  late final Ticker _ticker = createTicker(_tick);
+  final _focus = FocusNode();
+  final _pad = Pad();
+  final _keys = <LogicalKeyboardKey>{};
+  final _fingers = <String>{};
+  final _camera = Camera();
+  final _hud = ValueNotifier(0);
+
+  Duration _last = Duration.zero;
+  bool _moves = false;
+  late World _game;
+  late LookKind _place;
+  int _worlds = 0;
+
+  /// On the road, and not on a card before or after it.
+  bool _on = false;
+  bool _paused = false;
+  bool _touch = defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+  bool _wantsMore = false;
+
+  /// What was just found, written out whole.
+  MathLine? _told;
+  double _toldFor = 0;
+  String? _shout;
+  double _shoutFor = 0;
+  int _tune = 0, _bar = 0;
+  double _music = 0;
+  Set<int>? _won;
+  bool _record = false;
+
+  @visibleForTesting
+  World get game => _game;
+  @visibleForTesting
+  Pad get pad => _pad;
+
+  /// The answer that is right now, for the test player.
+  @visibleForTesting
+  int? Function() get round => () => _play.solved ? null : _play.round?.answers.indexWhere((a) => a.right);
+
+  static const _bossAt = [LookKind.world, LookKind.meadow, LookKind.sea, LookKind.space, LookKind.candy, LookKind.snow];
+  String get _bossName => Strings.questBosses[_bossAt.indexOf(_place)];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _newGame();
+    _play.load(subject: widget.subject, topic: widget.topic);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final media = MediaQuery.of(context);
+    // Whoever asks for less motion, or listens to the screen, plays without running.
+    _moves = Scene.animate && !media.disableAnimations && !media.accessibleNavigation;
+    if (_moves && !_ticker.isActive) {
+      _last = Duration.zero;
+      _ticker.start();
+    } else if (!_moves && _ticker.isActive) {
+      _ticker.stop();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && _running) {
+      _pause(true);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _ticker.dispose();
+    _play.dispose();
+    _game.dispose();
+    _hud.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  // ---- The game ----
+
+  void _newGame() {
+    if (_worlds > 0) {
+      _game.dispose();
+    }
+    final name = widget.topic ?? widget.subject;
+    final from = name.codeUnits.fold(0, (a, b) => a + b);
+    // Every world comes before any comes back.
+    _place = const [LookKind.meadow, LookKind.space, LookKind.candy, LookKind.sea, LookKind.snow, LookKind.world][(from + _worlds) % 6];
+    _game = World(widget.seed ?? math.Random().nextInt(1 << 30))
+      ..onBeat = _beat
+      ..onAsk = _ask
+      ..onChoose = _choose
+      ..onDone = _finish;
+    _worlds++;
+    _camera.follow(_game, 0, still: true);
+    _on = false;
+    _won = null;
+    _told = null;
+    _shout = null;
+    _bar = 0;
+    _music = 0;
+  }
+
+  bool get _running => _on && !_paused && !_play.explaining && !_play.teaching && _won == null;
+
+  void _tick(Duration now) {
+    final dt = math.min((now - _last).inMicroseconds / 1e6, 0.05);
+    _last = now;
+    if (dt <= 0) {
+      return;
+    }
+    if (!_running) {
+      return;
+    }
+    _game.step(dt, _pad);
+    _camera.follow(_game, dt);
+    if (_toldFor > 0 && (_toldFor -= dt) <= 0) {
+      setState(() => _told = null);
+    }
+    if (_shoutFor > 0 && (_shoutFor -= dt) <= 0) {
+      setState(() => _shout = null);
+    }
+    _music -= dt;
+    if (_music <= 0) {
+      final mood = _game.crystals.isNotEmpty && _game.pace < 0.2
+          ? MusicMood.think
+          : _game.chaser != null || _game.inArena
+              ? MusicMood.rush
+              : MusicMood.run;
+      Sfx.music(_bar++, mood);
+      _music = Sfx.bar(mood);
+    }
+    _hud.value++;
+  }
+
+  void _say(String words, [double seconds = 1.9]) {
+    _shoutFor = seconds;
+    setState(() => _shout = words);
+  }
+
+  void _beat(Beat beat) {
+    switch (beat) {
+      case Beat.jump:
+        Sfx.jump();
+      case Beat.leap:
+        Sfx.leap();
+      case Beat.fire:
+        Sfx.zap();
+      case Beat.pop:
+        Sfx.caught(_game.combo);
+      case Beat.gem:
+        Sfx.star(_tune++);
+      case Beat.box:
+        Sfx.gem();
+      case Beat.spring:
+        Sfx.whoosh();
+      case Beat.mega:
+        Sfx.unlock();
+      case Beat.star:
+        Sfx.fanfare();
+        _say(Strings.questStar);
+      case Beat.hurt:
+        Sfx.oof();
+      case Beat.bubble:
+        Sfx.oof();
+        _say(Strings.questBubble);
+      case Beat.ask:
+        Sfx.portal();
+      case Beat.open:
+        Sfx.unlock();
+        _say(Strings.questOpened[_game.level.stops.where((s) => s.open).length - 1]);
+      case Beat.chase:
+        Sfx.slam();
+        _say(Strings.questChase);
+      case Beat.first:
+        Sfx.cheer(0.7);
+        _say(Strings.questFirst, 2.4);
+      case Beat.shield:
+        Sfx.slam();
+        _say(_game.boss.broken == 0 ? Strings.questBoss : Strings.questShield);
+      case Beat.struck:
+        Sfx.slam();
+        _say(Strings.questStruck);
+      case Beat.slam:
+        Sfx.drop();
+      case Beat.win:
+        Sfx.fanfare();
+        _say(Strings.questWin, 3);
+      case Beat.land || Beat.choose:
+        break;
+    }
+  }
+
+  /// The game came to a place where something is asked.
+  void _ask() {
+    if (_play.solved) {
+      _play.next();
+    }
+    if (_play.finished) {
+      // There are more places than questions: another set on the same topic.
+      _wantsMore = true;
+      _play.load(subject: widget.subject, topic: _play.set?.subtopicId ?? widget.topic);
+      return;
+    }
+    _hang();
+  }
+
+  void _hang() {
+    if (_play.round case final round? when !_play.solved) {
+      _game.hang(round.answers.length);
+      if (mounted) {
+        setState(() {});
+      }
+    }
+  }
+
+  void _choose(int i) {
+    final round = _play.round;
+    if (round == null || _play.solved || i >= round.answers.length || _play.gone.contains(i)) {
+      return;
+    }
+    final answer = round.answers[i];
+    _game.answer(i, answer.right);
+    if (answer.right) {
+      Sfx.success();
+      _told = round.steps.last;
+      _toldFor = 9;
+      _play.solve();
+    } else {
+      Sfx.tip();
+      _play.miss(i, answer.hint);
+    }
+  }
+
+  void _finish() {
+    final done = {
+      if (_game.popped >= 15) 0,
+      if (_game.gems >= 60) 1,
+      if (_game.star) 2,
+      if (_game.first) 3,
+    };
+    final topic = _play.set?.subtopicId ?? widget.topic ?? widget.subject;
+    _record = QuestBook.write(topic, _game.score, done);
+    Sfx.fanfare();
+    _let();
+    setState(() => _won = done);
+  }
+
+  void _changed() {
+    if (_wantsMore && _play.set != null && !_play.loading && _play.teaching) {
+      _wantsMore = false;
+      _play.start();
+      _hang();
+    }
+    if (_play.explaining) {
+      _let();
+    }
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _start() {
+    Sfx.whoosh();
+    _play.start();
+    setState(() => _on = true);
+    _focus.requestFocus();
+    if (!_moves) {
+      _game.arriveStill();
+      _camera.follow(_game, 0, still: true);
+    }
+  }
+
+  void _pause(bool on) {
+    _let();
+    setState(() => _paused = on);
+    if (!on) {
+      _focus.requestFocus();
+    }
+  }
+
+  /// Another world: a new level in a new place, on the same topic or on the next one.
+  void _another({required bool same}) {
+    final topic = same ? _play.set?.subtopicId ?? widget.topic : null;
+    setState(_newGame);
+    _play.load(subject: _play.subject, topic: topic);
+  }
+
+  // ---- The hands ----
+
+  static final _leftKeys = {LogicalKeyboardKey.arrowLeft}, _rightKeys = {LogicalKeyboardKey.arrowRight};
+
+  /// The letters are told by their place, so they work with any language of the keyboard.
+  void _readKeys(Set<PhysicalKeyboardKey> held) {
+    bool any(Iterable<PhysicalKeyboardKey> keys) => keys.any(held.contains);
+    _pad
+      ..left = _leftKeys.any(_keys.contains) || any(const [PhysicalKeyboardKey.keyA]) || _fingers.contains('left')
+      ..right = _rightKeys.any(_keys.contains) || any(const [PhysicalKeyboardKey.keyD]) || _fingers.contains('right')
+      ..jump = _keys.contains(LogicalKeyboardKey.arrowUp) || _keys.contains(LogicalKeyboardKey.space) || any(const [PhysicalKeyboardKey.keyW]) || _fingers.contains('jump')
+      ..fire = any(const [PhysicalKeyboardKey.keyX, PhysicalKeyboardKey.keyF, PhysicalKeyboardKey.controlLeft, PhysicalKeyboardKey.controlRight]) || _fingers.contains('fire');
+  }
+
+  final _held = <PhysicalKeyboardKey>{};
+
+  KeyEventResult _key(FocusNode node, KeyEvent event) {
+    // Enter goes on from every card, also when none of its buttons was reached with the keyboard.
+    if (event is KeyDownEvent && (event.logicalKey == LogicalKeyboardKey.enter || event.logicalKey == LogicalKeyboardKey.numpadEnter) && node.hasPrimaryFocus && !_showExample && !_play.explaining && _play.set != null && !_play.loading) {
+      if (_won != null) {
+        _another(same: false);
+      } else if (!_on) {
+        _start();
+      } else if (_paused) {
+        _pause(false);
+      } else {
+        return KeyEventResult.ignored;
+      }
+      return KeyEventResult.handled;
+    }
+    if (!_moves || !_on) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyUpEvent) {
+      _keys.remove(event.logicalKey);
+      _held.remove(event.physicalKey);
+      _readKeys(_held);
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyDownEvent && (event.logicalKey == LogicalKeyboardKey.escape || event.physicalKey == PhysicalKeyboardKey.keyP) && _won == null && !_play.explaining) {
+      _pause(!_paused);
+      return KeyEventResult.handled;
+    }
+    if (!_running || !node.hasPrimaryFocus) {
+      return KeyEventResult.ignored;
+    }
+    _keys.add(event.logicalKey);
+    _held.add(event.physicalKey);
+    _readKeys(_held);
+    return KeyEventResult.handled;
+  }
+
+  void _let() {
+    _keys.clear();
+    _held.clear();
+    _fingers.clear();
+    _pad.clear();
+  }
+
+  void _finger(String what, bool down) {
+    down ? _fingers.add(what) : _fingers.remove(what);
+    _readKeys(_held);
+  }
+
+  /// A touch on an answer sends a star to it. Anywhere else, the star goes where the hero looks.
+  void _tapped(PointerDownEvent e, Size size) {
+    if (e.kind == PointerDeviceKind.touch && !_touch) {
+      setState(() => _touch = true);
+    }
+    _focus.requestFocus();
+    if (!_running || !_moves) {
+      return;
+    }
+    final (x, y) = QuestView(size, _camera).back(e.localPosition);
+    final reach = Stop.field / math.max(1, _game.crystals.length) / 2;
+    for (final c in _game.crystals) {
+      if (!c.gone && c.fly < 0 && (c.x - x).abs() < reach && y > c.y - 0.3 && y < c.y + Crystal.high + 0.3) {
+        _game.fire(to: c);
+        return;
+      }
+    }
+    if (_game.hero.cool <= 0) {
+      _game.fire();
+    }
+  }
+
+  // ---- What is seen ----
+
+  @override
+  Widget build(BuildContext context) {
+    final page = Theme.of(context);
+    final set = _play.set;
+    final ready = set != null && !_play.loading;
+    final example = ready && _play.teaching && _showExample;
+    final overlay = !_on || _paused || _won != null || _play.explaining;
+    return Theme(
+      data: studioDark(context, seed: const Color(0xFF6C7BFF)),
+      child: Scaffold(
+        backgroundColor: const Color(0xFF120B38),
+        extendBodyBehindAppBar: true,
+        appBar: AppBar(
+          backgroundColor: const Color(0x80120B38),
+          foregroundColor: Colors.white,
+          scrolledUnderElevation: 0,
+          toolbarHeight: 48,
+          titleSpacing: 8,
+          // On a phone the race is under the bar, where it has room.
+          title: _on && _won == null && MediaQuery.sizeOf(context).width < 620 ? null : _on && _won == null ? _Race(game: _game, hero: Look.current, hud: _hud) : Text(Strings.questTitle, style: play(20, color: Colors.white)),
+          actions: [
+            if (_on && _won == null && _moves)
+              IconButton(
+                key: const ValueKey('quest-pause'),
+                tooltip: _paused ? Strings.questResume : Strings.questPaused,
+                icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
+                onPressed: () => _pause(!_paused),
+              ),
+            if (!_narrow) _sound(),
+            IconButton(
+              key: const ValueKey('calm-break'),
+              tooltip: Strings.breakLabel,
+              icon: const Icon(Icons.self_improvement),
+              onPressed: () {
+                if (_running) {
+                  _pause(true);
+                }
+                CalmBreakScreen.open(context);
+              },
+            ),
+            // The bar never grows past the screen, so that this one is always on it.
+            MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: const CrisisButton()),
+          ],
+        ),
+        body: Focus(
+          focusNode: _focus,
+          autofocus: true,
+          onKeyEvent: _key,
+          onFocusChange: (on) {
+            if (!on) {
+              _let();
+            }
+          },
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final size = box.biggest;
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  Listener(
+                    key: const ValueKey('quest-field'),
+                    behavior: HitTestBehavior.opaque,
+                    onPointerDown: (e) => _tapped(e, size),
+                    child: ExcludeSemantics(
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          painter: QuestPainter(
+                            world: _game,
+                            camera: _camera,
+                            look: Look.of(_place),
+                            friend: Look.current,
+                            answers: [for (final a in _play.round?.answers ?? const <PlayAnswer>[]) a.text],
+                            signs: _touch ? Strings.questTouch : Strings.questKeys,
+                            calm: !_moves,
+                          ),
+                          size: Size.infinite,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (_on && _won == null) ...[
+                    Positioned(
+                      top: MediaQuery.paddingOf(context).top + 4,
+                      left: 10,
+                      right: _wide(size) ? null : 10,
+                      child: IgnorePointer(
+                        child: Column(
+                          children: [
+                            _Hud(game: _game, hud: _hud),
+                            if (size.width < 620) _Race(game: _game, hero: Look.current, hud: _hud),
+                          ],
+                        ),
+                      ),
+                    ),
+                    ..._panel(size),
+                    if (_moves && (_touch || size.width < 620)) _Pads(onFinger: _finger),
+                    if (_shout case final shout?)
+                      IgnorePointer(
+                        child: Align(
+                          alignment: Alignment(0, size.width > size.height ? 0.3 : 0.12),
+                          child: _Shout(shout, key: ValueKey(shout), size: size.height < 480 ? 24 : 34),
+                        ),
+                      ),
+                  ],
+                  if (overlay) const ModalBarrier(dismissible: false, color: Color(0x66000000)),
+                  if (example || _play.explaining)
+                    _card(
+                      page,
+                      // Starting from the example goes straight to the road.
+                      PlayExplain(key: ValueKey((set, _play.teaching, _play.turn)), play: _play, world: widget.world),
+                    )
+                  else if (_won != null)
+                    _card(page, _result(page))
+                  else if (_paused)
+                    _card(
+                      page,
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(22),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(Strings.questPaused, style: play(26, color: page.colorScheme.primary)),
+                              const SizedBox(height: 14),
+                              FilledButton.icon(key: const ValueKey('quest-resume'), autofocus: true, onPressed: () => _pause(false), icon: const Icon(Icons.play_arrow_rounded), label: const Text(Strings.questResume)),
+                              TextButton(key: const ValueKey('quest-leave'), onPressed: () => Navigator.of(context).pop(), child: const Text(Strings.questDoor)),
+                              if (_narrow) _sound(),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  else if (!_on)
+                    ready ? _card(page, _intro(page, set)) : Center(child: _play.loading ? const CircularProgressIndicator() : _card(page, _retry())),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// On a small phone the sound is turned on and off from the cards, and the bar keeps what must be in it.
+  bool get _narrow => MediaQuery.sizeOf(context).width < 400;
+
+  Widget _sound() => IconButton(
+        key: const ValueKey('quest-sound'),
+        tooltip: Sfx.muted ? Strings.soundOn : Strings.soundOff,
+        icon: Icon(Sfx.muted ? Icons.volume_off_outlined : Icons.volume_up_outlined),
+        onPressed: () => setState(() => Sfx.muted = !Sfx.muted),
+      );
+
+  bool _showExample = false;
+
+  Widget _card(ThemeData page, Widget child) => SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 54, 14, 14),
+            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: Theme(data: page, child: Arrive(child: child))),
+          ),
+        ),
+      );
+
+  Widget _retry() => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(Strings.questRetry, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton(key: const ValueKey('quest-retry'), onPressed: () => _play.load(subject: widget.subject, topic: widget.topic), child: const Text(Strings.skyTryAgain)),
+            ],
+          ),
+        ),
+      );
+
+  /// The story of this world, and what can be won in it.
+  Widget _intro(ThemeData page, PlaySet set) {
+    final scheme = page.colorScheme;
+    final done = QuestBook.pages.value[set.subtopicId]?.done ?? const <int>{};
+    return Card(
+      key: const ValueKey('quest-intro'),
+      margin: EdgeInsets.zero,
+      elevation: 16,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+              child: Column(
+                children: [
+                  ExcludeSemantics(child: SizedBox(height: 120, width: 210, child: CustomPaint(painter: _Portrait(_place)))),
+                  Text(_bossName, style: play(28, color: scheme.primary)),
+                  const SizedBox(height: 4),
+                  Text(Strings.questStory(_bossName), textAlign: TextAlign.center, style: page.textTheme.titleMedium?.copyWith(height: 1.35)),
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: BorderRadius.circular(16)),
+                    child: Text(Strings.questTopic(set.title), textAlign: TextAlign.center, style: play(16, color: scheme.onPrimaryContainer)),
+                  ),
+                  const SizedBox(height: 10),
+                  for (final (i, text) in [...Strings.questSide, Strings.questRace].indexed) _Goal(text, done: done.contains(i)),
+                  const SizedBox(height: 8),
+                  Text('⏸ ${Strings.questFreeze}', textAlign: TextAlign.center, style: page.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                FilledButton.icon(
+                  key: const ValueKey('quest-go'),
+                  autofocus: true,
+                  onPressed: _start,
+                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 18), textStyle: play(20)),
+                  icon: const Icon(Icons.bolt_rounded),
+                  label: const Text(Strings.questGo),
+                ),
+                TextButton(key: const ValueKey('quest-teach'), onPressed: _example, child: const Text(Strings.questTeach)),
+                if (widget.onMap case final map?) TextButton(key: const ValueKey('quest-map'), onPressed: map, child: const Text(Strings.questMap)),
+                if (_narrow) _sound(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _example() {
+    setState(() => _showExample = true);
+    // Its own button closes the example, and then the road begins.
+    void watch() {
+      if (!_play.teaching) {
+        _play.removeListener(watch);
+        _showExample = false;
+        if (!_on) {
+          _start();
+        }
+      }
+    }
+
+    _play.addListener(watch);
+  }
+
+  /// The room beside the answers, when they hang in the middle.
+  double _side(Size size) => (size.width - Stop.field * QuestView(size, _camera).tile) / 2 - 14;
+  bool _wide(Size size) => size.width > size.height && _side(size) >= (size.height < 480 ? 130 : 190);
+
+  /// The question beside the road, or over it on a narrow screen.
+  List<Widget> _panel(Size size) {
+    final round = _play.round;
+    final asking = _game.asking != null && round != null && !_play.solved;
+    if (!asking && _told == null) {
+      return const [];
+    }
+    final view = QuestView(size, _camera);
+    final side = _side(size), wide = _wide(size);
+    // The bar and what is counted are over it, and on a phone the race is too.
+    final top = MediaQuery.paddingOf(context).top + 48 + (size.width < 620 ? 80 : 38);
+    final over = view.base - (_game.inArena ? 9.3 : 6.2) * view.tile;
+    final panel = _Panel(
+      key: const ValueKey('quest-panel'),
+      play: _play,
+      told: _told,
+      kind: asking ? _game.asking!.kind : null,
+      game: _game,
+      hud: _hud,
+      still: !_moves,
+      onChoose: _choose0,
+      small: !wide || size.height < 480,
+    );
+    return [
+      if (wide)
+        Positioned(left: 10, top: top, width: math.min(side, 360), child: ConstrainedBox(constraints: BoxConstraints(maxHeight: size.height - top - (_touch && _moves ? 104 : 20)), child: panel))
+      else
+        Positioned(
+          left: 8,
+          right: 8,
+          top: top,
+          child: Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: 560, maxHeight: _moves ? math.max(140, over - top) : size.height * 0.6), child: panel)),
+        ),
+    ];
+  }
+
+  /// An answer that was touched on a screen without movement.
+  void _choose0(int i) {
+    final before = _play.solved;
+    _choose(i);
+    if (!before && _play.solved) {
+      _game.arriveStill();
+      _camera.follow(_game, 0, still: true);
+      setState(() {});
+    }
+  }
+
+  Widget _result(ThemeData page) {
+    final scheme = page.colorScheme;
+    final won = _won!;
+    return Card(
+      key: const ValueKey('quest-won'),
+      margin: EdgeInsets.zero,
+      elevation: 16,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(Strings.questWin, style: play(34, color: scheme.primary)),
+            Text(Strings.questWon, style: page.textTheme.titleMedium),
+            const SizedBox(height: 10),
+            // On a screen without movement nothing was collected, so nothing is counted.
+            if (_moves) ...[
+              Text(Strings.questScore(_game.score), style: play(28, color: scheme.onSurface)),
+              if (_record) Text('🏆 ${Strings.questRecord}', key: const ValueKey('quest-record'), style: play(20, color: scheme.tertiary)),
+              const SizedBox(height: 8),
+              for (final (i, text) in [...Strings.questSide, Strings.questRace].indexed) _Goal(text, done: won.contains(i)),
+              const SizedBox(height: 12),
+            ],
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(key: const ValueKey('quest-next'), onPressed: () => _another(same: false), icon: const Icon(Icons.bolt_rounded), label: const Text(Strings.questNext)),
+                FilledButton.tonal(key: const ValueKey('quest-again'), onPressed: () => _another(same: true), child: const Text(Strings.questAgain)),
+                TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text(Strings.questDoor)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Goal extends StatelessWidget {
+  const _Goal(this.text, {required this.done});
+
+  final String text;
+  final bool done;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(done ? Icons.star_rounded : Icons.star_outline_rounded, color: done ? const Color(0xFFFFB300) : Theme.of(context).colorScheme.outline, size: 24),
+            const SizedBox(width: 6),
+            Flexible(child: Text(text, style: Theme.of(context).textTheme.bodyLarge)),
+          ],
+        ),
+      );
+}
+
+class _Portrait extends CustomPainter {
+  const _Portrait(this.kind);
+
+  final LookKind kind;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.translate(size.width / 2, size.height * 0.56);
+    canvas.scale(size.height / 3.6);
+    paintBoss(canvas, kind, 1.2, angry: true);
+  }
+
+  @override
+  bool shouldRepaint(_Portrait old) => old.kind != kind;
+}
+
+/// How far the hero and the one who runs the same way are, on one line.
+class _Race extends StatelessWidget {
+  const _Race({required this.game, required this.hero, required this.hud});
+
+  final World game;
+  final Look hero;
+  final ValueNotifier<int> hud;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: SizedBox(height: 44, child: RepaintBoundary(child: CustomPaint(size: const Size(double.infinity, 44), painter: _RacePainter(game, hero, hud)))),
+        ),
+      );
+}
+
+class _RacePainter extends CustomPainter {
+  _RacePainter(this.game, this.hero, this.hud) : super(repaint: hud);
+
+  final World game;
+  final Look hero;
+  final ValueNotifier<int> hud;
+
+  @override
+  bool shouldRepaint(_RacePainter old) => old.game != game;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const edge = 20.0;
+    final y = size.height * 0.72, wide = size.width - 2 * edge;
+    final line = Paint()
+      ..strokeWidth = 6
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(edge, y), Offset(edge + wide, y), line..color = const Color(0x55FFFFFF));
+    canvas.drawLine(Offset(edge, y), Offset(edge + wide * game.way, y), line..color = const Color(0xFFFFC53D));
+    for (final s in game.level.stops) {
+      canvas.drawCircle(Offset(edge + wide * s.start / game.bossX, y), 6, Paint()..color = s.open ? const Color(0xFF7CFFB2) : const Color(0xFFB9A9FF));
+    }
+    for (final (at, rival) in [(game.rivalWay, true), (game.way, false)]) {
+      canvas.save();
+      canvas.translate(edge + wide * at, y + 3);
+      canvas.scale(26);
+      rival ? paintRival(canvas, 0, false) : paintQuestHero(canvas, hero, 1);
+      canvas.restore();
+    }
+  }
+}
+
+/// Hearts, gems and the side quests, small at the top.
+class _Hud extends StatelessWidget {
+  const _Hud({required this.game, required this.hud});
+
+  final World game;
+  final ValueNotifier<int> hud;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: hud,
+        builder: (context, _) {
+          final shown = (game.hero.hearts, game.popped, game.gems, game.star, game.score);
+          return _HudRow(shown, key: const ValueKey('quest-hud'));
+        },
+      );
+}
+
+class _HudRow extends StatelessWidget {
+  const _HudRow(this.shown, {super.key});
+
+  final (int, int, int, bool, int) shown;
+
+  @override
+  Widget build(BuildContext context) {
+    final (hearts, popped, gems, star, score) = shown;
+    Widget bit(String text, {bool done = false}) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Text(text, textDirection: TextDirection.ltr, style: play(15, color: done ? const Color(0xFFFFE27A) : Colors.white)),
+        );
+    return Semantics(
+      label: Strings.questHearts(hearts),
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(color: const Color(0x99120B38), borderRadius: BorderRadius.circular(18)),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < World.fullHearts; i++) Icon(Icons.favorite, size: 20, color: i < hearts ? const Color(0xFFFF4D6D) : const Color(0x44FFFFFF)),
+                bit('👾 $popped${popped < 15 ? '/15' : ' ✓'}', done: popped >= 15),
+                bit('💎 $gems${gems < 60 ? '/60' : ' ✓'}', done: gems >= 60),
+                bit(star ? '⭐ ✓' : '⭐ ?', done: star),
+                bit('$score'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+final _why = play(14, color: const Color(0xFF8FE3FF));
+
+/// What is asked now, and what was just found. The world around it goes on.
+class _Panel extends StatelessWidget {
+  const _Panel({super.key, required this.play, required this.told, required this.kind, required this.game, required this.hud, required this.still, required this.onChoose, required this.small});
+
+  final PlayLearning play;
+  final MathLine? told;
+  final StopKind? kind;
+  final World game;
+  final ValueNotifier<int> hud;
+  final bool still, small;
+  final ValueChanged<int> onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final round = kind == null ? null : play.round;
+    const white = Colors.white;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+      decoration: BoxDecoration(
+        color: const Color(0xEB1C1147),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: round == null ? const Color(0xFFFFD36B) : const Color(0xFF8FE3FF), width: 1.6),
+        boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 16)],
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (told case final told? when !still || round == null || play.gone.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Column(
+                    key: const ValueKey('quest-told'),
+                    children: [
+                      Text('✨ ${told.text}', textAlign: TextAlign.center, style: TextStyle(color: const Color(0xFFFFE9A8), fontSize: round == null ? 16 : 14, height: 1.3)),
+                      if (told.math case final math?) PlayLine(math, size: round == null ? 24 : 18, color: const Color(0xFFFFE08A)),
+                    ],
+                  ),
+                ),
+              ),
+            if (round != null) ...[
+              if (!small) Text('⚡ ${Strings.questAsk[kind!.index]}', textAlign: TextAlign.center, style: _why),
+              const SizedBox(height: 4),
+              LayoutBuilder(
+                builder: (context, box) {
+                  final words = Text(round.text, textAlign: TextAlign.center, style: TextStyle(color: white, fontSize: round.text.length > 120 || small ? 15 : 17, height: 1.3, fontWeight: FontWeight.w600));
+                  final picture = round.picture;
+                  // On a phone a picture stands beside its words, so both are seen over the road.
+                  return picture == null
+                      ? words
+                      : box.maxWidth > 320 && small
+                          ? Row(children: [Expanded(child: words), const SizedBox(width: 8), QuestionPicture(picture, height: 112, plate: true)])
+                          : Column(children: [words, const SizedBox(height: 6), QuestionPicture(picture, height: math.min(165, (box.maxWidth - 16) / 1.45), plate: true)]);
+                },
+              ),
+              if (round.math case final line?) PlayLine(line, size: small ? 22 : 28, color: white),
+              if (play.hint case final hint?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Semantics(liveRegion: true, child: Text('💡 $hint', key: const ValueKey('quest-hint'), textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFFE9A8), fontSize: 15, height: 1.3))),
+                ),
+              if (still)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (i, a) in round.answers.indexed)
+                        FilledButton(
+                          key: ValueKey('quest-answer-$i'),
+                          onPressed: play.gone.contains(i) ? null : () => onChoose(i),
+                          child: PlayLine(a.text, size: 20),
+                        ),
+                    ],
+                  ),
+                ),
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                children: [
+                  ListenableBuilder(
+                    listenable: hud,
+                    builder: (context, _) => Text(
+                      still ? Strings.questHowStill : game.pace < 0.2 ? Strings.questWaits : Strings.questHow,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Color(0xFFB9C7FF), fontSize: 13),
+                    ),
+                  ),
+                  if (Speaker.available)
+                    IconButton(
+                      tooltip: Strings.readAloud,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => readLines(playLines(round, english: play.subject == 'english'), context: context),
+                      icon: const Icon(Icons.volume_up_outlined, color: white),
+                    ),
+                  TextButton.icon(
+                    key: const ValueKey('quest-how'),
+                    onPressed: () => play.explain(true),
+                    icon: const Icon(Icons.lightbulb_outline),
+                    label: Text(play.subject == 'english' ? Strings.playHelp : Strings.shopHow),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A few big words that come and go while the game runs on.
+class _Shout extends StatelessWidget {
+  const _Shout(this.text, {super.key, required this.size});
+
+  final String text;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder(
+        tween: Tween(begin: 0.4, end: 1.0),
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOutBack,
+        builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
+        child: Semantics(
+          liveRegion: true,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              text,
+              textAlign: TextAlign.center,
+              style: play(size, color: const Color(0xFFFFF0A8), height: 1.15).copyWith(shadows: const [Shadow(color: Color(0xFF1C1147), blurRadius: 4, offset: Offset(0, 3)), Shadow(color: Color(0xFF6C2BD9), blurRadius: 14)]),
+            ),
+          ),
+        ),
+      );
+}
+
+/// The buttons under the thumbs.
+class _Pads extends StatelessWidget {
+  const _Pads({required this.onFinger});
+
+  final void Function(String what, bool down) onFinger;
+
+  Widget _pad(String what, String label, IconData icon, double size, Color color) => Semantics(
+        button: true,
+        label: label,
+        child: Listener(
+          key: ValueKey('quest-$what'),
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: (_) => onFinger(what, true),
+          onPointerUp: (_) => onFinger(what, false),
+          onPointerCancel: (_) => onFinger(what, false),
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: color.withValues(alpha: 0.55),
+              border: Border.all(color: Colors.white70, width: 2.5),
+            ),
+            child: Icon(icon, color: Colors.white, size: size * 0.56),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    // All four fit on the smallest phone, with room between the two hands.
+    final k = math.min(1.0, (MediaQuery.sizeOf(context).width - 28) / 340);
+    return SafeArea(
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  _pad('left', Strings.questLeft, Icons.arrow_left_rounded, 68 * k, const Color(0xFF3A2C6E)),
+                  const SizedBox(width: 12),
+                  _pad('right', Strings.questRight, Icons.arrow_right_rounded, 68 * k, const Color(0xFF3A2C6E)),
+                  const Spacer(),
+                  _pad('fire', Strings.questFire, Icons.star_rounded, 64 * k, const Color(0xFFE0A100)),
+                  const SizedBox(width: 12),
+                  _pad('jump', Strings.questJump, Icons.keyboard_double_arrow_up_rounded, 80 * k, const Color(0xFF2E7BF6)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+  }
+}

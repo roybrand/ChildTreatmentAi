@@ -10,6 +10,7 @@ import '../widgets/read_aloud_button.dart';
 import '../widgets/responsive.dart';
 import '../widgets/speaker.dart';
 import '../widgets/trail.dart';
+import '../widgets/visuals.dart';
 
 /// Finding where to start on a sub-topic that is hard.
 ///
@@ -191,6 +192,10 @@ class _GapProbeScreenState extends State<GapProbeScreen> {
         Text(Strings.startAsking, style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary)),
         const SizedBox(height: 12),
         Text(question.ask.text, style: theme.textTheme.titleLarge?.copyWith(height: 1.5), textAlign: TextAlign.center),
+        if (question.picture case final picture?) ...[
+          const SizedBox(height: 14),
+          Center(child: QuestionPicture(picture)),
+        ],
         if (question.ask.math != null) ...[
           const SizedBox(height: 14),
           Container(

@@ -282,6 +282,8 @@ class PlayBanner extends StatelessWidget {
                 ),
               ] else ...[
                 Text(ask ?? round.text, textAlign: TextAlign.center, style: const TextStyle(color: white, fontSize: 16, height: 1.3)),
+                if (round.picture case final picture? when ask == null)
+                  Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: QuestionPicture(picture, height: 170, plate: true)),
                 if (round.math case final math? when ask == null) PlayLine(math, color: white),
                 if (how case final how?) Text(how, textAlign: TextAlign.center, style: TextStyle(color: Color.lerp(accent, white, 0.6), fontSize: 14)),
                 if (play.hint case final hint?)
@@ -501,6 +503,7 @@ class _PlayExplainState extends State<PlayExplain> {
               )
             else ...[
               ReadingText(text, textAlign: TextAlign.center, style: theme.textTheme.titleMedium?.copyWith(height: 1.4)),
+              if ((teaching ? set.teach.picture : play.round!.picture) case final picture?) Center(child: QuestionPicture(picture)),
               if (math != null) PlayLine(math, size: 28, color: theme.colorScheme.primary),
               const SizedBox(height: 10),
               ExplainDialogue(
