@@ -23,7 +23,7 @@ class PlayLearning extends ChangeNotifier {
   final ApiClient api;
   final String childId;
 
-  /// arena, studio or lab.
+  /// arena, studio, lab or sky.
   final String game;
 
   String subject = 'math';
@@ -45,6 +45,9 @@ class PlayLearning extends ChangeNotifier {
   /// The answers of this round that were already met.
   final gone = <int>{};
   bool _helped = false;
+
+  /// The answer was seen, or something else was practised than the topic asks. Such a round says nothing about it.
+  bool _shown = false;
   String? hint;
 
   /// How many rounds were done in this visit. The treats open along the way.
@@ -58,8 +61,8 @@ class PlayLearning extends ChangeNotifier {
   /// Something is being asked now, on the pitch or on the hand.
   bool get asking => round != null && !solved;
 
-  /// Another sub-topic comes than the one before. [easier]: one that it builds on.
-  Future<void> load({String? subject, bool easier = false}) async {
+  /// Another sub-topic comes than the one before, or the [topic] that was chosen. [easier]: one that it builds on.
+  Future<void> load({String? subject, bool easier = false, String? topic}) async {
     if (loading) {
       return;
     }
@@ -68,7 +71,7 @@ class PlayLearning extends ChangeNotifier {
     this.subject = subject ?? this.subject;
     _changed();
     try {
-      final next = await api.playSet(childId, game, this.subject, not: easier ? null : before, before: easier ? before : null);
+      final next = await api.playSet(childId, game, this.subject, not: easier || topic != null ? null : before, before: easier ? before : null, topic: easier ? null : topic);
       set = next;
       _rounds = [...next.rounds];
       _easier = 0;
@@ -88,6 +91,7 @@ class PlayLearning extends ChangeNotifier {
     solved = false;
     explaining = false;
     _helped = false;
+    _shown = false;
     hint = null;
     gone.clear();
   }
@@ -105,6 +109,9 @@ class PlayLearning extends ChangeNotifier {
     _changed();
   }
 
+  /// This round was learned from, so it is not recorded as known or as not known.
+  void show() => _shown = true;
+
   /// Something true to say on the way, such as the name of the finger that was painted.
   void say(String? words) {
     hint = words;
@@ -119,7 +126,7 @@ class PlayLearning extends ChangeNotifier {
     hint = null;
     done++;
     final id = set!.subtopicId;
-    if (id != null) {
+    if (id != null && !_shown) {
       api.recordPractice(childId, id, gotIt: !_helped).catchError((_) {});
     }
     // After one that took help comes one of the same kind with smaller numbers.
@@ -192,7 +199,7 @@ class PlayLine extends StatelessWidget {
 
 /// The question of the round, over the game: what is asked, what was learned from a miss, and the way on.
 class PlayBanner extends StatelessWidget {
-  const PlayBanner({super.key, required this.play, required this.tint, required this.accent, this.how, this.below, this.instead});
+  const PlayBanner({super.key, required this.play, required this.tint, required this.accent, this.how, this.below, this.instead, this.ask});
 
   final PlayLearning play;
   final Color tint;
@@ -200,6 +207,9 @@ class PlayBanner extends StatelessWidget {
 
   /// How to answer here, such as painting as many nails.
   final String? how;
+
+  /// What the game asks for in place of the question, such as putting its words in order.
+  final String? ask;
 
   /// Buttons of the game itself.
   final Widget? below;
@@ -271,8 +281,8 @@ class PlayBanner extends StatelessWidget {
                   label: Text(play.turn + 1 < play.turns ? Strings.playNext : Strings.playFinish),
                 ),
               ] else ...[
-                Text(round.text, textAlign: TextAlign.center, style: const TextStyle(color: white, fontSize: 16, height: 1.3)),
-                if (round.math case final math?) PlayLine(math, color: white),
+                Text(ask ?? round.text, textAlign: TextAlign.center, style: const TextStyle(color: white, fontSize: 16, height: 1.3)),
+                if (round.math case final math? when ask == null) PlayLine(math, color: white),
                 if (how case final how?) Text(how, textAlign: TextAlign.center, style: TextStyle(color: Color.lerp(accent, white, 0.6), fontSize: 14)),
                 if (play.hint case final hint?)
                   Padding(
@@ -307,7 +317,7 @@ class PlayBanner extends StatelessWidget {
                   if (Speaker.available)
                     IconButton(
                       tooltip: Strings.readAloud,
-                      onPressed: () => readLines(playLines(round, english: play.subject == 'english'), context: context),
+                      onPressed: () => readLines(ask != null && !play.solved ? [SpokenLine(ask!, 'he-IL')] : playLines(round, english: play.subject == 'english'), context: context),
                       icon: const Icon(Icons.volume_up_outlined, color: white),
                     ),
                   if (!play.solved)
@@ -419,14 +429,20 @@ class _PlayExplainState extends State<PlayExplain> {
       margin: EdgeInsets.zero,
       elevation: 16,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (teaching) ...[
-              Wrap(
+              // In the sky the topic was chosen on the map of missions.
+              if (play.game != 'sky') ...[
+                Wrap(
                 alignment: WrapAlignment.center,
                 spacing: 8,
                 children: [
@@ -444,7 +460,19 @@ class _PlayExplainState extends State<PlayExplain> {
                     ),
                 ],
               ),
-              const SizedBox(height: 10),
+                // The topic came by chance, so another is always one touch away.
+                Center(
+                  child: TextButton.icon(
+                    key: const ValueKey('play-other'),
+                    onPressed: play.loading ? null : () {
+                      Sfx.tick();
+                      play.load();
+                    },
+                    icon: const Icon(Icons.shuffle),
+                    label: const Text(Strings.playOther),
+                  ),
+                ),
+              ],
               Text(set.title, textAlign: TextAlign.center, style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
               Text(words ? Strings.playWords : Strings.playExample, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
@@ -487,9 +515,19 @@ class _PlayExplainState extends State<PlayExplain> {
                 onStuck: helpId == null || play.loading ? null : () => _stuck(helpId),
               ),
             ],
-            const SizedBox(height: 10),
-            Center(
-              child: FilledButton.icon(
+          ],
+        ),
+            ),
+          ),
+          // The way on is always in view, however long the explanation is.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 6, 18, 12),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              children: [
+              FilledButton.icon(
                 key: const ValueKey('play-start'),
                 // The way on is open from the start. It is only drawn stronger once everything was told.
                 onPressed: play.loading ? null : () => teaching ? play.start() : play.explain(false),
@@ -500,11 +538,12 @@ class _PlayExplainState extends State<PlayExplain> {
                 icon: Icon(teaching ? Icons.play_arrow : Icons.check),
                 label: Text(teaching ? Strings.playStart : Strings.playGotIt),
               ),
+              if (teaching && widget.onLater != null)
+                TextButton(key: const ValueKey('play-later'), onPressed: widget.onLater, child: const Text(Strings.playLater)),
+              ],
             ),
-            if (teaching && widget.onLater != null)
-              Center(child: TextButton(key: const ValueKey('play-later'), onPressed: widget.onLater, child: const Text(Strings.playLater))),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

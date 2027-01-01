@@ -861,7 +861,7 @@ SolutionVisual? _visual(Object? json) => json == null ? null : SolutionVisual.fr
 
 /// One thing to work out by playing. Everything in it was made and checked by the server.
 class PlayRound {
-  const PlayRound({required this.text, this.math, this.answers = const [], required this.steps, this.visual, this.targets = const [], this.pours = const [], this.most, this.hint, this.helpId});
+  const PlayRound({required this.text, this.math, this.answers = const [], required this.steps, this.visual, this.targets = const [], this.pours = const [], this.most, this.hint, this.helpId, this.words});
 
   final String text;
   final String? math;
@@ -880,6 +880,9 @@ class PlayRound {
   /// The question to ask help about, when there is help.
   final String? helpId;
 
+  /// In the sky, for English: the whole sentence, in pieces to put in order.
+  final List<String>? words;
+
   factory PlayRound.fromJson(Map<String, dynamic> json) => PlayRound(
         text: json['text'] as String,
         math: json['math'] as String?,
@@ -891,7 +894,22 @@ class PlayRound {
         most: json['most'] as int?,
         hint: json['hint'] as String?,
         helpId: json['helpId'] as String?,
+        words: (json['words'] as List<dynamic>?)?.cast<String>(),
       );
+}
+
+/// Something that stands on the learner's island in the sky: what it is, and where, in thousandths of the island.
+class IslandPiece {
+  const IslandPiece(this.kind, this.x, this.y);
+
+  /// As many as the server keeps.
+  static const most = 60;
+
+  final int kind, x, y;
+
+  factory IslandPiece.fromJson(Map<String, dynamic> json) => IslandPiece(json['kind'] as int, json['x'] as int, json['y'] as int);
+
+  Map<String, dynamic> toJson() => {'kind': kind, 'x': x, 'y': y};
 }
 
 /// What is shown before the playing starts: a worked example, or the words that will be used.

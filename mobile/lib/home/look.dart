@@ -191,9 +191,11 @@ class MemoryLookStore implements LookStore {
   Future<void> write(String look) async => _look = look;
 }
 
-/// Keeps the name of the look on the device. It says nothing about the learner.
+/// Keeps the name of the look, or of another choice of colours, on the device. It says nothing about the learner.
 class DeviceLookStore implements LookStore {
-  static const _key = 'look';
+  DeviceLookStore([this._key = 'look']);
+
+  final String _key;
   final _storage = const FlutterSecureStorage();
 
   @override

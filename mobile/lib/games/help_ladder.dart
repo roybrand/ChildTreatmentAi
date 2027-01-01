@@ -427,9 +427,12 @@ class WordPicture extends StatelessWidget {
 
 /// A picture that is moved by a slider, by dragging on it, or with two buttons, until the idea shows itself.
 class MovePicture extends StatefulWidget {
-  const MovePicture({super.key, required this.move});
+  const MovePicture({super.key, required this.move, this.onFound});
 
   final HelpTry move;
+
+  /// Called once, when the learner stops where the idea shows itself.
+  final VoidCallback? onFound;
 
   @override
   State<MovePicture> createState() => _MovePictureState();
@@ -456,6 +459,7 @@ class _MovePictureState extends State<MovePicture> {
     if (_at == widget.move.goal && !_found) {
       Sfx.unlock();
       setState(() => _found = true);
+      widget.onFound?.call();
     }
   }
 

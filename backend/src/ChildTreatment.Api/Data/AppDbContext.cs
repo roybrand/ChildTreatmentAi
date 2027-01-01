@@ -35,6 +35,7 @@ public class AppDbContext(
     public DbSet<NailLook> NailLooks => Set<NailLook>();
     public DbSet<SportCard> SportCards => Set<SportCard>();
     public DbSet<LabCreation> LabCreations => Set<LabCreation>();
+    public DbSet<Island> Islands => Set<Island>();
 
     // Read by the query filters below on every query, so each request sees only its own family.
     private Guid CurrentFamilyId => currentFamily.FamilyId ?? Guid.Empty;
@@ -80,6 +81,7 @@ public class AppDbContext(
         builder.Entity<NailLook>().HasIndex(l => new { l.ChildId, l.CreatedAt });
         builder.Entity<SportCard>().HasIndex(l => new { l.ChildId, l.CreatedAt });
         builder.Entity<LabCreation>().HasIndex(l => new { l.ChildId, l.CreatedAt });
+        builder.Entity<Island>().HasIndex(i => i.ChildId).IsUnique();
     }
 
     // Builds: e => e.FamilyId == this.CurrentFamilyId

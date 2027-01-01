@@ -62,6 +62,18 @@ class Sfx {
   /// A bubble pops.
   static void pop() => _play([(900, 0.02), (1500, 0.04)], volume: 0.1, buzz: true);
 
+  /// The board rushes ahead.
+  static void whoosh() => _play([(220, 0.05), (330, 0.05), (494, 0.06), (740, 0.1)], volume: 0.14, wave: 'triangle', buzz: true);
+
+  /// A star on the way: each one the next note of a tune that goes up and down.
+  static void star(int index) {
+    const tune = [523.0, 587.0, 659.0, 784.0, 880.0, 1047.0, 880.0, 784.0, 659.0, 587.0];
+    _play([(tune[index % tune.length], 0.06), (tune[index % tune.length] * 2, 0.12)], volume: 0.08);
+  }
+
+  /// Through the gate, into another world.
+  static void portal() => _play([(392, 0.07), (523, 0.07), (659, 0.07), (784, 0.07), (1047, 0.07), (1319, 0.07), (1568, 0.45)], volume: 0.16, strong: true);
+
   /// A puff of perfume.
   static void spray() => _play([(3200, 0.03), (2600, 0.04), (2100, 0.05)], volume: 0.03, wave: 'triangle', buzz: true);
 

@@ -62,6 +62,17 @@ Redesign on 2026-10-04, after the founder called the app a mess, with no model c
 - The Hebrew of the questions and solutions was written by Claude and has not been read by a mathematics teacher
 - Not done: real pictures. The faces and symbols are emoji. Drawn or generated artwork for each world is a separate piece of work
 
+## Built on 2027-01-01: Sky Riders, a game for every topic
+
+With no model calls. See [SKY_RIDERS.md](SKY_RIDERS.md) and the entry in [DECISIONS.md](DECISIONS.md).
+
+- A flight on a board through gates of light, on a topic the learner chooses from a map: all 85 sub-topics that have questions (60 in mathematics, 25 in English) and the words of the learner's world. It is the first card on the games page, and every sub-topic with questions has a button that flies to it
+- In mathematics a picture is moved to open two of the six gates. In English three sentences are built from their words
+- After a flight something is built on the learner's own island, which is kept on the server as numbers and comes with the parent's export and deletion
+- The studio, the lab and the arena have a button for another topic
+- Checked: every one of the 86 sets was made by a real server with a temporary database, and the game was played in a browser at about 60 frames a second. 428 backend tests and the app's tests pass
+- **Not checked:** with a child, or on a real phone. The topics without questions are not in the game
+
 ## Built on 2027-01-01: a new main page
 
 Asked for by the founder. Decision and reasons in [DECISIONS.md](DECISIONS.md). No model calls. Code in `mobile/lib/home/`.

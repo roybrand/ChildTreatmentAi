@@ -6,6 +6,8 @@ import '../api/api_client.dart';
 import '../api/models.dart';
 import '../home/home_hub.dart';
 import '../home/look.dart';
+import '../sky/missions_screen.dart';
+import '../sky/sky_screen.dart';
 import '../strings.dart';
 import '../widgets/calm_break.dart';
 import '../widgets/crisis_button.dart';
@@ -208,6 +210,45 @@ class _PracticeScreenState extends State<PracticeScreen> {
       MaterialPageRoute<void>(builder: (_) => ArenaScreen(api: widget.api, child: widget.child, world: widget.world)),
     );
     await Future.wait([_loadPlace(), _loadProgress()]);
+  }
+
+  /// The map of the sky, on the class that is open now.
+  Future<void> _openSky() async {
+    final subjects = _subjects;
+    if (subjects == null) {
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MissionsScreen(
+          api: widget.api,
+          child: widget.child,
+          world: widget.world,
+          guide: widget.guide,
+          subjects: subjects,
+          grade: _class,
+          been: _progress.keys.toSet(),
+        ),
+      ),
+    );
+    widget.onWordsPlayed?.call();
+    await _loadProgress();
+  }
+
+  /// A flight straight over one sub-topic, from its row.
+  Future<void> _flyOver(Subtopic subtopic) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SkyScreen(
+          api: widget.api,
+          child: widget.child,
+          world: widget.world,
+          subject: _subjects![_places[subtopic.id]!.$1].subject == 'english' ? 'english' : 'math',
+          topic: subtopic.id,
+        ),
+      ),
+    );
+    await _loadProgress();
   }
 
   Future<void> _openTeam() => _openShop(team: true);
@@ -770,7 +811,10 @@ class _PracticeScreenState extends State<PracticeScreen> {
           children: [
             _backToTree(),
             const SizedBox(height: 14),
-            // In a world of beauty the studio comes first: a game of making something by hand.
+            // The sky holds every topic of every class, so it comes before the games of one world.
+            SkyDoorCard(onOpen: _openSky),
+            const SizedBox(height: 8),
+            // In a world of beauty the studio comes next: a game of making something by hand.
             if (NailStudioScreen.fits(widget.world)) ...[
               StudioDoorCard(onOpen: _openStudio),
               const SizedBox(height: 8),
@@ -905,6 +949,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
                     progress: _progress[subtopic.id],
                     onLesson: subtopic.lessonId == null ? null : () => _openLesson(subtopic),
                     onPractise: subtopic.hasQuestions ? () => _practise(subtopic) : null,
+                    onFly: subtopic.hasQuestions ? () => _flyOver(subtopic) : null,
                     onFindStart: subtopic.requires.isEmpty ? null : () => _findStart(subtopic),
                   ),
               ],
@@ -1120,12 +1165,16 @@ class _SubtopicRow extends StatelessWidget {
     required this.onLesson,
     required this.onPractise,
     this.onFindStart,
+    this.onFly,
   });
 
   final Subtopic subtopic;
 
   /// Opens the search for where to start, when this sub-topic builds on others.
   final VoidCallback? onFindStart;
+
+  /// The same sub-topic as a flight in the sky.
+  final VoidCallback? onFly;
 
   /// How this sub-topic has gone, or null when it was never tried.
   final SubtopicProgress? progress;
@@ -1189,6 +1238,13 @@ class _SubtopicRow extends StatelessWidget {
                   onPressed: onPractise,
                   icon: const Icon(Icons.play_arrow_rounded),
                   label: const Text(Strings.practiceGo),
+                ),
+              if (onFly != null)
+                FilledButton.icon(
+                  key: ValueKey('sky-${subtopic.id}'),
+                  onPressed: onFly,
+                  icon: const Icon(Icons.rocket_launch_outlined),
+                  label: const Text(Strings.skyFly),
                 ),
               // No lesson and no questions yet: shown, so the tree is whole, and plainly not a button.
               if (nothingYet)

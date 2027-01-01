@@ -2,6 +2,18 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2027-01-01: One game for every topic, chosen by the learner
+
+The founder saw that the games are mostly about powers, and asked that every subject can be played and seen, English too, in a game children run to the way they run to Fortnite or GTA. The reason was in the design: the studio, the lab and the arena ask only what fits a hand, a glass or a goal, and the topic comes by chance.
+
+**Now:** Sky Riders, described in [SKY_RIDERS.md](SKY_RIDERS.md). Every sub-topic with questions, 60 in mathematics and 25 in English, and the words of the learner's world, is an island to fly to. In mathematics two of the six rounds begin with a picture that is moved until the idea shows. In English three of them build a sentence.
+
+**What was taken from those games, and what was not:** a world to move in, a board and an island of one's own, and another world behind each gate. No countdowns, chance, streaks, points, or things that are lost by staying away. [SAFETY.md](SAFETY.md) forbids them, and a learner who finds school hard is the one they would hurt most. While something is asked nothing moves on without the learner.
+
+**The other games:** each now has a button for another topic, so a learner is not held on the one that came by chance. In all of them the button that starts the game stays in view under a long explanation.
+
+**Not included:** topics that have no questions yet, mostly word problems, proofs and graphs. They need their questions first, for any game
+
 ## 2027-01-01: The main page is a living place with a tree of classes
 
 The founder asked for the app to be put in order: a beautiful main page that feels like an animated game, the learner's own class chosen to begin with, a tree to move from class to class, then a subject, and looks to switch between. The page had grown to one long column: a greeting, up to eight large cards, and the whole tree of topics under them.

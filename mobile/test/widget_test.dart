@@ -3678,6 +3678,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a topic that came by chance can be changed for another', (tester) async {
+    addTearDown(() => plays = null);
+    askedPlays.clear();
+    plays = {'math': timesSet(), 'english': timesSet()};
+    await openArena(tester);
+    await press(tester, 'play-other');
+    expect(askedPlays.last, startsWith('arena:math:'));
+    expect(askedPlays.last, isNot('arena:math:null'));
+    expect(key('play-explain'), findsOneWidget);
+  });
+
   testWidgets('in the arena a question is answered by sending the ball to its answer', (tester) async {
     addTearDown(() => plays = null);
     askedPlays.clear();

@@ -14,7 +14,7 @@ public class PlaySetsTests
     public static TheoryData<string, string, int> Every()
     {
         var data = new TheoryData<string, string, int>();
-        foreach (var game in new[] { PlaySets.Arena, PlaySets.Studio, PlaySets.Lab })
+        foreach (var game in new[] { PlaySets.Arena, PlaySets.Studio, PlaySets.Lab, PlaySets.Sky })
             foreach (var subject in new[] { PlaySets.Math, PlaySets.English })
                 for (var grade = 3; grade <= 9; grade++)
                     data.Add(game, subject, grade);
@@ -52,7 +52,7 @@ public class PlaySetsTests
                     continue;
                 }
                 Assert.Single(round.Answers, a => a.Right);
-                Assert.InRange(round.Answers.Count, 2, game == PlaySets.Arena ? 3 : 5);
+                Assert.InRange(round.Answers.Count, 2, game is PlaySets.Arena or PlaySets.Sky ? 3 : 5);
                 Assert.Equal(round.Answers.Count, round.Answers.Select(a => a.Text).Distinct().Count());
                 // Every answer that is not the right one has something to teach.
                 Assert.All(round.Answers, a => Assert.Equal(a.Right, a.Hint is null));
@@ -61,6 +61,63 @@ public class PlaySetsTests
                     Assert.DoesNotContain(round.Answers, a => a.Hint?.Contains(whole) ?? false);
             }
         }
+    }
+
+    /// <summary>The promise of the sky: every sub-topic that has questions, in both subjects, can be chosen and played.</summary>
+    [Fact]
+    public void Every_sub_topic_with_questions_can_be_flown()
+    {
+        var played = 0;
+        foreach (var topic in Curriculum.Files.SelectMany(f => f.Grades).SelectMany(g => g.Topics).SelectMany(t => t.Subtopics))
+        {
+            for (var seed = 0; seed < 8; seed++)
+            {
+                var set = PlaySets.Make(Curriculum, WorldGuide.Default, PlaySets.Sky, PlaySets.Math, 3, new Random(seed), topic: topic.Id);
+                Assert.Equal(topic.Generator is not null, set is not null);
+                if (set is null)
+                    continue;
+                Assert.Equal(topic.Id, set.SubtopicId);
+                Assert.Equal(PlaySets.Rounds, set.Rounds.Count);
+                Assert.Equal(topic.Id.StartsWith("en", StringComparison.Ordinal) ? PlaySets.English : PlaySets.Math, set.Subject);
+                foreach (var round in set.Rounds)
+                {
+                    Assert.Single(round.Answers, a => a.Right);
+                    if (set.Subject == PlaySets.Math)
+                    {
+                        // There is a picture to move for it, and no sentence.
+                        Assert.NotNull(round.HelpId);
+                        Assert.NotNull(Curriculum.Help(round.HelpId!, new Random(1))!.Try);
+                        Assert.Null(round.Words);
+                        continue;
+                    }
+                    // The pieces are the sentence, and the sentence holds the right answer.
+                    Assert.Equal(round.Steps[^1].Math, string.Join(' ', round.Words!));
+                    Assert.InRange(round.Words!.Count, 3, 7);
+                    Assert.Equal(round.Math!.Replace("___", round.Answers.Single(a => a.Right).Text), string.Join(' ', round.Words));
+                }
+                played++;
+            }
+        }
+        Assert.True(played >= 8 * 60, $"{played}");
+    }
+
+    [Fact]
+    public void Words_are_flown_only_in_a_circle_that_is_open()
+    {
+        PlaySet? Fly(string topic) => PlaySets.Make(Curriculum, WorldGuide.Default, PlaySets.Sky, PlaySets.English, 3, new Random(1), openCircle: 2, topic: topic);
+        Assert.Equal("en-words-2", Fly("en-words-2")!.SubtopicId);
+        Assert.All(new[] { "en-words-3", "en-words-0", "en-words-x", "no-such-topic" }, t => Assert.Null(Fly(t)));
+    }
+
+    [Fact]
+    public void An_island_holds_numbers_within_its_shore()
+    {
+        Assert.True(SkyIsland.IsFine([]));
+        Assert.True(SkyIsland.IsFine([new IslandPiece(3, 0, 1000)]));
+        Assert.False(SkyIsland.IsFine(null));
+        Assert.False(SkyIsland.IsFine([new IslandPiece(64, 5, 5)]));
+        Assert.False(SkyIsland.IsFine([new IslandPiece(1, -1, 5)]));
+        Assert.False(SkyIsland.IsFine([.. Enumerable.Repeat(new IslandPiece(1, 5, 5), SkyIsland.Most + 1)]));
     }
 
     [Fact]

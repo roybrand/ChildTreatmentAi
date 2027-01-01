@@ -384,7 +384,7 @@ public static class AgentEndpoints
         // What is learned inside the arena, the studio and the lab: an explanation, and rounds that are answered by playing.
         // Made by code from the question generators and the words already written; no model is called.
         child.MapGet("/play/{game}", async (
-            Guid childId, string game, string? subject, string? not, string? before, LessonService lessons, Curriculum curriculum, AppDbContext db,
+            Guid childId, string game, string? subject, string? not, string? before, string? topic, LessonService lessons, Curriculum curriculum, AppDbContext db,
             TimeProvider time, CancellationToken ct) =>
         {
             var profile = await db.Children.FirstOrDefaultAsync(c => c.Id == childId, ct);
@@ -396,10 +396,19 @@ public static class AgentEndpoints
             var easier = PracticeProgress.Of(records, now).Where(p => p.ComeBack).Select(p => p.SubtopicId).ToHashSet();
             var stored = await lessons.StoredGuideAsync(childId, ct);
             return PlaySets.Make(curriculum, stored?.Guide ?? WorldGuide.Default, game, subject ?? PlaySets.Math,
-                    Shop.GradeOf(profile, now), Random.Shared, easier, not, await lessons.OpenCircleAsync(childId, ct), before) is { } set
+                    Shop.GradeOf(profile, now), Random.Shared, easier, not, await lessons.OpenCircleAsync(childId, ct), before, topic) is { } set
                 ? Results.Ok(set)
                 : Results.NotFound();
         });
+
+        // The learner's island in the sky: what stands on it, and where.
+        child.MapGet("/sky/island", async (Guid childId, AppDbContext db, CancellationToken ct) =>
+            await SkyIsland.GetAsync(db, childId, ct) is { } pieces ? Results.Ok(pieces) : Results.NotFound());
+
+        child.MapPut("/sky/island", async (Guid childId, List<IslandPiece> pieces, AppDbContext db, CancellationToken ct) =>
+            !SkyIsland.IsFine(pieces) ? Results.BadRequest()
+            : await SkyIsland.SetAsync(db, childId, pieces, ct) ? Results.NoContent()
+            : Results.NotFound());
 
         // Where the things the learner earned stand in the shop. Only finished days and episodes bring things.
         child.MapGet("/shop/places", async (Guid childId, AppDbContext db, CancellationToken ct) =>

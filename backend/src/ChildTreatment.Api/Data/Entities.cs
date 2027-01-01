@@ -249,6 +249,15 @@ public class LabCreation : IFamilyOwned
     public DateTimeOffset CreatedAt { get; set; }
 }
 
+/// <summary>The learner's island in the sky: what stands on it and where, as numbers.</summary>
+public class Island : IFamilyOwned
+{
+    public Guid Id { get; set; }
+    public Guid FamilyId { get; set; }
+    public Guid ChildId { get; set; }
+    public string Pieces { get; set; } = "[]";
+}
+
 // Stored as numbers: add new values at the end only.
 public enum SafetySource
 {

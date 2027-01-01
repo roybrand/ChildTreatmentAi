@@ -16,10 +16,11 @@ public sealed record PlayTarget(int Nail, IReadOnlyList<int> Colors, string Hint
 /// <param name="Hint">In the lab: what helps with an amount that no known mistake explains.</param>
 /// <param name="HelpId">The question to ask help about. In the lab it is another question on the same idea, since a recipe is
 /// not a question of the bank. Null in English.</param>
+/// <param name="Words">In the sky: the whole sentence, in pieces to put in order. Null when there is no sentence.</param>
 public sealed record PlayRound(
     string Text, string? Math, IReadOnlyList<PlayAnswer> Answers, IReadOnlyList<Line> Steps, Visual? Visual = null,
     IReadOnlyList<PlayTarget>? Targets = null, IReadOnlyList<PlayPour>? Pours = null, int? Most = null, string? Hint = null,
-    string? HelpId = null);
+    string? HelpId = null, IReadOnlyList<string>? Words = null);
 
 /// <summary>What is shown before the playing starts: one worked example, or the words that will be used.</summary>
 /// <param name="Words">True when each step is a word: its meaning, and the English.</param>
@@ -47,6 +48,8 @@ public static class PlaySets
     public const string Arena = "arena";
     public const string Studio = "studio";
     public const string Lab = "lab";
+    /// <summary>The flight in the sky. It can be played on any sub-topic that has questions, and the learner chooses which.</summary>
+    public const string Sky = "sky";
     public const string Math = "math";
     public const string English = "english";
 
@@ -56,6 +59,10 @@ public static class PlaySets
     // What can be read above the game, and on a board that hangs in the goal.
     private const int LongestText = 100;
     private const int LongestAnswer = 16;
+    // A gate in the sky has more room.
+    private const int LongestSkyText = 260;
+    private const int LongestSkyAnswer = 30;
+    private const int MostPieces = 7;
 
     private static readonly Line[] Fingers =
         [new("אגודל", "thumb"), new("אצבע מורה", "index finger"), new("אמה", "middle finger"), new("קמיצה", "ring finger"), new("זרת", "little finger")];
@@ -73,11 +80,16 @@ public static class PlaySets
     /// <param name="before">A sub-topic that is still too hard: the set is on one it builds on, when there is one to play,
     /// and its numbers are small either way.</param>
     /// <param name="openCircle">How many circles of the world's words are open to this learner.</param>
+    /// <param name="topic">The sub-topic the learner chose, of any class, or a circle of words that is open to them.</param>
     /// <returns>Null when there is no such game or subject, or the class has nothing for it.</returns>
     public static PlaySet? Make(
         Curriculum curriculum, WorldGuide guide, string game, string subject, int grade, Random random,
-        IReadOnlySet<string>? easier = null, string? not = null, int openCircle = 1, string? before = null) => (game, subject) switch
+        IReadOnlySet<string>? easier = null, string? not = null, int openCircle = 1, string? before = null, string? topic = null) => (game, subject) switch
     {
+        _ when topic is not null => OnTopic(curriculum, guide, game, topic, random, easier, openCircle),
+        (Sky, Math) => FromClass(curriculum, game, subject, grade, random, easier, not ?? before, Under(curriculum, game, before), before is not null),
+        (Sky, English) => FromClass(curriculum, game, subject, grade, random, easier, not ?? before)
+                          ?? Words(guide, random.Next(1, System.Math.Clamp(openCircle, 1, WorldGuide.Circles) + 1), random),
         (Arena or Studio or Lab, Math) => FromClass(curriculum, game, subject, grade, random, easier, not ?? before, Under(curriculum, game, before), before is not null),
         // Grammar is taught from grade 5. Words are for every class.
         (Arena, English) => (random.Next(2) == 0 ? FromClass(curriculum, game, subject, grade, random, easier, not) : null)
@@ -86,6 +98,22 @@ public static class PlaySets
         (Lab, English) => LabRecipes.English(grade, random, Rounds),
         _ => null,
     };
+
+    /// <summary>A set on the sub-topic that was asked for. Null when this game cannot ask it, or its words are not open yet.</summary>
+    private static PlaySet? OnTopic(
+        Curriculum curriculum, WorldGuide guide, string game, string topic, Random random, IReadOnlySet<string>? easier, int openCircle)
+    {
+        if (topic.StartsWith(LessonService.WordsPrefix, StringComparison.Ordinal))
+            return game is Sky or Arena && int.TryParse(topic[LessonService.WordsPrefix.Length..], out var circle)
+                   && circle >= 1 && circle <= System.Math.Min(openCircle, WorldGuide.Circles)
+                ? Words(guide, circle, random)
+                : null;
+        if (game is not (Sky or Arena or Studio or Lab) || !curriculum.HasQuestions(topic)
+            || Take(curriculum, game, topic, Rounds, false, new Random(1), []).Count < Rounds)
+            return null;
+        var file = curriculum.Files.First(f => f.Grades.Any(g => g.Topics.Any(t => t.Subtopics.Any(s => s.Id == topic))));
+        return FromClass(curriculum, game, file.Subject == "mathematics" ? Math : English, curriculum.GradeOf(topic)!.Value, random, easier, null, topic);
+    }
 
     /// <summary>The sub-topics of a class that can be played.</summary>
     public static IReadOnlyList<string> Playable(Curriculum curriculum, string game, string subject, int grade) =>
@@ -159,7 +187,12 @@ public static class PlaySets
                 continue;
             }
             var (handed, made) = curriculum.Make(id, random.Next(), easy: easy)!.Value;
-            var round = game == Arena ? InTheGoal(made, random) : OnTheHand(made);
+            var round = game switch
+            {
+                Arena => InTheGoal(made, random),
+                Sky => InTheGoal(made, random, LongestSkyText, LongestSkyAnswer) is { } gate ? gate with { Words = Pieces(made) } : null,
+                _ => OnTheHand(made),
+            };
             // Two fractions to compare are asked in the same words, and only the answers tell the questions apart.
             if (round is not null && seen.Add(round.Text + round.Math + (made.Choices is null ? "" : string.Join('|', made.Choices))))
                 rounds.Add(HelpBank.Generators.Contains(curriculum.Find(id)!.Generator!) ? round with { HelpId = handed.Id } : round);
@@ -173,9 +206,28 @@ public static class PlaySets
 
     private static string Ltr(string math) => $"\u2066{math}\u2069";
 
-    private static PlayRound? InTheGoal(Question q, Random random)
+    /// <summary>A whole English sentence in its order, in pieces that are picked up one after another. An article stays with its noun.</summary>
+    private static IReadOnlyList<string>? Pieces(Question q)
     {
-        if (q.Ask.Text.Length > LongestText)
+        if (q.Ask.Math?.Contains("___") != true || q.Steps[^1].Math is not { } sentence)
+            return null;
+        var pieces = new List<string>();
+        foreach (var word in sentence.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            if (pieces.Count > 0 && pieces[^1].ToLowerInvariant() is ("a" or "an" or "the"))
+                pieces[^1] += $" {word}";
+            else
+                pieces.Add(word);
+        while (pieces.Count > MostPieces)
+        {
+            pieces[^2] += $" {pieces[^1]}";
+            pieces.RemoveAt(pieces.Count - 1);
+        }
+        return pieces;
+    }
+
+    private static PlayRound? InTheGoal(Question q, Random random, int longestText = LongestText, int longestAnswer = LongestAnswer)
+    {
+        if (q.Ask.Text.Length > longestText)
             return null;
         List<PlayAnswer> answers;
         if (q.Choices is { } choices)
@@ -193,7 +245,7 @@ public static class PlaySets
             answers = [new PlayAnswer(q.Answer.ToString(), true), .. wrong.Select(w => new PlayAnswer(w.Wrong.ToString(), false, w.Hint))];
             answers = [.. answers.OrderBy(_ => random.Next())];
         }
-        return answers.Any(a => a.Text.Length > LongestAnswer) ? null : new PlayRound(q.Ask.Text, q.Ask.Math, answers, q.Steps, q.Visual);
+        return answers.Any(a => a.Text.Length > longestAnswer) ? null : new PlayRound(q.Ask.Text, q.Ask.Math, answers, q.Steps, q.Visual);
     }
 
     /// <summary>A question whose answer can be painted: as many nails as the answer, from one to five.</summary>

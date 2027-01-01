@@ -250,8 +250,15 @@ class ApiClient {
   /// Rounds on one sub-topic, to be answered by playing: [game] is arena, studio or lab, [subject] math or english.
   /// [not] is the sub-topic that was just played.
   /// [before] is a sub-topic that is still too hard: the set is on one it builds on.
-  Future<PlaySet> playSet(String childId, String game, String subject, {String? not, String? before}) async => PlaySet.fromJson(
-      await _send('GET', '/api/children/$childId/play/$game?subject=$subject${not == null ? '' : '&not=$not'}${before == null ? '' : '&before=$before'}') as Map<String, dynamic>);
+  Future<PlaySet> playSet(String childId, String game, String subject, {String? not, String? before, String? topic}) async => PlaySet.fromJson(
+      await _send('GET', '/api/children/$childId/play/$game?subject=$subject${not == null ? '' : '&not=$not'}${before == null ? '' : '&before=$before'}${topic == null ? '' : '&topic=${Uri.encodeQueryComponent(topic)}'}') as Map<String, dynamic>);
+
+  /// The island the learner builds in the sky.
+  Future<List<IslandPiece>> island(String childId) async =>
+      _list(await _send('GET', '/api/children/$childId/sky/island'), IslandPiece.fromJson);
+
+  Future<void> saveIsland(String childId, List<IslandPiece> pieces) =>
+      _send('PUT', '/api/children/$childId/sky/island', body: [for (final p in pieces) p.toJson()]);
 
   /// A day in the arena of a sports world: a question of the learner's class for each treat.
   Future<ShopDay> arena(String childId) async =>

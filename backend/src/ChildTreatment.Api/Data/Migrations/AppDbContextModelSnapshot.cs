@@ -326,6 +326,32 @@ namespace ChildTreatment.Api.Data.Migrations
                     b.ToTable("InterviewMessages");
                 });
 
+            modelBuilder.Entity("ChildTreatment.Api.Data.Island", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChildId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FamilyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Pieces")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChildId")
+                        .IsUnique();
+
+                    b.HasIndex("FamilyId");
+
+                    b.ToTable("Islands");
+                });
+
             modelBuilder.Entity("ChildTreatment.Api.Data.LabCreation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -798,6 +824,15 @@ namespace ChildTreatment.Api.Data.Migrations
                 });
 
             modelBuilder.Entity("ChildTreatment.Api.Data.InterviewMessage", b =>
+                {
+                    b.HasOne("ChildTreatment.Api.Data.Family", null)
+                        .WithMany()
+                        .HasForeignKey("FamilyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ChildTreatment.Api.Data.Island", b =>
                 {
                     b.HasOne("ChildTreatment.Api.Data.Family", null)
                         .WithMany()

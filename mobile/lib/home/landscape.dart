@@ -60,13 +60,7 @@ class LandscapePainter extends CustomPainter {
     final t = clock.value;
     final lean = pointer?.value ?? Offset.zero;
     final w = size.width, h = size.height;
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: look.sky, stops: const [0, 0.5, 0.95])
-            .createShader(Offset.zero & size),
-    );
-    _sky(canvas, size, t, lean);
+    air(canvas, size, t, lean);
     for (var i = 0; i < 3; i++) {
       final shift = -lean.dx * (4 + i * 6);
       _hill(canvas, size, i, shift);
@@ -74,6 +68,17 @@ class LandscapePainter extends CustomPainter {
     }
     _drifting(canvas, Size(w, h), t);
     canvas.restore();
+  }
+
+  /// The sky and what floats in it, without the land. The flight game draws its worlds from it too.
+  void air(Canvas canvas, Size size, double t, Offset lean) {
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: look.sky, stops: const [0, 0.5, 0.95])
+            .createShader(Offset.zero & size),
+    );
+    _sky(canvas, size, t, lean);
   }
 
   Paint _fill(Color c) => Paint()..color = c;
@@ -330,6 +335,13 @@ class LandscapePainter extends CustomPainter {
       canvas.save();
       canvas.translate(at.dx, at.dy);
       canvas.rotate(sway);
+      plant(canvas, s, i, row, t, pick);
+      canvas.restore();
+    }
+  }
+
+  /// One thing that grows here, standing on the middle of the canvas.
+  void plant(Canvas canvas, double s, int i, int row, double t, double pick) {
       switch (look.kind) {
         case LookKind.sea:
           pick < 0.6 ? _weed(canvas, s, t + i, row) : _coral(canvas, s, row);
@@ -342,8 +354,6 @@ class LandscapePainter extends CustomPainter {
         case LookKind.world || LookKind.meadow:
           row == 2 || pick < 0.3 ? _flower(canvas, s, i) : _bush(canvas, s, row);
       }
-      canvas.restore();
-    }
   }
 
   void _bush(Canvas canvas, double s, int row) {
