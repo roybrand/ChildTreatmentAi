@@ -2,6 +2,14 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2027-01-01: The answer is what happens in the game, beginning with a bridge
+
+The founder worried that the game and the questions have no correlation. They were right about the gates: any question could stand at any of them. From now on the aim is that the answer is the thing that happens in the world. The first gate is the first example: the learner builds a bridge as long as the answer.
+
+**Why a bridge first:** about two of three mathematics questions in the sample sets have an answer that can be such a length (376 of 552). It also asks for the number itself and not for a choice, and a wrong length is seen and mended, with nothing lost.
+
+**Limits:** it is used only where the number can be a length. An angle gets no bridge, since that would teach something untrue. It should get a gate of its own.
+
 ## 2027-01-01: Hearts come back through a question
 
 In Portal Heroes a hero with no hearts left was carried back in a bubble, with full hearts. The founder asked that the learner answer a question to get them back, as more interesting. Now everything stops, one question on the same topic fills all three hearts, and the hero goes on from the same spot.

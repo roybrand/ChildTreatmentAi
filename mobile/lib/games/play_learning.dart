@@ -152,6 +152,9 @@ class PlayLearning extends ChangeNotifier {
     _changed();
   }
 
+  /// This is asked too, right after what is asked now.
+  void also(PlayRound round) => _rounds.insert(turn + 1, round);
+
   void next() {
     if (turn + 1 < _rounds.length) {
       turn++;

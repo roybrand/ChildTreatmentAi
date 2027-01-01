@@ -24,7 +24,7 @@ class Camera {
     lead += ((world.chaser != null ? 0.4 : h.face * 2.2) - lead) * math.min(1, dt * 1.8);
     final back = world.inArena ? 1.0 : 0.0;
     far += (back - far) * (still ? 1 : math.min(1, dt * 2));
-    final (tx, ty) = a != null ? (a.middle, a.y) : world.boss.state == BossState.beaten ? (world.boss.x, world.level.stops.last.y) : (h.x + lead, math.max(h.y - 1.2, world.level.top(h.x).clamp(1, 9)));
+    final (tx, ty) = a != null && (world.bridge?.sent ?? false) ? (a.wall + 5.5, a.y) : a != null ? (a.middle, a.y) : world.boss.state == BossState.beaten ? (world.boss.x, world.level.stops.last.y) : (h.x + lead, math.max(h.y - 1.2, world.level.top(h.x).clamp(1, 9)));
     if (!_set || still) {
       _set = true;
       x = tx;
@@ -152,6 +152,7 @@ class QuestPainter extends CustomPainter {
     _life(size);
     _things();
     _givers();
+    _bridge();
     _stops();
     _rival();
     _chaser();
@@ -382,7 +383,11 @@ class QuestPainter extends CustomPainter {
       final y = l.at(_t), a = _v.at(l.x0, y), b = _v.at(l.x0 + (l.x1 - l.x0) * l.grown, y - 0.42), tile = _v.tile;
       final box = RRect.fromRectAndRadius(Rect.fromPoints(a, b), Radius.circular(tile * 0.2));
       if (l.x1 - l.x0 > 8) {
-        // The bridge that an answer built is made of light.
+        if (world.built case final built?) {
+          _planks(l.x0, l.y, 9, built);
+          continue;
+        }
+        // The bridge that was given is made of light.
         for (var i = 0; i < 9 * l.grown; i++) {
           _c.drawRRect(
             RRect.fromRectAndRadius(Rect.fromLTWH(a.dx + i * tile + 2, a.dy, tile - 4, tile * 0.34), Radius.circular(tile * 0.1)),
@@ -395,6 +400,91 @@ class QuestPainter extends CustomPainter {
       _c.drawRRect(box.shift(Offset(0, tile * 0.1)), _fill(const Color(0x33000000)));
       _c.drawRRect(box, _fill(body));
       _c.drawRRect(RRect.fromRectAndRadius(Rect.fromPoints(a, Offset(b.dx, a.dy + tile * 0.2)), Radius.circular(tile * 0.14)), _fill(top));
+    }
+  }
+
+  /// Planks of a bridge of this length, over this many tiles. [falls] is from 0 to 1, when they come down.
+  void _planks(double x0, double y, double tiles, int length, {double falls = 0}) {
+    final unit = length <= 30 ? 1 : length <= 300 ? 10 : 100;
+    final each = tiles * unit / length, many = (length / unit).ceil();
+    for (var i = 0; i < many; i++) {
+      final wide = math.min(each, tiles - i * each);
+      // The last one goes first.
+      final q = (falls * 1.9 - (many - 1 - i) / many * 0.9).clamp(0.0, 1.0);
+      _in(x0 + i * each + wide / 2, y - q * q * 7, () {
+        _c.rotate(q * (i.isEven ? 2.2 : -1.8));
+        final plank = RRect.fromRectAndRadius(Rect.fromLTWH(-wide / 2 + 0.02, 0, wide - 0.04, 0.34), Radius.circular(math.min(0.1, wide / 3)));
+        final main = (i ~/ 5).isEven ? const Color(0xFFFFB347) : const Color(0xFFFF8A5C);
+        _c.drawRRect(plank.shift(const Offset(0, 0.07)), _fill(const Color(0xFF8A4B22)));
+        _c.drawRRect(plank, _fill(main));
+        _c.drawLine(Offset(-wide / 2 + 0.08, 0.06), Offset(wide / 2 - 0.08, 0.06), _line(Colors.white.withValues(alpha: 0.6), 0.04));
+      });
+    }
+  }
+
+  void _badge(String text, double x, double y, Color color, {double size = 0.62}) {
+    final words = _words.of(text, _v.tile * size, color == _asked ? const Color(0xFF2A1E5C) : Colors.white), at = _v.at(x, y);
+    final box = RRect.fromRectAndRadius(Rect.fromCenter(center: at, width: math.max(words.width, _v.tile * size) + _v.tile * 0.3, height: words.height + _v.tile * 0.08), Radius.circular(_v.tile * 0.2));
+    _c.drawRRect(box.inflate(_v.tile * 0.05), _fill(Colors.white));
+    _c.drawRRect(box, _fill(color));
+    words.paint(_c, at - Offset(words.width / 2, words.height / 2));
+  }
+
+  static const _asked = Color(0xFFFFC53D), _found = Color(0xFF1FA05A), _off = Color(0xFFD65A31);
+
+  /// The pit that is as wide as the answer, the bridge that is sent over it, and the line on the road where it is built.
+  void _bridge() {
+    final stop = world.level.stops.first, b = world.bridge;
+    final near = stop.wall + 1, far = near + 9;
+    if (b == null && world.built == null || far < _v.left - 2 || stop.start > _v.right + 2) {
+      return;
+    }
+    // How wide the pit is, as it is written in a drawing: two ends, and the number or what is asked between them.
+    final done = world.built != null;
+    final low = _v.at(near, stop.y - 1.5), end = _v.at(far, stop.y - 1.5), mark = _line(Colors.white.withValues(alpha: 0.9), _v.tile * 0.07);
+    _c.drawLine(low, end, mark);
+    for (final p in [low, end]) {
+      _c.drawLine(p - Offset(0, _v.tile * 0.25), p + Offset(0, _v.tile * 0.25), mark);
+    }
+    _badge(done ? '${world.built}' : '?', near + 4.5, stop.y - 1.5, done ? _found : _asked);
+    if (b == null) {
+      return;
+    }
+    if (b.sent) {
+      final out = Curves.easeInOut.transform((b.run / Bridge.out).clamp(0, 1).toDouble());
+      // It is as long next to the pit as its number is next to the answer. Far too long goes only as far as is seen,
+      // and one that is off by a little is still seen to be off.
+      final true9 = 9 * b.length / b.goal;
+      final whole = b.fits ? 9.0 : b.length < b.goal ? math.min(8.3, true9) : true9.clamp(9.8, 11.6);
+      final falls = b.fits ? 0.0 : ((b.run - Bridge.hold) / (Bridge.end - Bridge.hold)).clamp(0.0, 1.0);
+      if (out > 0.02) {
+        _c.save();
+        _c.clipRect(Rect.fromLTRB(_v.at(near, 0).dx, 0, math.max(_v.at(near, 0).dx, _v.at(near + whole * out, 0).dx) + (falls > 0 ? 400 : 0), _v.size.height));
+        _planks(near, stop.y, whole, b.length, falls: falls);
+        _c.restore();
+      }
+      if (falls == 0) {
+        _badge('${b.length}', near + math.min(whole * out, 9.4), stop.y + 0.75, b.run < Bridge.out ? const Color(0xFF6A55B8) : b.fits ? _found : _off);
+      }
+      return;
+    }
+    // The line of numbers in the road, with what was laid on it.
+    final from = stop.middle - Stop.field / 2, tiles = Stop.field / b.most;
+    final y = stop.y - 0.14;
+    _c.drawRRect(RRect.fromRectAndRadius(Rect.fromPoints(_v.at(from - 0.1, y + 0.06), _v.at(from + Stop.field + 0.1, y - 0.46)), Radius.circular(_v.tile * 0.14)), _fill(const Color(0xE61C1147)));
+    if (b.length > 0) {
+      _planks(from, y, b.length * tiles, b.length);
+    }
+    for (var i = 0; i <= 10; i++) {
+      final x = from + Stop.field * i / 10, big = i % 5 == 0;
+      _c.drawLine(_v.at(x, y - 0.46), _v.at(x, y - (big ? 0.66 : 0.56)), _line(Colors.white, _v.tile * 0.05));
+      if (big) {
+        final words = _words.of('${b.most * i ~/ 10}', math.max(11, _v.tile * 0.3), Colors.white, outline: true);
+        words.paint(_c, _v.at(x, y - 0.68) - Offset(words.width / 2, 0));
+      }
+    }
+    if (b.length > 0) {
+      _badge('${b.length}', from + b.length * tiles, y - 0.95, const Color(0xFF6A55B8), size: 0.55);
     }
   }
 
@@ -843,6 +933,10 @@ class QuestPainter extends CustomPainter {
       return;
     }
     final wide = math.min(Stop.field / many - 0.18, 3.2);
+    final answers = switch (world.bridge) {
+      final b? => ['−${b.laid.lastOrNull ?? ''}', for (final s in b.steps) '+$s', ''],
+      _ => this.answers,
+    };
     for (final c in world.crystals) {
       if (c.gone) {
         continue;
@@ -861,6 +955,23 @@ class QuestPainter extends CustomPainter {
         _c.drawRRect(box, Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(color, Colors.white, 0.35)!, color, Color.lerp(color, Colors.black, 0.18)!]).createShader(box.outerRect));
         _c.drawRRect(box.deflate(0.05), _line(Colors.white.withValues(alpha: 0.85), 0.06));
       });
+      if (world.bridge case final b? when c.index == b.blocks - 1) {
+        // The one that sends the bridge: a bridge.
+        _in(x, y, scale: scale, () {
+          final line = _line(Colors.white, 0.1);
+          _c.drawLine(const Offset(-0.62, 0.18), const Offset(0.62, 0.18), line);
+          for (final side in const [-0.3, 0.3]) {
+            _c.drawLine(Offset(side, 0.38), Offset(side, -0.36), line);
+          }
+          _c.drawPath(
+              Path()
+                ..moveTo(-0.62, 0.1)
+                ..quadraticBezierTo(-0.4, -0.02, -0.3, -0.34)
+                ..quadraticBezierTo(0, 0.28, 0.3, -0.34)
+                ..quadraticBezierTo(0.4, -0.02, 0.62, 0.1),
+              _line(Colors.white, 0.07));
+        });
+      }
       if (!flying && c.index < answers.length && c.born > 0.6) {
         final text = answers[c.index], room = (wide - 0.24) * _v.tile, tall = Crystal.high * _v.tile * 0.9;
         var size = _v.tile * (text.length <= 5 ? 0.62 : text.length <= 9 ? 0.46 : 0.36);

@@ -104,7 +104,40 @@ class Cry {
   double t = 0;
 }
 
-enum Beat { jump, leap, land, fire, pop, gem, star, hurt, bubble, spring, box, ask, choose, open, mega, chase, slam, struck, shield, win, first, errand, helped }
+enum Beat { jump, leap, land, fire, pop, gem, star, hurt, bubble, spring, box, ask, choose, open, mega, chase, slam, struck, shield, win, first, errand, helped, laid, sent, falls, fits }
+
+/// A bridge that is built by hand: blocks over the road add to its length, and then it is sent over the pit, which is
+/// as wide as [goal]. What is too short does not reach, and what is too long runs over the bank.
+class Bridge {
+  Bridge(this.steps, this.goal, this.most);
+
+  /// What each block adds. Before them hangs one that takes the last piece back, and after them one that sends it.
+  final List<int> steps;
+  final int goal;
+
+  /// The end of the line on the road.
+  final int most;
+  final laid = <int>[];
+  int get length => laid.fold(0, (a, b) => a + b);
+  bool get fits => length == goal;
+  int get blocks => steps.length + 2;
+
+  /// The time since it was sent, in seconds. Below 0 it is still being built.
+  double run = -1;
+  bool get sent => run >= 0;
+
+  /// It is out after [out]. One that fits is crossed soon after, and one that does not is seen for a while, and falls.
+  static const out = 1.4, hold = 2.5, end = 3.3;
+
+  /// What the one who knows would hit next.
+  int get next {
+    if (fits) {
+      return blocks - 1;
+    }
+    final left = goal - length;
+    return left < 0 ? 0 : 1 + steps.lastIndexWhere((s) => s <= left);
+  }
+}
 
 /// The game itself. It knows nothing of mathematics or English: it hangs as many answers as it is told, says which
 /// one was hit, and is told what to do about it.
@@ -141,6 +174,16 @@ class World extends ChangeNotifier {
   /// What is asked at now: the last stop that was come to and is not open.
   Stop? asking;
   double _wave = 0;
+
+  /// What is built now to get over the pit, and how long the one that was built is.
+  Bridge? bridge;
+  int? built;
+
+  /// A bridge was sent, and it is known whether it fits.
+  void Function(int length, bool fits)? onBridge;
+
+  /// Whether something is asked at a place also when its way was already won.
+  bool Function(Stop)? stillAsks;
 
   /// Who needs help where the hero is now, and what can be caught for them.
   Errand? errand;
@@ -262,7 +305,8 @@ class World extends ChangeNotifier {
 
   void _heroStep(double dt, Pad pad) {
     final h = hero;
-    if (done) {
+    // While a bridge is on its way there is only that to look at.
+    if (done || (bridge?.sent ?? false)) {
       pad = Pad();
     }
     final want = ((pad.right ? 1 : 0) - (pad.left ? 1 : 0)) * _speed;
@@ -755,7 +799,7 @@ class World extends ChangeNotifier {
         if (!s.open && h.x > s.start + 0.6) {
           chaser = null;
           // What was won on the way opens this one.
-          if (s.kind != StopKind.boss && level.errands[level.stops.indexOf(s)].done) {
+          if (s.kind != StopKind.boss && level.errands[level.stops.indexOf(s)].done && !(stillAsks?.call(s) ?? false)) {
             _pass(s);
             break;
           }
@@ -803,6 +847,7 @@ class World extends ChangeNotifier {
         }
       }
     }
+    _bridgeStep(dt);
     // While something is asked there is always somebody to jump on.
     final a = asking;
     if (a != null && !a.open && a.kind != StopKind.boss && crystals.isNotEmpty) {
@@ -825,14 +870,87 @@ class World extends ChangeNotifier {
       return;
     }
     crystals.clear();
+    bridge = null;
     final each = Stop.field / many;
     for (var i = 0; i < many; i++) {
       crystals.add(Crystal(i, a.middle + (i - (many - 1) / 2) * each, a.y + 4.35));
     }
   }
 
+  /// Hangs the blocks of a bridge instead of answers.
+  void build(Bridge b) {
+    hang(b.blocks);
+    bridge = b;
+  }
+
+  void _lay(Bridge b, Crystal c) {
+    if (b.sent) {
+      return;
+    }
+    if (c.index == b.blocks - 1) {
+      send();
+    } else if (c.index == 0) {
+      if (b.laid.isNotEmpty) {
+        cries.add(Cry('−${b.laid.removeLast()}', c.x, c.y + 1.5));
+        _say(Beat.choose);
+      }
+    } else if (b.length + b.steps[c.index - 1] <= b.most) {
+      b.laid.add(b.steps[c.index - 1]);
+      cries.add(Cry('+${b.laid.last}', c.x, c.y + 1.5));
+      _burst(c.x, c.y, 6, 0.13, 3);
+      _say(Beat.laid);
+    }
+  }
+
+  /// The bridge that was built goes out over the pit.
+  void send() {
+    final b = bridge;
+    if (b == null || b.sent || b.length == 0) {
+      return;
+    }
+    b.run = 0;
+    _say(Beat.sent);
+  }
+
+  void _bridgeStep(double dt) {
+    final b = bridge, a = asking;
+    if (b == null || !b.sent || a == null) {
+      return;
+    }
+    final before = b.run;
+    b.run += dt;
+    bool comesTo(double time) => before < time && b.run >= time;
+    if (comesTo(Bridge.out)) {
+      if (b.fits) {
+        _burst(a.wall + 10, a.y + 0.5, 40, 0.13, 7);
+      }
+      _say(b.fits ? Beat.fits : Beat.falls);
+    }
+    if (b.fits && comesTo(Bridge.hold)) {
+      built = b.goal;
+      bridge = null;
+      crystals.clear();
+      score += 50;
+      onBridge?.call(b.goal, true);
+      _pass(a);
+      for (final l in level.ledges) {
+        if (l.x0 > a.start && l.x0 < a.wall + 4) {
+          l.grown = 1;
+        }
+      }
+    } else if (!b.fits && comesTo(Bridge.end)) {
+      // What was laid stays, to add to it or to take from it.
+      b.run = -1;
+      onBridge?.call(b.length, false);
+    }
+  }
+
   void _choose(Crystal c) {
     c.bump = 1;
+    if (bridge case final b?) {
+      _lay(b, c);
+      return;
+    }
     shake = math.max(shake, 0.1);
     _say(Beat.choose);
     onChoose?.call(c.index);

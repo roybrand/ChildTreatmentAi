@@ -6,6 +6,7 @@ import 'package:child_treatment/api/token_store.dart';
 import 'package:child_treatment/home/look.dart';
 import 'package:child_treatment/main.dart';
 import 'package:child_treatment/quest/bot.dart';
+import 'package:child_treatment/quest/bridge.dart';
 import 'package:child_treatment/quest/kingdom.dart';
 import 'package:child_treatment/quest/quest_book.dart';
 import 'package:child_treatment/quest/quest_door.dart';
@@ -28,8 +29,9 @@ import 'package:http/testing.dart';
 const _child = Child(id: 'c1', nickname: 'נועה', age: 9, isTeen: false, grade: 3);
 
 /// The right answer is always the second.
-Map<String, dynamic> _round(int n, {bool picture = false, bool figure = false}) => {
-      'text': picture ? 'מהם השיעורים של הנקודה?' : 'חשבו.',
+Map<String, dynamic> _round(int n, {bool picture = false, bool figure = false, bool length = false}) => {
+      // An angle is not as long as anything, so it is chosen and not built.
+      'text': picture ? 'מהם השיעורים של הנקודה?' : length ? 'חשבו.' : 'בת כמה מעלות הזווית?',
       if (!picture) 'math': '$n + 2',
       if (picture) 'picture': {'kind': 'plane', 'numbers': [3, 4], 'labels': <String>[], 'caption': 'נקודה, 3 ימינה ו-4 למעלה.', 'at': 0, 'frames': 1},
       if (figure) ...{
@@ -52,7 +54,7 @@ Finder key(String name) => find.byKey(ValueKey(name));
 void main() {
   final asked = <String>[];
   final recorded = <bool>[];
-  var refuse = false, rounds = 6, picture = false, figure = false;
+  var refuse = false, rounds = 6, picture = false, figure = false, build = false;
 
   setUp(() {
     Scene.animate = false;
@@ -63,6 +65,7 @@ void main() {
     rounds = 6;
     picture = false;
     figure = false;
+    build = false;
     QuestBook.lights.value = 0;
     Look.chosen.value = LookKind.meadow;
     QuestBook.store = MemoryLookStore();
@@ -93,7 +96,8 @@ void main() {
                 ],
                 'answer': '7',
               },
-              'rounds': [for (var i = 0; i < rounds; i++) _round(10 + i, picture: picture, figure: figure)],
+              'rounds': [for (var i = 0; i < rounds; i++) _round(10 + i, picture: picture, figure: figure, length: build)],
+              if (build) 'easier': [_round(3, length: true)],
             });
           }
           if (path.endsWith('/result')) {
@@ -267,6 +271,103 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  /// The code that plays the real screen, and helps whoever is on the way.
+  Future<void> playUntil(WidgetTester tester, bool Function(World w) when, {bool help = true}) async {
+    final w = game(tester);
+    final screen = tester.state(find.byType(QuestScreen)) as dynamic;
+    final bot = Bot(w, screen.round as int? Function(), help ? screen.find as int? Function() : null);
+    for (var i = 0; i < 60 * 200 && !when(w); i++) {
+      bot.think(1 / 60);
+      pad(tester)
+        ..right = bot.pad.right
+        ..left = bot.pad.left
+        ..jump = bot.pad.jump
+        ..fire = bot.pad.fire;
+      await tester.pump(const Duration(microseconds: 16667));
+    }
+    expect(when(w), isTrue);
+    pad(tester).clear();
+  }
+
+  testWidgets('at the first gate the answer is built: too short falls and says why, and the right one is crossed', (tester) async {
+    Scene.animate = true;
+    build = true;
+    await open(tester, quest(client()), size: const Size(1280, 720));
+    await tester.tap(key('quest-go'));
+    await run(tester, 0.2);
+    await atFirst(tester);
+    final w = game(tester);
+    expect(find.text(Strings.bridgeAsk), findsOneWidget);
+    expect(w.crystals, hasLength(4));
+    Future<void> press(LogicalKeyboardKey k) async {
+      await tester.sendKeyEvent(k);
+      await run(tester, 0.7);
+    }
+
+    // 5 + 5 + 1 is one of the answers that are known to be met, and its own words come.
+    await press(LogicalKeyboardKey.digit3);
+    await press(LogicalKeyboardKey.digit3);
+    await press(LogicalKeyboardKey.digit2);
+    expect(w.bridge!.length, 11);
+    expect(find.text(Strings.bridgeHowKeys(4)), findsOneWidget);
+    await press(LogicalKeyboardKey.enter);
+    await run(tester, 3.5);
+    expect(tester.widget<Text>(key('quest-hint')).data, '💡 ${Strings.bridgeShort} זה 10 ועוד 1.');
+    expect(w.level.stops.first.open, isFalse);
+    await press(LogicalKeyboardKey.digit2);
+    await press(LogicalKeyboardKey.digit4);
+    await run(tester, 3);
+    expect(w.level.stops.first.open, isTrue);
+    expect(key('quest-told'), findsOneWidget);
+    expect(recorded, [false]);
+    // At the other gates the answers hang as before.
+    await playUntil(tester, (w) => w.asking != null && w.crystals.isNotEmpty, help: false);
+    expect(w.bridge, isNull);
+    expect(w.crystals, hasLength(3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('whoever has the planks is still asked how long, with one question more, and the level ends', (tester) async {
+    Scene.animate = true;
+    build = true;
+    await open(tester, quest(client()), size: const Size(412, 860));
+    await tester.tap(key('quest-go'));
+    await tester.pump();
+    await playUntil(tester, (w) => w.bridge != null);
+    final w = game(tester);
+    expect(w.level.errands.first.done, isTrue);
+    expect(find.text('3 + 2'), findsOneWidget);
+    await playUntil(tester, (w) => w.done);
+    expect(w.built, 5);
+    expect(QuestBook.lights.value, 7);
+    expect(asked, hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('whoever chooses answers chooses them at the bridge too', (tester) async {
+    Scene.animate = true;
+    build = true;
+    Support.current.value = {Support.chooseAnswers};
+    await open(tester, quest(client()));
+    await tester.tap(key('quest-go'));
+    await run(tester, 0.2);
+    await atFirst(tester);
+    expect(game(tester).bridge, isNull);
+    expect(game(tester).crystals, hasLength(3));
+  });
+
+  test('a bridge is only for a number that can be a length, and a few jumps build it', () {
+    Bridge? of(String text, List<String> answers) =>
+        bridgeOf(PlayRound(text: text, steps: const [], answers: [for (final (i, a) in answers.indexed) PlayAnswer(text: a, right: i == 0)]));
+    expect(of('מהו שטח המשולש בסמ"ר?', ['15', '30', '11'])!.most, 50);
+    expect(of('חשבו.', ['354', '353', '355'])!.steps, [1, 10, 100]);
+    // The line does not tell the size of an answer that is far off.
+    expect(of('כמה הם 20% מתוך 80?', ['16', '64', '1600'])!.most, 100);
+    for (final (text, right) in const [('בת כמה מעלות הזווית?', '38'), ('חשבו.', '-4'), ('חשבו.', '1/2'), ('חשבו.', '0.33'), ('חשבו.', '1'), ('חשבו.', '999')]) {
+      expect(of(text, [right, '3']), isNull, reason: right);
+    }
+  });
+
   testWidgets('a touch on an answer hits it, and the game goes on around the question', (tester) async {
     Scene.animate = true;
     await open(tester, quest(client()));
@@ -317,24 +418,6 @@ void main() {
     await run(tester, 0.5);
     expect(w.t, greaterThan(t));
   });
-
-  /// The code that plays the real screen, and helps whoever is on the way.
-  Future<void> playUntil(WidgetTester tester, bool Function(World w) when, {bool help = true}) async {
-    final w = game(tester);
-    final screen = tester.state(find.byType(QuestScreen)) as dynamic;
-    final bot = Bot(w, screen.round as int? Function(), help ? screen.find as int? Function() : null);
-    for (var i = 0; i < 60 * 200 && !when(w); i++) {
-      bot.think(1 / 60);
-      pad(tester)
-        ..right = bot.pad.right
-        ..left = bot.pad.left
-        ..jump = bot.pad.jump
-        ..fire = bot.pad.fire;
-      await tester.pump(const Duration(microseconds: 16667));
-    }
-    expect(when(w), isTrue);
-    pad(tester).clear();
-  }
 
   testWidgets('three on the way are helped, and what they give opens the gates', (tester) async {
     Scene.animate = true;

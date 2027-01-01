@@ -697,6 +697,13 @@ class Strings {
   static const questStruck = 'המגן נשבר! עכשיו לתקוף! 💥';
   static const questShield = 'יש לו עוד מגן! 🛡';
   static const questBubble = 'בועה הצילה אותך. ממשיכים מכאן 🫧';
+  // The gate where the answer is the length of the bridge.
+  static const bridgeAsk = '🌉 אורך הגשר הוא התשובה';
+  static const bridgeHow = 'קפיצה כפולה לתוך לבנה, או נגיעה בה, מוסיפה לגשר. 🌉 שולח אותו לדרך';
+  static String bridgeHowKeys(int many) => 'מקישים 1 עד $many במקלדת, או קופצים פעמיים לתוך הלבנים. כשהאורך מוכן: 🌉 או Enter';
+  static const bridgeShort = 'קצר מדי, הגשר לא מגיע.';
+  static const bridgeLong = 'ארוך מדי, הגשר עובר את הגדה.';
+  static const bridgeFits = 'בדיוק! 🌉';
   // No hearts left: a question fills them.
   static const reviveAsk = 'תשובה אחת ממלאת את כל הלבבות';
   static const reviveFull = 'הלבבות מלאים! ❤️';

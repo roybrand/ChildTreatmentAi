@@ -29,6 +29,19 @@ The three kinds come in every level, in an order that changes. In each the learn
 - **The scroll is not recorded**, since it shows the way. It is practice with the steps in hand
 - About one question in seven has no line with a whole number to take out, such as comparing fractions. It becomes a hunt for thieves
 
+## The bridge that is as long as the answer
+
+The founder asked what the playing and the questions have to do with each other. At the gates, little: any question could stand there. So at the first gate the answer is no longer chosen. It is what is built:
+
+- **The pit is as wide as the answer.** Blocks over the road add 1, 5, 10 or 100 to the bridge, one takes the last piece back, and one sends it. A line of numbers in the road shows how long it is so far
+- **Then it is sent, and what happens is the feedback.** Too short does not reach, and too long runs over the bank. Its length beside the pit is in the true proportion, except that a miss of a little is drawn large enough to see. When the length is a mistake that is known, its own explanation comes too. What was laid stays, so it is mended and not begun again
+- **There are no answers to choose from**, so it cannot be solved by striking out. Trying lengths until one fits still works, and it is recorded as not known yet
+- **Only for a whole number from 2 to 900 that can be a length** and takes at most 18 blocks. Angles, fractions, numbers under zero, words and English keep the answers that hang
+- **Whoever did the first mission has the planks, and is still asked how many.** It is one question more, with small numbers. The other missions open their gates as before. Topics with no smaller questions keep the old way too
+- On a screen without movement, or for a learner who chooses from answers, the answers hang here as well
+
+The next gates in the same spirit, not built: a ramp at the angle, a tank filled to the part, a scale that opens the gate, and in English an instruction that is carried out.
+
 ## The light that comes back
 
 The giant stole the light, so every world begins grey and in the evening. The success has to change something that can be seen:
@@ -85,6 +98,7 @@ App only, in `lib/quest/`. The server gives it the `sky` sets.
 - `errand_task.dart`: makes a mission out of any question
 - `kingdom.dart`: the kingdom, and when each thing in it is built
 - `quest_painter.dart`, `quest_screen.dart`, `quest_door.dart`, `quest_book.dart`
+- The bridge: `Bridge` in `lib/quest/world.dart`, and which questions get one in `lib/quest/bridge.dart`
 - The drawings of questions: `lib/games/figure_pictures.dart` in the app, `Learning/Figures.cs` on the server
 - The music is made by code in `widgets/sfx.dart`, with no sound files. There is none yet in the app for phones
 

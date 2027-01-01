@@ -206,6 +206,66 @@ void main() {
     });
   }
 
+  for (final (name, topic, size) in const [
+    ('wide', 'g7-areas-quadrilaterals', Size(1280, 720)),
+    ('phone', 'g7-equations-word', Size(412, 860)),
+    ('low', 'g3-add-subtract', Size(860, 412)),
+  ]) {
+    testWidgets('the bridge, $name', skip: skip, (tester) async {
+      Scene.animate = true;
+      addTearDown(() => Scene.animate = false);
+      await pump(tester, (api) => QuestScreen(api: api, child: child, world: null, topic: topic, seed: 21), size);
+      await tester.tap(find.byKey(const ValueKey('quest-go')));
+      await tester.pump();
+      final w = (tester.state(find.byType(QuestScreen)) as dynamic).game as World;
+      w.hero
+        ..x = w.level.stops.first.start + 5
+        ..y = w.level.stops.first.y;
+      Future<void> wait(double seconds) async {
+        for (var i = 0; i < seconds * 60; i++) {
+          await tester.pump(const Duration(microseconds: 16667));
+        }
+      }
+
+      Future<void> hit(int block) async {
+        w.fire(to: w.crystals[block]);
+        await wait(0.7);
+      }
+
+      await wait(2);
+      await shot('${name}_b1');
+      for (var k = w.bridge!.next; k < w.bridge!.blocks - 1; k = w.bridge!.next) {
+        await hit(k);
+      }
+      // One piece too few, and then one too many.
+      final last = w.bridge!.laid.last;
+      await hit(0);
+      await shot('${name}_b2');
+      w.send();
+      await wait(2);
+      await shot('${name}_b3');
+      await wait(0.9);
+      await shot('${name}_b4');
+      await wait(1.5);
+      await shot('${name}_b5');
+      final one = 1 + w.bridge!.steps.indexOf(last);
+      await hit(one);
+      await hit(one);
+      w.send();
+      await wait(2);
+      await shot('${name}_b6');
+      await wait(2);
+      await hit(0);
+      w.send();
+      await wait(2);
+      await shot('${name}_b7');
+      await wait(0.8);
+      w.hero.x = w.level.stops.first.wall + 4;
+      await wait(1);
+      await shot('${name}_b8');
+    });
+  }
+
   testWidgets('the kingdom', skip: skip, (tester) async {
     for (final n in const [0, 1, 9, 30, 60, 110]) {
       QuestBook.lights.value = n;

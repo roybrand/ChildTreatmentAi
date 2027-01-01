@@ -232,6 +232,62 @@ void main() {
     expect(world.hero.y, greaterThan(world.level.top(world.hero.x)));
   });
 
+  group('the bridge that is as long as the answer', () {
+    (World, List<(int, bool)>) at(Bridge bridge) {
+      final world = _world(9), sent = <(int, bool)>[];
+      _at(world, 0);
+      world
+        ..onBridge = ((length, fits) => sent.add((length, fits)))
+        ..build(bridge);
+      return (world, sent);
+    }
+
+    void hit(World world, int block) {
+      world.fire(to: world.crystals[block]);
+      _run(world, 0.8, (_) {});
+    }
+
+    test('what is too short or too long falls, and what was laid stays to be mended', () {
+      final (world, sent) = at(Bridge(const [1, 5], 12, 20));
+      final stop = world.level.stops.first;
+      // With nothing laid there is nothing to send.
+      hit(world, 3);
+      expect(world.bridge!.sent, isFalse);
+      hit(world, 2);
+      hit(world, 2);
+      hit(world, 3);
+      _run(world, Bridge.end, (pad) => pad.right = true);
+      expect((sent.single, world.bridge!.length, stop.open), ((10, false), 10, false));
+      hit(world, 2);
+      world.send();
+      _run(world, Bridge.end + 0.2, (_) {});
+      expect(sent.last, (15, false));
+      hit(world, 0);
+      hit(world, 1);
+      hit(world, 1);
+      expect(world.hero.hearts, World.fullHearts);
+      world.send();
+      _run(world, Bridge.end, (_) {});
+      expect((sent.last, stop.open, world.built, world.bridge), ((12, true), true, 12, null));
+      // And it holds whoever walks over it.
+      _run(world, 4, (pad) => pad.right = world.hero.x < stop.wall + 7);
+      expect(world.hero.x, greaterThan(stop.wall + 6));
+      expect(world.hero.y, closeTo(stop.y, 0.1));
+    });
+
+    test('it is never longer than the line on the road, and the next block is always known', () {
+      final (world, _) = at(Bridge(const [1, 5], 18, 20));
+      for (var i = 0; i < 5; i++) {
+        hit(world, 2);
+      }
+      expect(world.bridge!.length, 20);
+      for (var i = 0; i < 10 && !world.bridge!.fits; i++) {
+        hit(world, world.bridge!.next);
+      }
+      expect((world.bridge!.length, world.bridge!.next), (18, 3));
+    });
+  });
+
   test('without movement, every answer found leads to the next place until the end', () {
     final world = _world(2);
     var ended = 0;

@@ -19,6 +19,8 @@ import '../widgets/sfx.dart';
 import '../widgets/speaker.dart';
 import '../widgets/studio_parts.dart';
 import '../widgets/visuals.dart';
+import '../widgets/supports.dart';
+import 'bridge.dart';
 import 'errand_task.dart';
 import 'kingdom.dart';
 import 'level.dart';
@@ -113,7 +115,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
   @visibleForTesting
   int? Function() get find => () => _game.errand == null ? null : _task?.right;
   @visibleForTesting
-  int? Function() get round => () => _play.solved ? null : _play.round?.answers.indexWhere((a) => a.right);
+  int? Function() get round => () => _play.solved ? null : _game.bridge != null ? _game.bridge!.next : _play.round?.answers.indexWhere((a) => a.right);
 
   static const _bossAt = [LookKind.world, LookKind.meadow, LookKind.sea, LookKind.space, LookKind.candy, LookKind.snow];
   String get _bossName => Strings.questBosses[_bossAt.indexOf(_place)];
@@ -175,6 +177,8 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
       ..onErrand = _ask
       ..onPick = _pick
       ..onEmpty = _empty
+      ..onBridge = _bridged
+      ..stillAsks = _stillAsks
       ..onDone = _finish;
     _worlds++;
     _camera.follow(_game, 0, still: true);
@@ -308,6 +312,16 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
       case Beat.win:
         Sfx.fanfare();
         _say(Strings.questWin, 3);
+      case Beat.laid:
+        Sfx.star(_tune++);
+      case Beat.sent:
+        Sfx.whoosh();
+      case Beat.fits:
+        Sfx.cheer(0.7);
+        _say(Strings.bridgeFits);
+      case Beat.falls:
+        Sfx.drop();
+        _say(_game.bridge!.length < _game.bridge!.goal ? Strings.bridgeShort : Strings.bridgeLong);
       case Beat.land || Beat.choose:
         break;
     }
@@ -340,9 +354,13 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
           // What was said about a piece says nothing about the answers.
           _play.say(null);
         }
-        _game.hang(round.answers.length);
-        for (final c in _game.crystals) {
-          c.gone = _play.gone.contains(c.index);
+        if (_builds && bridgeOf(round) != null) {
+          _game.build(bridgeOf(round)!);
+        } else {
+          _game.hang(round.answers.length);
+          for (final c in _game.crystals) {
+            c.gone = _play.gone.contains(c.index);
+          }
         }
       }
       if (mounted) {
@@ -388,6 +406,40 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     _game.revive();
     Sfx.unlock();
     _focus.requestFocus();
+  }
+
+  /// At the first gate the answer is not chosen but built, where there is movement and nobody asked for answers to
+  /// choose from.
+  bool get _builds => _moves && _game.asking?.kind == StopKind.bridge && !Support.on(Support.chooseAnswers);
+
+  /// Who helped Poppy has the planks. How many are needed is still a question, a small one, and it is one more.
+  bool _stillAsks(Stop stop) {
+    final set = _play.set;
+    if (stop.kind != StopKind.bridge || !_moves || Support.on(Support.chooseAnswers) || set == null || _play.loading || _play.finished || !_play.solved) {
+      return false;
+    }
+    final fit = set.easier.where((r) => bridgeOf(r) != null).lastOrNull;
+    if (fit == null) {
+      return false;
+    }
+    _play.also(fit);
+    return true;
+  }
+
+  /// A bridge was sent over the pit.
+  void _bridged(int length, bool fits) {
+    final round = _play.round;
+    if (round == null || _play.solved) {
+      return;
+    }
+    if (fits) {
+      Sfx.success();
+      _found(round);
+      _play.solve();
+    } else {
+      final (i, why) = metAs(round, length);
+      _play.miss(i, [length < lengthOf(round)! ? Strings.bridgeShort : Strings.bridgeLong, ?why].join(' '));
+    }
   }
 
   void _choose(int i) {
@@ -532,6 +584,8 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
         _pause(false);
       } else if (_revive?.full ?? false) {
         _filled();
+      } else if (_running && _game.bridge != null) {
+        _game.send();
       } else {
         return KeyEventResult.ignored;
       }
@@ -572,6 +626,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     {LogicalKeyboardKey.digit2, LogicalKeyboardKey.numpad2, PhysicalKeyboardKey.digit2},
     {LogicalKeyboardKey.digit3, LogicalKeyboardKey.numpad3, PhysicalKeyboardKey.digit3},
     {LogicalKeyboardKey.digit4, LogicalKeyboardKey.numpad4, PhysicalKeyboardKey.digit4},
+    {LogicalKeyboardKey.digit5, LogicalKeyboardKey.numpad5, PhysicalKeyboardKey.digit5},
   ];
 
   /// The number under an answer sends a star to it, from wherever the hero stands.
@@ -1238,6 +1293,8 @@ class _Panel extends StatelessWidget {
             if (round != null) ...[
               if (task case final task?)
                 Text('📜 ${Strings.errandFrom(task.index)}', key: const ValueKey('quest-errand'), textAlign: TextAlign.center, style: _why)
+              else if (game.bridge != null)
+                Text(Strings.bridgeAsk, key: const ValueKey('quest-bridge'), textAlign: TextAlign.center, style: _why.copyWith(fontSize: 16))
               else if (!small)
                 Text('⚡ ${Strings.questAsk[kind!.index]}', textAlign: TextAlign.center, style: _why),
               const SizedBox(height: 4),
@@ -1283,7 +1340,7 @@ class _Panel extends StatelessWidget {
                 ),
               const SizedBox(height: 2),
               Text(
-                      still ? Strings.questHowStill : task != null ? _how(task!) : keys ? Strings.questHowKeys(round.answers.length) : Strings.questHow,
+                      still ? Strings.questHowStill : game.bridge != null ? (keys ? Strings.bridgeHowKeys(game.bridge!.blocks) : Strings.bridgeHow) : task != null ? _how(task!) : keys ? Strings.questHowKeys(round.answers.length) : Strings.questHow,
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Color(0xFFDCE3FF), fontSize: 14, height: 1.3),
                     ),
