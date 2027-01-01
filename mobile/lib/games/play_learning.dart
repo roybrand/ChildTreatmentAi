@@ -189,12 +189,15 @@ class PlayLine extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => Text(
+  Widget build(BuildContext context) => FittedBox(
+        // Mathematics is read in one line, so where there is little room it gets smaller.
+        fit: BoxFit.scaleDown,
+        child: Text(
         text,
         textAlign: TextAlign.center,
         textDirection: _hebrew.hasMatch(text) ? TextDirection.rtl : TextDirection.ltr,
         style: TextStyle(color: color, fontSize: text.length > 24 ? size * 0.78 : size, fontWeight: FontWeight.w800, height: 1.25),
-      );
+      ));
 }
 
 /// The question of the round, over the game: what is asked, what was learned from a miss, and the way on.
@@ -607,7 +610,7 @@ class _Beside extends StatelessWidget {
         ? text
         : LayoutBuilder(
             builder: (context, box) => low && box.maxWidth > 280
-                ? Row(children: [Expanded(child: text), const SizedBox(width: 8), QuestionPicture(picture, height: 116, plate: true, answer: answer)])
+                ? Row(children: [Expanded(child: text), const SizedBox(width: 8), QuestionPicture(picture, height: box.maxWidth < 330 ? 92 : 116, plate: true, answer: answer)])
                 : Column(mainAxisSize: MainAxisSize.min, children: [text, const SizedBox(height: 6), QuestionPicture(picture, height: answer == null ? 160 : 136, plate: true, answer: answer)]),
           );
   }

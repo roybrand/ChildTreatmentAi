@@ -9,7 +9,7 @@ namespace ChildTreatment.Api.Learning;
 /// The numbers of a <c>figure</c> are its parts, one after another. Each begins with its <see cref="Part"/>, and places
 /// are in hundredths, with y going down.
 /// </remarks>
-public static class Figures
+public static partial class Figures
 {
     /// <summary>
     /// Shape: colour, how many points, and the points. Line: style, from, to. Label: place, which label, and 1 when it is

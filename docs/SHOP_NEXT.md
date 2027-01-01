@@ -17,6 +17,14 @@ These come from [SAFETY.md](SAFETY.md), [LEARNING_NEEDS.md](LEARNING_NEEDS.md), 
 - **The repository is public.** Never put anything from `private/` into a committed file.
 - Update [STATUS.md](STATUS.md) and [DECISIONS.md](DECISIONS.md) after each step, as [CLAUDE.md](../CLAUDE.md) asks.
 
+## What is asked, drawn
+
+Since 2027-01-01 a question in the shop, the lab and the days of the nail studio and the team comes with a drawing: a bar in parts, jumps on a number line, groups, a till, a shape to scale. A "?" is on what is looked for, and it turns into the answer once it is found. Code makes it from the numbers of the request.
+
+- The makers are in `Learning/Figures.Stories.cs`. Which request gets which is in `Learning/ShopFigures.cs`, and the lab's are next to each recipe in `LabRecipes.cs`. A new kind of request needs a row there
+- None for stories that are acted out, gifts and shots, which have things of their own to look at, or for the code of two numbers, the lab's product of two brackets, and recipes in English
+- `StoryFiguresTests.cs` checks them
+
 ## Where the shop lives now
 
 | Piece | File |

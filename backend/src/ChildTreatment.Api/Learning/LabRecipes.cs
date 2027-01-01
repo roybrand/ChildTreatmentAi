@@ -40,7 +40,8 @@ public static class LabRecipes
 
     /// <summary>A round, unless its answer does not fit the glass. A mistake that comes out as no whole amount is left out.</summary>
     private static PlayRound? Round(
-        string text, string? math, int item, int answer, Line[] steps, (double Wrong, string Hint)[] slips, Visual? visual = null)
+        string text, string? math, int item, int answer, Line[] steps, (double Wrong, string Hint)[] slips, Visual? visual = null,
+        Visual? picture = null)
     {
         if (answer is < 1 or > Largest)
             return null;
@@ -55,7 +56,7 @@ public static class LabRecipes
             [new PlayAnswer($"{answer}", true), .. known.Select(s => new PlayAnswer($"{(int)s.Wrong}", false, s.Hint))],
             steps, visual, Pours: [new PlayPour(item, answer)],
             Most: new[] { 10, 20, 40, 60, Largest }.First(size => size >= most),
-            Hint: tells ? first.Text : $"{first.Text} \u2066{first.Math}\u2069");
+            Hint: tells ? first.Text : $"{first.Text} \u2066{first.Math}\u2069", Picture: picture);
     }
 
     private static readonly Dictionary<string, Recipe> Recipes = new()
@@ -67,7 +68,7 @@ public static class LabRecipes
                 [new($"אותו מספר, {b}, חוזר בכל אחד מ-{a} הבקבוקונים. זה כפל.", $"{a}·{b}"), new("ביחד:", $"{a}·{b} = {a * b}")],
                 [(a + b, $"נראה שהמספרים חוברו. כאן יש {a} בקבוקונים, ובכל אחד {b} טיפות."),
                  (a * b - b, "חסר בקבוקון אחד. סופרים שוב כמה בקבוקונים יש."), (a * b + b, "יש כאן בקבוקון אחד יותר מדי.")],
-                new Visual("rows", [a, b]));
+                new Visual("rows", [a, b]), picture: Figures.Shelves(a, b));
         },
         ["g3-division"] = (r, easy, i) =>
         {
@@ -75,7 +76,7 @@ public static class LabRecipes
             return Round($"מחלקים {n} טיפות {He(i)} ל-{a} בקבוקונים, שווה בשווה. כמה טיפות לכל בקבוקון?", null, i, b,
                 [new($"איזה מספר כפול {a} נותן {n}?", $"{a}·□ = {n}"), new("ולכן:", $"{n} : {a} = {b}")],
                 [(n - a, $"נראה שהמספרים חוסרו. כאן מחלקים את {n} ל-{a} חלקים שווים."), (a, $"{a} הוא מספר הבקבוקונים. שואלים כמה טיפות יש באחד.")],
-                new Visual("share", [n, a]));
+                new Visual("share", [n, a]), picture: Figures.GroupsOf(n, a));
         },
         ["g3-add-subtract"] = (r, easy, i) =>
         {
@@ -94,7 +95,7 @@ public static class LabRecipes
             return Round($"במתכון יש {n} טיפות {He(i)}. כבר נמזגו {had}. כמה טיפות עוד חסרות?", null, i, n - had, steps,
                 [(n + had, "נראה שהמספרים חוברו. חלק כבר נמזג, ושואלים רק מה חסר."),
                  (backwards, "בספרת היחידות חוסר הגדול מהקטן לפי הסדר ההפוך. אפשר להשלים קודם לעשרת הבאה."),
-                 (n - had + 10, "יש כאן עשרת אחת יותר מדי. אפשר להשלים קודם לעשרת הבאה.")]);
+                 (n - had + 10, "יש כאן עשרת אחת יותר מדי. אפשר להשלים קודם לעשרת הבאה.")], picture: Figures.Rest(n, had));
         },
         ["g4-multiply"] = (r, easy, i) =>
         {
@@ -106,7 +107,7 @@ public static class LabRecipes
                 [new($"מפרקים את {a}: קודם העשרות.", $"{b}·{tens} = {b * tens}"), new("ועכשיו היחידות.", $"{b}·{ones} = {b * ones}"),
                  new("מחברים את שני החלקים.", $"{b * tens} + {b * ones} = {a * b}")],
                 [(b * tens + ones, $"נראה שהיחידות, {ones}, לא הוכפלו ב-{b}. מכפילים כל חלק, ואז מחברים."),
-                 (b * tens, $"חסר החלק של היחידות: גם {b}·{ones} נכנס לסכום."), (a + b, $"נראה שהמספרים חוברו. כאן יש {b} כדים, ובכל אחד {a} טיפות.")]);
+                 (b * tens, $"חסר החלק של היחידות: גם {b}·{ones} נכנס לסכום."), (a + b, $"נראה שהמספרים חוברו. כאן יש {b} כדים, ובכל אחד {a} טיפות.")], picture: Figures.Equal(b, a));
         },
         ["g4-fraction-of-amount"] = (r, easy, i) =>
         {
@@ -115,7 +116,7 @@ public static class LabRecipes
                 [new($"מחלקים את {n} ל-{b} חלקים שווים.", $"{n} : {b} = {k}"), new($"לוקחים {a} חלקים כאלה.", $"{a}·{k} = {a * k}")],
                 [(k, $"זה חלק אחד מתוך {b}. לוקחים {a} חלקים כאלה."), (n - a * k, "זה החלק שנשאר. שואלים על החלק האחר."),
                  ((double)n / a, $"נראה שחילקו ב-{a}. המספר שלמטה, {b}, אומר לכמה חלקים מחלקים.")],
-                new Visual("groups", [n, b, a]));
+                new Visual("groups", [n, b, a]), picture: Figures.GroupsOf(n, b, a));
         },
         ["g5-natural-order"] = (r, easy, i) =>
         {
@@ -123,7 +124,7 @@ public static class LabRecipes
             return Round($"מתחילים עם {a} מ״ל {He(i)}, ומוסיפים {b} כפות של {c} מ״ל. כמה מ״ל {He(i)} יש ביחד?", $"{a} + {b}·{c}", i, a + b * c,
                 [new("קודם הכפל: כמה יש בכל הכפות.", $"{b}·{c} = {b * c}"), new("ואז מוסיפים את מה שהיה בהתחלה.", $"{a} + {b * c} = {a + b * c}")],
                 [((a + b) * c, $"נראה שקודם חיברו {a} ועוד {b}. רק הכפות מכילות {c} מ״ל כל אחת, אז הכפל קודם."),
-                 (b * c, $"זה מה שיש בכפות. היו כבר {a} מ״ל בהתחלה."), (a + b + c, $"נראה שהכול חובר. {b} כפות של {c} מ״ל הן כפל.")]);
+                 (b * c, $"זה מה שיש בכפות. היו כבר {a} מ״ל בהתחלה."), (a + b + c, $"נראה שהכול חובר. {b} כפות של {c} מ״ל הן כפל.")], picture: Figures.Till(a, b, c));
         },
         ["g5-fractions-equal"] = (r, easy, i) => Equal(r, easy, i),
         ["g6-fractions-equal"] = (r, easy, i) => Equal(r, easy, i),
@@ -139,7 +140,7 @@ public static class LabRecipes
             return Round($"כמות ה{He(i)} לפי מספר הבקבוקים, x, היא הביטוי שלמטה. כמה מ״ל צריך כש-x הוא {x}?", $"{a}x + {b}", i, a * x + b,
                 [new($"{a}x הוא {a} כפול x. מציבים {x} במקום x.", $"{a}·{x} = {a * x}"), new("ומוסיפים את המספר החופשי.", $"{a * x} + {b} = {a * x + b}")],
                 [(a + x + b, $"נראה ש-{a} ו-{x} חוברו. {a}x הוא כפל."), (a * 10 + x + b, $"{a}x איננו מספר עם שתי ספרות. הוא {a} כפול x."),
-                 (a * (x + b), $"רק x מוכפל ב-{a}. את {b} מוסיפים בסוף."), (a * x, $"נשאר עוד להוסיף {b}.")]);
+                 (a * (x + b), $"רק x מוכפל ב-{a}. את {b} מוסיפים בסוף."), (a * x, $"נשאר עוד להוסיף {b}.")], picture: Figures.Till(b, x, a));
         },
         ["g7-equations-solve"] = (r, easy, i) =>
         {
@@ -148,7 +149,7 @@ public static class LabRecipes
                 [new($"מורידים את {b} המ״ל שנוספו בלי המשאבה.", $"{a}x = {c} {M} {b} = {c - b}"), new($"מחלקים ל-{a} לחיצות.", $"x = {c - b} : {a} = {x}")],
                 [(c - b, $"זה מה שיצא בכל {a} הלחיצות. שואלים על לחיצה אחת."),
                  ((double)(c + b) / a, $"נראה ש-{b} נוסף. הוא כבר בתוך {c}, אז מורידים אותו."),
-                 ((double)c / a, $"גם {b} המ״ל שנוספו בלי המשאבה חולקו. קודם מורידים אותם."), (c - b - a, $"{a}x הוא כפל, אז בסוף מחלקים ב-{a}.")]);
+                 ((double)c / a, $"גם {b} המ״ל שנוספו בלי המשאבה חולקו. קודם מורידים אותם."), (c - b - a, $"{a}x הוא כפל, אז בסוף מחלקים ב-{a}.")], picture: Figures.Parts(a, b, c));
         },
         ["g7-equations-both-sides"] = (r, easy, i) =>
         {
@@ -157,7 +158,7 @@ public static class LabRecipes
                 [new($"מורידים {X(c)} מכל צד, והכדים נשארים שווים.", $"{more}x + {b} = {d}"), new($"מורידים {b} מכל צד.", $"{more}x = {d - b}"),
                  new($"מחלקים ב-{more}.", $"x = {x}")],
                 [(d - b, $"זה הערך של {more}x. נשאר עוד לחלק."), ((double)(d - b) / (a + c), $"ה-x נמצא בשני הצדדים. מורידים {X(c)} מכל צד, ולא מוסיפים."),
-                 ((double)(d + b) / more, $"את {b} מורידים משני הצדדים, ולא מוסיפים.")]);
+                 ((double)(d + b) / more, $"את {b} מורידים משני הצדדים, ולא מוסיפים.")], picture: Figures.SameLength(a, b, c, d));
         },
         ["g7-arithmetic-powers"] = (r, easy, i) =>
         {
@@ -168,7 +169,7 @@ public static class LabRecipes
                  new("מכפילים אחד אחרי השני.", string.Join(" → ", Enumerable.Range(1, n).Select(k => $"{(int)System.Math.Pow(a, k)}"))),
                  new("ולכן:", $"{a}{Sup(n)} = {value}")],
                 [(a * n, $"נראה ש-{a} הוכפל ב-{n}. חזקה היא {a} כפול עצמו, שוב ושוב."), ((int)System.Math.Pow(a, n - 1), "חסר ערבוב אחד."),
-                 (value * a, "יש כאן ערבוב אחד יותר מדי.")]);
+                 (value * a, "יש כאן ערבוב אחד יותר מדי.")], picture: Figures.Nested(a, n));
         },
         ["g8-percent-change"] = (r, easy, i) =>
         {
@@ -183,7 +184,7 @@ public static class LabRecipes
                  up ? new("הגרסה גדולה יותר, אז מוסיפים.", $"{n} + {part} = {n + part}") : new("הגרסה קטנה יותר, אז מחסרים.", $"{n} {M} {part} = {n - part}")],
                 [(part, "זה רק השינוי. שואלים כמה צריך בסוף."), (up ? n + p : n - p, $"{p}% הם לא {p} מ״ל. מוצאים קודם כמה הם {p}% מ-{n}."),
                  (up ? n - part : n + part, up ? "כאן הגרסה גדולה יותר." : "כאן הגרסה קטנה יותר.")],
-                new Visual("percent", [p, n, part]));
+                new Visual("percent", [p, n, part]), picture: up ? Figures.PercentMore(p, n) : Figures.PercentLess(p, n));
         },
         ["g8-proportion"] = (r, easy, i) =>
         {
@@ -192,14 +193,14 @@ public static class LabRecipes
                 b++;
             return Round($"ל-{a} בקבוקים צריך {a * k} מ״ל {He(i)}. כמה מ״ל צריך ל-{b} בקבוקים?", $"{a} : {a * k} = {b} : x", i, b * k,
                 [new("קודם מוצאים כמה צריך לבקבוק אחד.", $"{a * k} : {a} = {k}"), new($"ואז ל-{b} בקבוקים.", $"{b}·{k} = {b * k}")],
-                [(a * k + b - a, "נראה שההפרש במספר הבקבוקים נוסף לכמות. ביחס ישר מכפילים, ולא מוסיפים."), (k, "זו הכמות לבקבוק אחד.")]);
+                [(a * k + b - a, "נראה שההפרש במספר הבקבוקים נוסף לכמות. ביחס ישר מכפילים, ולא מוסיפים."), (k, "זו הכמות לבקבוק אחד.")], picture: Figures.Rate(a * k, a, b, "בקבוקים", "מ״ל"));
         },
         ["g8-linear-value"] = (r, easy, i) =>
         {
             int m = R(r, 2, easy ? 4 : 9), x = R(r, 2, easy ? 5 : 9), b = R(r, 2, easy ? 9 : 20);
             return Round($"בכד יש {b} מ״ל {He(i)}, ובכל דקה נוספים {m} מ״ל. כמה מ״ל יש אחרי {x} דקות?", $"y = {m}x + {b}", i, m * x + b,
                 [new($"מה שנוסף ב-{x} דקות.", $"{m}·{x} = {m * x}"), new("ועוד מה שהיה בהתחלה.", $"y = {m * x} + {b} = {m * x + b}")],
-                [(m * x, $"זה רק מה שנוסף. בכד היו כבר {b} מ״ל."), ((m + b) * x, $"רק {m} המ״ל נוספים בכל דקה. {b} המ״ל היו שם פעם אחת, בהתחלה."), (m + x + b, $"{m} מ״ל בכל דקה, {x} דקות: זה כפל.")]);
+                [(m * x, $"זה רק מה שנוסף. בכד היו כבר {b} מ״ל."), ((m + b) * x, $"רק {m} המ״ל נוספים בכל דקה. {b} המ״ל היו שם פעם אחת, בהתחלה."), (m + x + b, $"{m} מ״ל בכל דקה, {x} דקות: זה כפל.")], picture: Figures.Till(b, x, m));
         },
         ["g8-equations-brackets"] = (r, easy, i) =>
         {
@@ -207,7 +208,7 @@ public static class LabRecipes
             return Round($"{a} צנצנות זהות. בכל אחת {b} מ״ל מים ועוד x מ״ל {He(i)}. ביחד {c} מ״ל. כמה {He(i)} בצנצנת?", $"{a}(x + {b}) = {c}", i, x,
                 [new($"מחלקים ב-{a}: כמה יש בצנצנת אחת.", $"x + {b} = {c} : {a} = {x + b}"), new("מורידים את המים.", $"x = {x + b} {M} {b} = {x}")],
                 [(x + b, $"זה כל מה שיש בצנצנת. {b} מ״ל מתוכו הם מים."), ((double)(c - b) / a, $"בכל צנצנת יש {b} מ״ל מים, ולא רק באחת. קודם מחלקים ב-{a}."),
-                 (c - a * b, $"זו הכמות בכל {a} הצנצנות. שואלים על אחת.")]);
+                 (c - a * b, $"זו הכמות בכל {a} הצנצנות. שואלים על אחת.")], picture: Figures.Kits(a, b, c));
         },
         ["g8-systems-solve"] = (r, easy, i) =>
         {
@@ -216,7 +217,7 @@ public static class LabRecipes
             return Round($"{He(i)} (x) ו{other} (y) הם ביחד {s} מ״ל. יש {d} מ״ל יותר {He(i)}. כמה מ״ל {He(i)}?", $"x + y = {s},  x {M} y = {d}", i, x,
                 [new("מחברים את שתי המשוואות, וה-y מתבטל.", $"2x = {s} + {d} = {s + d}"), new("מחלקים ב-2.", $"x = {s + d} : 2 = {x}")],
                 [(y, $"זו הכמות של ה{other}. שואלים על המרכיב האחר."), (s - d, $"זה הערך של 2y. נשאר עוד לחלק ב-2, ושואלים על x."),
-                 (s + d, "זה הערך של 2x. נשאר עוד לחלק ב-2."), (s / 2.0, $"זה חצי. כאן אחד המרכיבים גדול ב-{d} מהאחר.")]);
+                 (s + d, "זה הערך של 2x. נשאר עוד לחלק ב-2."), (s / 2.0, $"זה חצי. כאן אחד המרכיבים גדול ב-{d} מהאחר.")], picture: Figures.SumAndGap(s, d));
         },
         ["g9-powers-natural"] = (r, easy, i) =>
         {
@@ -224,7 +225,7 @@ public static class LabRecipes
             return Round($"בכל ערבוב הכמות גדלה פי {a}. ערבבו {m} פעמים ואז עוד {n}. מוזגים {He(i)} כמספר המעריך החסר.", $"{a}{Sup(m)}·{a}{Sup(n)} = {a}^□", i, m + n,
                 [new($"המעריך אומר כמה פעמים כופלים ב-{a}. סופרים את כולן: {m} פעמים, ועוד {n}."), new("בכפל של חזקות עם אותו בסיס מחברים את המעריכים.", $"{a}{Sup(m)}·{a}{Sup(n)} = {a}{Sup(m + n)}"),
                  new("המעריך הוא:", $"{m} + {n} = {m + n}")],
-                [(m * n, "נראה שהמעריכים הוכפלו. כאן יש ערבובים, ואחריהם עוד ערבובים."), (System.Math.Abs(m - n), "מחסרים מעריכים בחילוק. כאן יש כפל.")]);
+                [(m * n, "נראה שהמעריכים הוכפלו. כאן יש ערבובים, ואחריהם עוד ערבובים."), (System.Math.Abs(m - n), "מחסרים מעריכים בחילוק. כאן יש כפל.")], picture: Figures.Factors(a, m, n));
         },
         ["g9-powers-negative"] = (r, easy, i) =>
         {
@@ -232,7 +233,7 @@ public static class LabRecipes
             var value = (int)System.Math.Pow(a, n);
             return Round($"מוזגים {He(i)} כמספר החסר במכנה.", $"{a}⁻{Sup(n)} = 1/□", i, value,
                 [new($"כשהמעריך קטן ב-1, מחלקים ב-{a}. כשהוא 0 יוצא 1, וכשממשיכים לחלק יוצא שבר."), new("לכן מעריך שלילי הוא אחד חלקי החזקה עם המעריך החיובי.", $"{a}⁻{Sup(n)} = 1/{a}{Sup(n)}"), new("ובמכנה:", $"{a}{Sup(n)} = {value}")],
-                [(a * n, $"{a}{Sup(n)} הוא {a} כפול עצמו, ולא {a}·{n}."), (n, "זה המעריך. במכנה עומדת כל החזקה.")]);
+                [(a * n, $"{a}{Sup(n)} הוא {a} כפול עצמו, ולא {a}·{n}."), (n, "זה המעריך. במכנה עומדת כל החזקה.")], picture: Figures.Nested(a, n));
         },
         ["g9-quadratic-equations"] = (r, easy, i) =>
         {
@@ -241,7 +242,7 @@ public static class LabRecipes
                 int x = R(r, 2, easy ? 6 : 12), b = R(r, 1, easy ? 9 : 40), c = x * x + b;
                 return Round($"כמות ה{He(i)} היא x מ״ל. כמות היא תמיד חיובית. כמה מוזגים?", $"x² + {b} = {c}", i, x,
                     [new($"מחפשים איזו כמות מקיימת את המשוואה. קודם משאירים את \u2066x²\u2069 לבד: מורידים {b} משני הצדדים.", $"x² = {c - b}"), new($"איזה מספר כפול עצמו הוא {c - b}?", $"x = {x},  x = {M}{x}"), new("כמות היא חיובית, ולכן:", $"x = {x}")],
-                    [(c - b, $"זה הערך של x². מחפשים מספר שכפול עצמו הוא {c - b}."), ((c - b) / 2.0, "נראה שחילקו ב-2. x² הוא x כפול x, ולא 2 כפול x.")]);
+                    [(c - b, $"זה הערך של x². מחפשים מספר שכפול עצמו הוא {c - b}."), ((c - b) / 2.0, "נראה שחילקו ב-2. x² הוא x כפול x, ולא 2 כפול x.")], picture: Figures.SquareAndMore(b, c));
             }
             int p = R(r, 2, 12), q = R(r, 1, 12);
             if (p == q)
@@ -265,7 +266,7 @@ public static class LabRecipes
         return Round($"{Bar(a, b)} מהתערובת הם {He(i)}. מכינים {b * k} כפיות. כמה מהן {He(i)}?", $"{a}/{b} = □/{b * k}", i, a * k,
             [new($"פי כמה גדל המספר שלמטה, מ-{b} ל-{b * k}?", $"{b * k} : {b} = {k}"), new($"גם המספר שלמעלה גדל פי {k}.", $"{a}·{k} = {a * k}")],
             [(a + b * k - b, "נראה שנוסף אותו מספר למעלה ולמטה. בשברים שווים מכפילים את שניהם."), (k, $"זה פי כמה גדלה הכמות. גם {a} גדל פי {k}."), (a, "המספר שלמטה גדל, אז גם שלמעלה גדל.")],
-            new Visual("fraction-split", [a, b, k]));
+            new Visual("fraction-split", [a, b, k]), picture: Figures.SameFraction(a, b, b * k));
     }
 
     private static PlayRound? Mean(Random r, bool easy, int i)
@@ -278,7 +279,7 @@ public static class LabRecipes
         return Round($"ניסו {count} גרסאות. כמות ה{He(i)} במ״ל הייתה: {string.Join(", ", numbers)}. מוזגים את הממוצע.", null, i, sum / count,
             [new("מחברים את כל הכמויות.", $"{string.Join(" + ", numbers)} = {sum}"), new($"מחלקים שווה בשווה בין {count} הגרסאות.", $"{sum} : {count} = {sum / count}")],
             [(sum, $"זה הסכום. נשאר לחלק אותו ב-{count}."), (numbers.Max(), "זו הכמות הגדולה ביותר. הממוצע נמצא בין הקטנה לגדולה."),
-             (numbers[count / 2], "זו אחת הגרסאות. בממוצע מאחדים את כולן ומחלקים שווה בשווה.")]);
+             (numbers[count / 2], "זו אחת הגרסאות. בממוצע מאחדים את כולן ומחלקים שווה בשווה.")], picture: Figures.Columns(numbers));
     }
 
     private static PlayRound? Percent(Random r, bool easy, int i)
@@ -293,7 +294,7 @@ public static class LabRecipes
                 ? [new("10% הם עשירית.", $"{n} : 10 = {n / 10}"), new($"{p}% הם {p / 10} עשיריות כאלה.", $"{p / 10}·{n / 10} = {part}")]
                 : [new($"{p}% הם {p} מתוך 100.", $"{n}·{p} = {n * p}"), new("מחלקים ב-100.", $"{n * p} : 100 = {part}")],
             [(p, $"{p}% הם לא {p} מ״ל. זה {p} מתוך כל 100, ובבקבוק יש {n}."), (n - part, "זה כל השאר. שואלים על החלק הזה."), ((double)n / p, $"נראה ש-{n} חולק ב-{p}. אפשר להתחיל מ-10%, שהם עשירית.")],
-            new Visual("percent", [p, n, part]));
+            new Visual("percent", [p, n, part]), picture: Figures.PercentOf(p, n));
     }
 
     private static PlayRound? Ratio(Random r, bool easy, int i)
@@ -307,7 +308,7 @@ public static class LabRecipes
              new($"בכל סיבוב יש {a} מ״ל {He(i)}.", $"{a}·{k} = {a * k}")],
             [(b * k, $"זו הכמות של ה{other}. המספר הראשון ביחס הוא של ה{He(i)}."), (k, $"זה מספר הסיבובים. בכל סיבוב יש {a} מ״ל {He(i)}."),
              (a == 1 ? 0 : (double)n / a, $"נראה ש-{n} חולק ב-{a}. בסיבוב אחד יש גם {other}."), ((double)n / 2, "זה חצי. היחס אומר ששתי הכמויות לא שוות.")],
-            new Visual("shelves", [a, b, k], [He(i), other]));
+            new Visual("shelves", [a, b, k], [He(i), other]), picture: Figures.Share(a, b, k));
     }
 
     // ---- Recipes in English ----

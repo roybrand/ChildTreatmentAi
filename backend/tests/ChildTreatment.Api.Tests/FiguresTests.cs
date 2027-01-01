@@ -20,7 +20,7 @@ public class FiguresTests
         Enumerable.Range(0, 300).Select(seed => QuestionBank.Make(generator, seed, easy: seed % 3 == 0));
 
     /// <summary>Goes over the parts as the app does, and returns the labels that were placed: which, and if it is what is looked for.</summary>
-    private static List<(int Label, bool Asked)> Read(IReadOnlyList<int> n)
+    internal static List<(int Label, bool Asked)> Read(IReadOnlyList<int> n)
     {
         var labels = new List<(int, bool)>();
         var i = 0;

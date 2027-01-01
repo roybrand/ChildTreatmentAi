@@ -49,6 +49,10 @@ import 'package:http/testing.dart';
 /// A small stand-in for the server, enough to walk through the app.
 /// What is learned in the two games, by subject. When null the server has none, and the games are played freely.
 Map<String, dynamic>? plays;
+
+/// A line with a "?" on what is looked for, for the questions of the studio when it is set.
+Map<String, dynamic>? studioPicture;
+const _line = {'kind': 'figure', 'numbers': [1, 0, 0, 0, 1000, 0, 2, 500, 100, 0, 1], 'labels': ['?'], 'caption': 'ציור: קו.', 'at': 0, 'frames': 1};
 final askedPlays = <String>[];
 
 Map<String, dynamic> _times(int a, int b, {bool count = false}) => {
@@ -565,7 +569,7 @@ class FakeServer {
               'face': '👩',
               'says': 'ממלאים 3 בקבוקים, ובכל בקבוק 7 כפיות נצנצים. כמה ביחד?',
               'subtopicId': 'g3-times',
-              'question': {'id': 'shop-$kind:1', 'text': 'חשבו.', 'math': '3·7', 'options': ['20', '21', '22']},
+              'question': {'id': 'shop-$kind:1', 'text': 'חשבו.', 'math': '3·7', 'options': ['20', '21', '22'], 'picture': studioPicture},
               'product': {'emoji': '💅', 'name': ''},
               'thanks': '',
             },
@@ -2400,6 +2404,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final size in const [Size(412, 915), Size(1280, 760)]) {
+    testWidgets('what a customer asks is drawn, and the answer goes on the drawing once it is found, on ${size.width.round()}', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      final server = await pumpApp(tester, ready: true, coaching: false);
+      final first = (server.shopDay['customers'] as List).first as Map<String, dynamic>;
+      server.shopDay['customers'] = [
+        {...first, 'question': {...first['question'] as Map<String, dynamic>, 'picture': _line}},
+      ];
+      await enter(tester, 'games');
+      await tester.ensureVisible(find.byKey(const ValueKey('shop-open')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('shop-open')));
+      await tester.pumpAndSettle();
+      final list = find.descendant(of: find.byKey(ShopScreen.listKey), matching: find.byType(Scrollable)).first;
+      final drawing = find.byKey(const ValueKey('shop-picture'), skipOffstage: false);
+      expect(tester.widget<QuestionPicture>(drawing).answer, isNull);
+      for (final (given, seen) in const [('10', null), ('21', '21')]) {
+        await tester.scrollUntilVisible(find.byKey(const ValueKey('shop-answer')), 100, scrollable: list);
+        await tester.enterText(find.byKey(const ValueKey('shop-answer')), given);
+        await tester.ensureVisible(find.byKey(const ValueKey('shop-give')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('shop-give')));
+        await tester.pumpAndSettle();
+        expect(tester.widget<QuestionPicture>(drawing).answer, seen);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   /// Opens a day whose only order is a gift of these sizes, and returns the page's list.
   Future<(FakeServer, Finder)> openGift(WidgetTester tester, List<int> sizes, {Set<String> supports = const {}}) async {
     tester.view.devicePixelRatio = 1;
@@ -2419,6 +2454,7 @@ void main() {
           'id': box ? 'shop-gift-box:1' : 'shop-gift-lid:1',
           'text': 'מתנה',
           'options': box ? ['26', '24', '52'] : ['8', '15', '16'],
+          'picture': _line,
           'game': {'kind': 'wrap', 'numbers': sizes},
         },
       },
@@ -2432,6 +2468,8 @@ void main() {
     await tester.pumpAndSettle();
     final list = find.descendant(of: find.byKey(ShopScreen.listKey), matching: find.byType(Scrollable)).first;
     expect(find.text(Strings.shopGift), findsOneWidget);
+    // The gift itself is what there is to look at.
+    expect(find.byKey(const ValueKey('shop-picture')), findsNothing);
     return (server, list);
   }
 
@@ -3402,6 +3440,25 @@ void main() {
     await tester.tapAt(tester.getCenter(key('nail-2')));
     await tester.pumpAndSettle();
     expect(shown(tester).nails[2].bare, isTrue);
+  });
+
+  testWidgets('a question of the studio is drawn, and the answer goes on the drawing once it is found', (tester) async {
+    addTearDown(() => studioPicture = null);
+    studioPicture = _line;
+    await openStudio(tester);
+    await tester.tap(key('studio-tab-magic'));
+    await tester.pumpAndSettle();
+    String? seen() => tester.widget<QuestionPicture>(key('studio-picture')).answer;
+    for (final (given, answer) in const [('10', null), ('21', '21')]) {
+      expect(seen(), isNull);
+      await tester.ensureVisible(key('studio-answer'));
+      await tester.enterText(key('studio-answer'), given);
+      await tester.ensureVisible(key('studio-try'));
+      await tester.tap(key('studio-try'));
+      await tester.pumpAndSettle();
+      expect(seen(), answer);
+    }
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('questions open the treats, and a picture is kept in the album', (tester) async {

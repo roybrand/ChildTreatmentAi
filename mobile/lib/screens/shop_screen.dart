@@ -27,6 +27,7 @@ import '../widgets/sfx.dart';
 import '../widgets/shop_spots.dart';
 import '../widgets/speaker.dart';
 import '../widgets/supports.dart';
+import '../widgets/visuals.dart';
 import '../widgets/trail.dart';
 import 'arrange_shop_screen.dart';
 import 'supports_screen.dart';
@@ -666,7 +667,23 @@ class _ShopScreenState extends State<ShopScreen> {
     ];
   }
 
+  /// The place, a little smaller on a day with drawings, so what is asked and its drawing are seen together.
   Widget _stage(ShopDay day, {required bool closed}) {
+    final whole = _wholeStage(day, closed: closed);
+    if (!day.customers.any((c) => c.question.picture != null)) {
+      return whole;
+    }
+    const smaller = 0.68;
+    final high = _team ? TeamStage.height : ShopStage.height;
+    return LayoutBuilder(
+      builder: (context, box) => SizedBox(
+        height: high * smaller,
+        child: FittedBox(fit: BoxFit.fill, child: SizedBox(width: box.maxWidth / smaller, height: high, child: whole)),
+      ),
+    );
+  }
+
+  Widget _wholeStage(ShopDay day, {required bool closed}) {
     final customer = closed ? null : _customer;
     final surprise = closed ? null : day.surpriseAt(_turn);
     final party = surprise?.kind == 'party' ? surprise!.customers : const <int>[];
@@ -726,6 +743,13 @@ class _ShopScreenState extends State<ShopScreen> {
 
     final story = customer.story;
     final storyHelp = _storyHelp;
+    // What is asked, drawn. Once it is worked out, the answer stands where the question mark was. A story that is
+    // acted out has things of its own to look at.
+    final drawing = switch (customer.question.picture) {
+      final picture? when storyHelp == null && !_isGift && !_isShot =>
+        QuestionPicture(picture, key: const ValueKey('shop-picture'), height: 150, plate: true, answer: _solved ? check?.answer : null),
+      _ => null,
+    };
     return [
       // While a story is told there is one thing to look at. The shop comes back when it is worked out.
       Visibility(
@@ -742,11 +766,21 @@ class _ShopScreenState extends State<ShopScreen> {
       ],
       // What the person at the counter says. Who it is, when it is not just a customer.
       if (!_guided) ...[
-        _Bubble(
-          key: ValueKey('says-$_turn-$_solved'),
-          label: _label,
-          text: _solved ? customer.thanks : customer.says,
-          product: customer.product,
+        LayoutBuilder(
+          builder: (context, box) {
+            final bubble = _Bubble(
+              key: ValueKey('says-$_turn-$_solved'),
+              label: _label,
+              text: _solved ? customer.thanks : customer.says,
+              product: customer.product,
+            );
+            if (drawing == null) {
+              return bubble;
+            }
+            return box.maxWidth > 560
+                ? Row(children: [Expanded(child: bubble), const SizedBox(width: 12), drawing])
+                : Column(children: [bubble, const SizedBox(height: 8), drawing]);
+          },
         ),
         Center(
           child: ReadAloudButton(lines: [

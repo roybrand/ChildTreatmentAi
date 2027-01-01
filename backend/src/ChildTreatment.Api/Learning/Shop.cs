@@ -386,6 +386,7 @@ public static partial class Shop
         {
             var request = chosen[i];
             var (handed, made) = Pick(curriculum, request, request.Story ? story : null, easy(request, i), random, seen, small);
+            handed = handed with { Picture = DrawingOf(request, made, handed.Picture) };
             // A gift carries the numbers of the wrapping game.
             if (Gifts.FirstOrDefault(g => g.Request == request) is { Sizes: { } sizes })
                 handed = handed with { Game = new Visual("wrap", sizes(made)) };

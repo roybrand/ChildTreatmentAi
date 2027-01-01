@@ -177,7 +177,13 @@ class _StudioQuestionState extends State<StudioQuestion> {
                     style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 10),
-                  if (_open)
+                  // What was worked out stays on the drawing while the treat opens.
+                  if (_open) ...[
+                    if (customer.question.picture case final picture?)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Center(child: QuestionPicture(picture, key: const ValueKey('studio-picture'), height: 140, plate: true, answer: check?.answer)),
+                      ),
                     Center(
                       child: FilledButton.icon(
                         key: const ValueKey('studio-go'),
@@ -186,14 +192,16 @@ class _StudioQuestionState extends State<StudioQuestion> {
                         icon: const Text('✨', style: TextStyle(fontSize: 20)),
                         label: const Text(Strings.studioGo),
                       ),
-                    )
-                  else ...[
+                    ),
+                  ] else ...[
                     ReadingText(customer.says, style: theme.textTheme.titleMedium?.copyWith(height: 1.5)),
                     if (customer.meaning case final meaning?) ...[
                       const SizedBox(height: 6),
                       ReadingText('🔎 $meaning', style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
                     ],
                     Center(child: ReadAloudButton(lines: _says)),
+                    if (customer.question.picture case final picture?)
+                      Center(child: QuestionPicture(picture, key: const ValueKey('studio-picture'), height: 140, plate: true)),
                     if (Support.on(Support.tools))
                       Center(
                         child: OutlinedButton.icon(
