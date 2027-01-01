@@ -6,9 +6,10 @@ import 'package:child_treatment/api/token_store.dart';
 import 'package:child_treatment/home/look.dart';
 import 'package:child_treatment/main.dart';
 import 'package:child_treatment/quest/bot.dart';
-import 'package:child_treatment/quest/bridge.dart';
+import 'package:child_treatment/quest/work.dart';
 import 'package:child_treatment/quest/kingdom.dart';
 import 'package:child_treatment/quest/quest_book.dart';
+import 'package:child_treatment/quest/level.dart';
 import 'package:child_treatment/quest/quest_door.dart';
 import 'package:child_treatment/quest/quest_screen.dart';
 import 'package:child_treatment/quest/world.dart';
@@ -29,9 +30,9 @@ import 'package:http/testing.dart';
 const _child = Child(id: 'c1', nickname: 'נועה', age: 9, isTeen: false, grade: 3);
 
 /// The right answer is always the second.
-Map<String, dynamic> _round(int n, {bool picture = false, bool figure = false, bool length = false}) => {
-      // An angle is not as long as anything, so it is chosen and not built.
-      'text': picture ? 'מהם השיעורים של הנקודה?' : length ? 'חשבו.' : 'בת כמה מעלות הזווית?',
+Map<String, dynamic> _round(int n, {bool picture = false, bool figure = false, bool length = false, bool angle = false}) => {
+      // Percents are not as long as anything, so they are chosen and not built.
+      'text': picture ? 'מהם השיעורים של הנקודה?' : length ? 'חשבו.' : angle ? 'בת כמה מעלות הזווית?' : 'כמה אחוזים זה?',
       if (!picture) 'math': '$n + 2',
       if (picture) 'picture': {'kind': 'plane', 'numbers': [3, 4], 'labels': <String>[], 'caption': 'נקודה, 3 ימינה ו-4 למעלה.', 'at': 0, 'frames': 1},
       if (figure) ...{
@@ -54,7 +55,7 @@ Finder key(String name) => find.byKey(ValueKey(name));
 void main() {
   final asked = <String>[];
   final recorded = <bool>[];
-  var refuse = false, rounds = 6, picture = false, figure = false, build = false;
+  var refuse = false, rounds = 6, picture = false, figure = false, build = false, angle = false;
 
   setUp(() {
     Scene.animate = false;
@@ -66,6 +67,7 @@ void main() {
     picture = false;
     figure = false;
     build = false;
+    angle = false;
     QuestBook.lights.value = 0;
     Look.chosen.value = LookKind.meadow;
     QuestBook.store = MemoryLookStore();
@@ -96,7 +98,7 @@ void main() {
                 ],
                 'answer': '7',
               },
-              'rounds': [for (var i = 0; i < rounds; i++) _round(10 + i, picture: picture, figure: figure, length: build)],
+              'rounds': [for (var i = 0; i < rounds; i++) _round(10 + i, picture: picture, figure: figure, length: build, angle: angle)],
               if (build) 'easier': [_round(3, length: true)],
             });
           }
@@ -308,7 +310,7 @@ void main() {
     await press(LogicalKeyboardKey.digit3);
     await press(LogicalKeyboardKey.digit3);
     await press(LogicalKeyboardKey.digit2);
-    expect(w.bridge!.length, 11);
+    expect(w.work!.length, 11);
     expect(find.text(Strings.bridgeHowKeys(4)), findsOneWidget);
     await press(LogicalKeyboardKey.enter);
     await run(tester, 3.5);
@@ -322,7 +324,7 @@ void main() {
     expect(recorded, [false]);
     // At the other gates the answers hang as before.
     await playUntil(tester, (w) => w.asking != null && w.crystals.isNotEmpty, help: false);
-    expect(w.bridge, isNull);
+    expect(w.work, isNull);
     expect(w.crystals, hasLength(3));
     expect(tester.takeException(), isNull);
   });
@@ -333,7 +335,7 @@ void main() {
     await open(tester, quest(client()), size: const Size(412, 860));
     await tester.tap(key('quest-go'));
     await tester.pump();
-    await playUntil(tester, (w) => w.bridge != null);
+    await playUntil(tester, (w) => w.work != null);
     final w = game(tester);
     expect(w.level.errands.first.done, isTrue);
     expect(find.text('3 + 2'), findsOneWidget);
@@ -341,6 +343,43 @@ void main() {
     expect(w.built, 5);
     expect(QuestBook.lights.value, 7);
     expect(asked, hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an angle is turned to on a cannon, at every gate but the last', (tester) async {
+    Scene.animate = true;
+    angle = true;
+    await open(tester, quest(client()), size: const Size(412, 860));
+    await tester.tap(key('quest-go'));
+    await run(tester, 0.2);
+    await atFirst(tester);
+    final w = game(tester);
+    expect(find.text(Strings.cannonAsk), findsOneWidget);
+    Future<void> press(LogicalKeyboardKey k) async {
+      await tester.sendKeyEvent(k);
+      await run(tester, 0.7);
+    }
+
+    // 10 + 1 + 1 + 1: too far, by one of the answers that are known to be met.
+    for (final k in [LogicalKeyboardKey.digit3, LogicalKeyboardKey.digit2, LogicalKeyboardKey.digit2, LogicalKeyboardKey.digit2, LogicalKeyboardKey.digit5]) {
+      await press(k);
+    }
+    await run(tester, 3.5);
+    expect(tester.widget<Text>(key('quest-hint')).data, '💡 ${Strings.cannonHigh} זה 10 ועוד 3.');
+    await press(LogicalKeyboardKey.digit1);
+    await press(LogicalKeyboardKey.enter);
+    await run(tester, 2.5);
+    expect(w.level.stops.first.open, isTrue);
+    expect(w.built, isNull);
+    expect(recorded, [false]);
+    final kinds = <StopKind>{};
+    await playUntil(tester, (w) {
+      if (w.work?.kind == WorkKind.cannon) {
+        kinds.add(w.asking!.kind);
+      }
+      return w.done;
+    }, help: false);
+    expect(kinds, {StopKind.cage, StopKind.forge});
     expect(tester.takeException(), isNull);
   });
 
@@ -352,18 +391,22 @@ void main() {
     await tester.tap(key('quest-go'));
     await run(tester, 0.2);
     await atFirst(tester);
-    expect(game(tester).bridge, isNull);
+    expect(game(tester).work, isNull);
     expect(game(tester).crystals, hasLength(3));
   });
 
   test('a bridge is only for a number that can be a length, and a few jumps build it', () {
-    Bridge? of(String text, List<String> answers) =>
-        bridgeOf(PlayRound(text: text, steps: const [], answers: [for (final (i, a) in answers.indexed) PlayAnswer(text: a, right: i == 0)]));
+    Work? of(String text, List<String> answers) =>
+        workOf(PlayRound(text: text, steps: const [], answers: [for (final (i, a) in answers.indexed) PlayAnswer(text: a, right: i == 0)]));
     expect(of('מהו שטח המשולש בסמ"ר?', ['15', '30', '11'])!.most, 50);
     expect(of('חשבו.', ['354', '353', '355'])!.steps, [1, 10, 100]);
+    final turned = of('זווית היא בת 30°. בת כמה מעלות הזווית הצמודה לה?', ['150', '149'])!;
+    expect((turned.kind, turned.goal, turned.most), (WorkKind.cannon, 150, 180));
+    // A right angle in the story is not what is asked.
+    expect(of('במשולש ישר זווית, הניצבים הם 5 ס"מ ו-12 ס"מ. מהו אורך היתר?', ['13', '12'])!.kind, WorkKind.bridge);
     // The line does not tell the size of an answer that is far off.
     expect(of('כמה הם 20% מתוך 80?', ['16', '64', '1600'])!.most, 100);
-    for (final (text, right) in const [('בת כמה מעלות הזווית?', '38'), ('חשבו.', '-4'), ('חשבו.', '1/2'), ('חשבו.', '0.33'), ('חשבו.', '1'), ('חשבו.', '999')]) {
+    for (final (text, right) in const [('בת כמה מעלות הזווית?', '180'), ('כמה אחוזים זה?', '38'), ('חשבו.', '-4'), ('חשבו.', '1/2'), ('חשבו.', '0.33'), ('חשבו.', '1'), ('חשבו.', '999')]) {
       expect(of(text, [right, '3']), isNull, reason: right);
     }
   });

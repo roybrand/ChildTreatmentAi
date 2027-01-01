@@ -210,6 +210,9 @@ void main() {
     ('wide', 'g7-areas-quadrilaterals', Size(1280, 720)),
     ('phone', 'g7-equations-word', Size(412, 860)),
     ('low', 'g3-add-subtract', Size(860, 412)),
+    ('turned', 'g7-angles-parallel', Size(1280, 720)),
+    ('held', 'g7-angles-adjacent', Size(412, 860)),
+    ('flat', 'g8-isosceles', Size(860, 412)),
   ]) {
     testWidgets('the bridge, $name', skip: skip, (tester) async {
       Scene.animate = true;
@@ -234,11 +237,11 @@ void main() {
 
       await wait(2);
       await shot('${name}_b1');
-      for (var k = w.bridge!.next; k < w.bridge!.blocks - 1; k = w.bridge!.next) {
+      for (var k = w.work!.next; k < w.work!.blocks - 1; k = w.work!.next) {
         await hit(k);
       }
       // One piece too few, and then one too many.
-      final last = w.bridge!.laid.last;
+      final last = w.work!.laid.last;
       await hit(0);
       await shot('${name}_b2');
       w.send();
@@ -248,7 +251,7 @@ void main() {
       await shot('${name}_b4');
       await wait(1.5);
       await shot('${name}_b5');
-      final one = 1 + w.bridge!.steps.indexOf(last);
+      final one = 1 + w.work!.steps.indexOf(last);
       await hit(one);
       await hit(one);
       w.send();

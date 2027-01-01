@@ -36,11 +36,20 @@ The founder asked what the playing and the questions have to do with each other.
 - **The pit is as wide as the answer.** Blocks over the road add 1, 5, 10 or 100 to the bridge, one takes the last piece back, and one sends it. A line of numbers in the road shows how long it is so far
 - **Then it is sent, and what happens is the feedback.** Too short does not reach, and too long runs over the bank. Its length beside the pit is in the true proportion, except that a miss of a little is drawn large enough to see. When the length is a mistake that is known, its own explanation comes too. What was laid stays, so it is mended and not begun again
 - **There are no answers to choose from**, so it cannot be solved by striking out. Trying lengths until one fits still works, and it is recorded as not known yet
-- **Only for a whole number from 2 to 900 that can be a length** and takes at most 18 blocks. Angles, fractions, numbers under zero, words and English keep the answers that hang
+- **Only for a whole number from 2 to 900 that can be a length** and takes at most 18 blocks. An angle has a cannon, below. Fractions, percents, numbers under zero, words and English keep the answers that hang
 - **Whoever did the first mission has the planks, and is still asked how many.** It is one question more, with small numbers. The other missions open their gates as before. Topics with no smaller questions keep the old way too
 - On a screen without movement, or for a learner who chooses from answers, the answers hang here as well
 
-The next gates in the same spirit, not built: a ramp at the angle, a tank filled to the part, a scale that opens the gate, and in English an instruction that is carried out.
+## The cannon of light
+
+When a question asks for an angle, the learner turns a cannon to it. A ramp was the first thought, but many angles are over 90 degrees, and a ramp cannot be.
+
+- **It stands on half a circle of degrees, like a protractor:** 0 on the right, and it opens upwards. Blocks add 1, 10 or 45 degrees, and the angle is seen opening as it grows
+- **Then it shoots at a lock.** Too small goes under it, and too large goes over it. The cannon always stands at its true degrees. A lock that is missed by very little is moved aside a few degrees so the miss can be seen
+- **Any of the three gates can have one**, and a bridge only the first, where the pit is. The giant still hangs answers
+- Used for questions that ask "בת כמה מעלות". A question that only mentions a right angle, as in Pythagoras, asks for a length and gets a bridge
+
+The next gates in the same spirit, not built: a tank filled to the part, a scale that opens the gate, and in English an instruction that is carried out.
 
 ## The light that comes back
 
@@ -98,7 +107,7 @@ App only, in `lib/quest/`. The server gives it the `sky` sets.
 - `errand_task.dart`: makes a mission out of any question
 - `kingdom.dart`: the kingdom, and when each thing in it is built
 - `quest_painter.dart`, `quest_screen.dart`, `quest_door.dart`, `quest_book.dart`
-- The bridge: `Bridge` in `lib/quest/world.dart`, and which questions get one in `lib/quest/bridge.dart`
+- The bridge and the cannon: `Work` in `lib/quest/world.dart`, and which questions get one in `lib/quest/work.dart`
 - The drawings of questions: `lib/games/figure_pictures.dart` in the app, `Learning/Figures.cs` on the server
 - The music is made by code in `widgets/sfx.dart`, with no sound files. There is none yet in the app for phones
 

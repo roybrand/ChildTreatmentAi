@@ -106,10 +106,23 @@ class Cry {
 
 enum Beat { jump, leap, land, fire, pop, gem, star, hurt, bubble, spring, box, ask, choose, open, mega, chase, slam, struck, shield, win, first, errand, helped, laid, sent, falls, fits }
 
-/// A bridge that is built by hand: blocks over the road add to its length, and then it is sent over the pit, which is
-/// as wide as [goal]. What is too short does not reach, and what is too long runs over the bank.
-class Bridge {
-  Bridge(this.steps, this.goal, this.most);
+/// What an answer is made into: a bridge as long as it, or a cannon that is turned by as many degrees.
+enum WorkKind { bridge, cannon }
+
+/// Something that is made by hand, as large as the answer. For a bridge: blocks over the road add to its length, and then it is sent over the pit, which is
+/// as wide as [goal]. What is too short does not reach, and what is too long runs over the bank. For a cannon they add
+/// degrees, and then it shoots at a lock that is [goal] degrees up from the road on the right.
+class Work {
+  Work(this.steps, this.goal, this.most, {this.kind = WorkKind.bridge});
+
+  final WorkKind kind;
+
+  /// How far from its place a cannon shoots, in tiles, and how high over the road it turns.
+  static const reach = 4.5, pivot = 0.4;
+
+  /// Where the lock is seen, in degrees. The cannon always stands at its true degrees, and a lock that it misses by a
+  /// little is moved aside just enough to be seen beside the shot.
+  double get lock => fits ? goal.toDouble() : length < goal ? math.min(180, math.max(goal, length + 8)).toDouble() : math.max(0, math.min(goal, length - 8)).toDouble();
 
   /// What each block adds. Before them hangs one that takes the last piece back, and after them one that sends it.
   final List<int> steps;
@@ -176,11 +189,11 @@ class World extends ChangeNotifier {
   double _wave = 0;
 
   /// What is built now to get over the pit, and how long the one that was built is.
-  Bridge? bridge;
+  Work? work;
   int? built;
 
   /// A bridge was sent, and it is known whether it fits.
-  void Function(int length, bool fits)? onBridge;
+  void Function(int length, bool fits)? onWork;
 
   /// Whether something is asked at a place also when its way was already won.
   bool Function(Stop)? stillAsks;
@@ -306,7 +319,7 @@ class World extends ChangeNotifier {
   void _heroStep(double dt, Pad pad) {
     final h = hero;
     // While a bridge is on its way there is only that to look at.
-    if (done || (bridge?.sent ?? false)) {
+    if (done || (work?.sent ?? false)) {
       pad = Pad();
     }
     final want = ((pad.right ? 1 : 0) - (pad.left ? 1 : 0)) * _speed;
@@ -847,7 +860,7 @@ class World extends ChangeNotifier {
         }
       }
     }
-    _bridgeStep(dt);
+    _workStep(dt);
     // While something is asked there is always somebody to jump on.
     final a = asking;
     if (a != null && !a.open && a.kind != StopKind.boss && crystals.isNotEmpty) {
@@ -870,7 +883,7 @@ class World extends ChangeNotifier {
       return;
     }
     crystals.clear();
-    bridge = null;
+    work = null;
     final each = Stop.field / many;
     for (var i = 0; i < many; i++) {
       crystals.add(Crystal(i, a.middle + (i - (many - 1) / 2) * each, a.y + 4.35));
@@ -878,12 +891,12 @@ class World extends ChangeNotifier {
   }
 
   /// Hangs the blocks of a bridge instead of answers.
-  void build(Bridge b) {
+  void build(Work b) {
     hang(b.blocks);
-    bridge = b;
+    work = b;
   }
 
-  void _lay(Bridge b, Crystal c) {
+  void _lay(Work b, Crystal c) {
     if (b.sent) {
       return;
     }
@@ -904,7 +917,7 @@ class World extends ChangeNotifier {
 
   /// The bridge that was built goes out over the pit.
   void send() {
-    final b = bridge;
+    final b = work;
     if (b == null || b.sent || b.length == 0) {
       return;
     }
@@ -912,42 +925,45 @@ class World extends ChangeNotifier {
     _say(Beat.sent);
   }
 
-  void _bridgeStep(double dt) {
-    final b = bridge, a = asking;
+  void _workStep(double dt) {
+    final b = work, a = asking;
     if (b == null || !b.sent || a == null) {
       return;
     }
     final before = b.run;
     b.run += dt;
     bool comesTo(double time) => before < time && b.run >= time;
-    if (comesTo(Bridge.out)) {
+    if (comesTo(Work.out)) {
       if (b.fits) {
-        _burst(a.wall + 10, a.y + 0.5, 40, 0.13, 7);
+        final way = b.goal * math.pi / 180;
+        b.kind == WorkKind.bridge
+            ? _burst(a.wall + 10, a.y + 0.5, 40, 0.13, 7)
+            : _burst(a.middle + math.cos(way) * Work.reach, a.y + Work.pivot + math.sin(way) * Work.reach, 50, 0.13, 7);
       }
       _say(b.fits ? Beat.fits : Beat.falls);
     }
-    if (b.fits && comesTo(Bridge.hold)) {
-      built = b.goal;
-      bridge = null;
+    if (b.fits && comesTo(Work.hold)) {
+      built = b.kind == WorkKind.bridge ? b.goal : null;
+      work = null;
       crystals.clear();
       score += 50;
-      onBridge?.call(b.goal, true);
+      onWork?.call(b.goal, true);
       _pass(a);
       for (final l in level.ledges) {
-        if (l.x0 > a.start && l.x0 < a.wall + 4) {
+        if (built != null && l.x0 > a.start && l.x0 < a.wall + 4) {
           l.grown = 1;
         }
       }
-    } else if (!b.fits && comesTo(Bridge.end)) {
+    } else if (!b.fits && comesTo(Work.end)) {
       // What was laid stays, to add to it or to take from it.
       b.run = -1;
-      onBridge?.call(b.length, false);
+      onWork?.call(b.length, false);
     }
   }
 
   void _choose(Crystal c) {
     c.bump = 1;
-    if (bridge case final b?) {
+    if (work case final b?) {
       _lay(b, c);
       return;
     }

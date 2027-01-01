@@ -704,6 +704,13 @@ class Strings {
   static const bridgeShort = 'קצר מדי, הגשר לא מגיע.';
   static const bridgeLong = 'ארוך מדי, הגשר עובר את הגדה.';
   static const bridgeFits = 'בדיוק! 🌉';
+  // The gate where the answer is the angle of a cannon of light.
+  static const cannonAsk = '🎯 מסובבים את תותח האור לזווית שבתשובה';
+  static const cannonHow = 'קפיצה כפולה לתוך לבנה, או נגיעה בה, מוסיפה מעלות. 🎯 יורה';
+  static String cannonHowKeys(int many) => 'מקישים 1 עד $many במקלדת, או קופצים פעמיים לתוך הלבנים. כשהזווית מוכנה: 🎯 או Enter';
+  static const cannonLow = 'הזווית קטנה מדי.';
+  static const cannonHigh = 'הזווית גדולה מדי.';
+  static const cannonFits = 'בדיוק! 🎯';
   // No hearts left: a question fills them.
   static const reviveAsk = 'תשובה אחת ממלאת את כל הלבבות';
   static const reviveFull = 'הלבבות מלאים! ❤️';

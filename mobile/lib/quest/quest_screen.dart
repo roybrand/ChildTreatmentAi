@@ -20,7 +20,7 @@ import '../widgets/speaker.dart';
 import '../widgets/studio_parts.dart';
 import '../widgets/visuals.dart';
 import '../widgets/supports.dart';
-import 'bridge.dart';
+import 'work.dart';
 import 'errand_task.dart';
 import 'kingdom.dart';
 import 'level.dart';
@@ -115,7 +115,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
   @visibleForTesting
   int? Function() get find => () => _game.errand == null ? null : _task?.right;
   @visibleForTesting
-  int? Function() get round => () => _play.solved ? null : _game.bridge != null ? _game.bridge!.next : _play.round?.answers.indexWhere((a) => a.right);
+  int? Function() get round => () => _play.solved ? null : _game.work != null ? _game.work!.next : _play.round?.answers.indexWhere((a) => a.right);
 
   static const _bossAt = [LookKind.world, LookKind.meadow, LookKind.sea, LookKind.space, LookKind.candy, LookKind.snow];
   String get _bossName => Strings.questBosses[_bossAt.indexOf(_place)];
@@ -177,7 +177,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
       ..onErrand = _ask
       ..onPick = _pick
       ..onEmpty = _empty
-      ..onBridge = _bridged
+      ..onWork = _sent
       ..stillAsks = _stillAsks
       ..onDone = _finish;
     _worlds++;
@@ -318,10 +318,10 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
         Sfx.whoosh();
       case Beat.fits:
         Sfx.cheer(0.7);
-        _say(Strings.bridgeFits);
+        _say(_game.work!.kind == WorkKind.cannon ? Strings.cannonFits : Strings.bridgeFits);
       case Beat.falls:
         Sfx.drop();
-        _say(_game.bridge!.length < _game.bridge!.goal ? Strings.bridgeShort : Strings.bridgeLong);
+        _say(_off(_game.work!));
       case Beat.land || Beat.choose:
         break;
     }
@@ -354,8 +354,8 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
           // What was said about a piece says nothing about the answers.
           _play.say(null);
         }
-        if (_builds && bridgeOf(round) != null) {
-          _game.build(bridgeOf(round)!);
+        if (_workHere(round) case final work?) {
+          _game.build(work);
         } else {
           _game.hang(round.answers.length);
           for (final c in _game.crystals) {
@@ -408,9 +408,23 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     _focus.requestFocus();
   }
 
-  /// At the first gate the answer is not chosen but built, where there is movement and nobody asked for answers to
-  /// choose from.
-  bool get _builds => _moves && _game.asking?.kind == StopKind.bridge && !Support.on(Support.chooseAnswers);
+  /// What is made of the answer here, where there is movement and nobody asked for answers to choose from. Any gate
+  /// can have a cannon, and only the first has a pit for a bridge.
+  Work? _workHere(PlayRound round) {
+    final kind = _game.asking?.kind;
+    if (!_moves || Support.on(Support.chooseAnswers) || kind == null || kind == StopKind.boss) {
+      return null;
+    }
+    final work = workOf(round);
+    return work?.kind == WorkKind.bridge && kind != StopKind.bridge ? null : work;
+  }
+
+  String _off(Work work) => switch ((work.kind, work.length < work.goal)) {
+        (WorkKind.bridge, true) => Strings.bridgeShort,
+        (WorkKind.bridge, false) => Strings.bridgeLong,
+        (WorkKind.cannon, true) => Strings.cannonLow,
+        (WorkKind.cannon, false) => Strings.cannonHigh,
+      };
 
   /// Who helped Poppy has the planks. How many are needed is still a question, a small one, and it is one more.
   bool _stillAsks(Stop stop) {
@@ -418,7 +432,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     if (stop.kind != StopKind.bridge || !_moves || Support.on(Support.chooseAnswers) || set == null || _play.loading || _play.finished || !_play.solved) {
       return false;
     }
-    final fit = set.easier.where((r) => bridgeOf(r) != null).lastOrNull;
+    final fit = set.easier.where((r) => workOf(r) != null).lastOrNull;
     if (fit == null) {
       return false;
     }
@@ -426,8 +440,8 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     return true;
   }
 
-  /// A bridge was sent over the pit.
-  void _bridged(int length, bool fits) {
+  /// What was made was sent on its way.
+  void _sent(int length, bool fits) {
     final round = _play.round;
     if (round == null || _play.solved) {
       return;
@@ -438,7 +452,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
       _play.solve();
     } else {
       final (i, why) = metAs(round, length);
-      _play.miss(i, [length < lengthOf(round)! ? Strings.bridgeShort : Strings.bridgeLong, ?why].join(' '));
+      _play.miss(i, [_off(_game.work!), ?why].join(' '));
     }
   }
 
@@ -584,7 +598,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
         _pause(false);
       } else if (_revive?.full ?? false) {
         _filled();
-      } else if (_running && _game.bridge != null) {
+      } else if (_running && _game.work != null) {
         _game.send();
       } else {
         return KeyEventResult.ignored;
@@ -1240,6 +1254,13 @@ class _Panel extends StatelessWidget {
   final bool still, keys, small;
   final ValueChanged<int> onChoose;
 
+  static String _make(Work work, bool keys) => switch ((work.kind, keys)) {
+        (WorkKind.bridge, true) => Strings.bridgeHowKeys(work.blocks),
+        (WorkKind.bridge, false) => Strings.bridgeHow,
+        (WorkKind.cannon, true) => Strings.cannonHowKeys(work.blocks),
+        (WorkKind.cannon, false) => Strings.cannonHow,
+      };
+
   static String _how(ErrandTask task) => task.sentence
       ? Strings.errandSentenceHow
       : task.scroll
@@ -1293,8 +1314,8 @@ class _Panel extends StatelessWidget {
             if (round != null) ...[
               if (task case final task?)
                 Text('📜 ${Strings.errandFrom(task.index)}', key: const ValueKey('quest-errand'), textAlign: TextAlign.center, style: _why)
-              else if (game.bridge != null)
-                Text(Strings.bridgeAsk, key: const ValueKey('quest-bridge'), textAlign: TextAlign.center, style: _why.copyWith(fontSize: 16))
+              else if (game.work != null)
+                Text(game.work!.kind == WorkKind.cannon ? Strings.cannonAsk : Strings.bridgeAsk, key: const ValueKey('quest-bridge'), textAlign: TextAlign.center, style: _why.copyWith(fontSize: 16))
               else if (!small)
                 Text('⚡ ${Strings.questAsk[kind!.index]}', textAlign: TextAlign.center, style: _why),
               const SizedBox(height: 4),
@@ -1340,7 +1361,7 @@ class _Panel extends StatelessWidget {
                 ),
               const SizedBox(height: 2),
               Text(
-                      still ? Strings.questHowStill : game.bridge != null ? (keys ? Strings.bridgeHowKeys(game.bridge!.blocks) : Strings.bridgeHow) : task != null ? _how(task!) : keys ? Strings.questHowKeys(round.answers.length) : Strings.questHow,
+                      still ? Strings.questHowStill : game.work != null ? _make(game.work!, keys) : task != null ? _how(task!) : keys ? Strings.questHowKeys(round.answers.length) : Strings.questHow,
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Color(0xFFDCE3FF), fontSize: 14, height: 1.3),
                     ),

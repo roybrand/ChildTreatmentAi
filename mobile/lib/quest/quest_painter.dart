@@ -24,7 +24,7 @@ class Camera {
     lead += ((world.chaser != null ? 0.4 : h.face * 2.2) - lead) * math.min(1, dt * 1.8);
     final back = world.inArena ? 1.0 : 0.0;
     far += (back - far) * (still ? 1 : math.min(1, dt * 2));
-    final (tx, ty) = a != null && (world.bridge?.sent ?? false) ? (a.wall + 5.5, a.y) : a != null ? (a.middle, a.y) : world.boss.state == BossState.beaten ? (world.boss.x, world.level.stops.last.y) : (h.x + lead, math.max(h.y - 1.2, world.level.top(h.x).clamp(1, 9)));
+    final (tx, ty) = a != null && (world.work?.sent ?? false) && world.work!.kind == WorkKind.bridge ? (a.wall + 5.5, a.y) : a != null ? (a.middle, a.y) : world.boss.state == BossState.beaten ? (world.boss.x, world.level.stops.last.y) : (h.x + lead, math.max(h.y - 1.2, world.level.top(h.x).clamp(1, 9)));
     if (!_set || still) {
       _set = true;
       x = tx;
@@ -153,6 +153,7 @@ class QuestPainter extends CustomPainter {
     _things();
     _givers();
     _bridge();
+    _cannon();
     _stops();
     _rival();
     _chaser();
@@ -434,7 +435,7 @@ class QuestPainter extends CustomPainter {
 
   /// The pit that is as wide as the answer, the bridge that is sent over it, and the line on the road where it is built.
   void _bridge() {
-    final stop = world.level.stops.first, b = world.bridge;
+    final stop = world.level.stops.first, b = world.work?.kind == WorkKind.bridge ? world.work : null;
     final near = stop.wall + 1, far = near + 9;
     if (b == null && world.built == null || far < _v.left - 2 || stop.start > _v.right + 2) {
       return;
@@ -451,12 +452,12 @@ class QuestPainter extends CustomPainter {
       return;
     }
     if (b.sent) {
-      final out = Curves.easeInOut.transform((b.run / Bridge.out).clamp(0, 1).toDouble());
+      final out = Curves.easeInOut.transform((b.run / Work.out).clamp(0, 1).toDouble());
       // It is as long next to the pit as its number is next to the answer. Far too long goes only as far as is seen,
       // and one that is off by a little is still seen to be off.
       final true9 = 9 * b.length / b.goal;
       final whole = b.fits ? 9.0 : b.length < b.goal ? math.min(8.3, true9) : true9.clamp(9.8, 11.6);
-      final falls = b.fits ? 0.0 : ((b.run - Bridge.hold) / (Bridge.end - Bridge.hold)).clamp(0.0, 1.0);
+      final falls = b.fits ? 0.0 : ((b.run - Work.hold) / (Work.end - Work.hold)).clamp(0.0, 1.0);
       if (out > 0.02) {
         _c.save();
         _c.clipRect(Rect.fromLTRB(_v.at(near, 0).dx, 0, math.max(_v.at(near, 0).dx, _v.at(near + whole * out, 0).dx) + (falls > 0 ? 400 : 0), _v.size.height));
@@ -464,7 +465,7 @@ class QuestPainter extends CustomPainter {
         _c.restore();
       }
       if (falls == 0) {
-        _badge('${b.length}', near + math.min(whole * out, 9.4), stop.y + 0.75, b.run < Bridge.out ? const Color(0xFF6A55B8) : b.fits ? _found : _off);
+        _badge('${b.length}', near + math.min(whole * out, 9.4), stop.y + 0.75, b.run < Work.out ? const Color(0xFF6A55B8) : b.fits ? _found : _off);
       }
       return;
     }
@@ -485,6 +486,69 @@ class QuestPainter extends CustomPainter {
     }
     if (b.length > 0) {
       _badge('${b.length}', from + b.length * tiles, y - 0.95, const Color(0xFF6A55B8), size: 0.55);
+    }
+  }
+
+  /// The cannon of light, on half a circle of degrees like the one in a pencil case: 0 is on the right, and it opens
+  /// upwards from there.
+  void _cannon() {
+    final stop = world.asking, b = world.work;
+    if (stop == null || b == null || b.kind != WorkKind.cannon) {
+      return;
+    }
+    final sent = b.sent, out = ((b.run - 0.25) / (Work.out - 0.25)).clamp(0.0, 1.0);
+    final at = b.length, way = -at * math.pi / 180, goal = -b.lock * math.pi / 180;
+    const r = 3.2;
+    Offset on(double angle, double far) => Offset.fromDirection(angle, far);
+    _in(stop.middle, stop.y + Work.pivot, () {
+      _c.drawArc(Rect.fromCircle(center: Offset.zero, radius: r), math.pi, math.pi, true, _fill(const Color(0xB31C1147)));
+      if (at > 0) {
+        _c.drawArc(Rect.fromCircle(center: Offset.zero, radius: r - 0.12), 0, way, true, _fill(_asked.withValues(alpha: 0.45)));
+      }
+      _c.drawArc(Rect.fromCircle(center: Offset.zero, radius: r), math.pi, math.pi, true, _line(Colors.white, 0.07));
+      for (var d = 0; d <= 180; d += 10) {
+        final a = -d * math.pi / 180;
+        _c.drawLine(on(a, r), on(a, r - (d % 90 == 0 ? 0.34 : 0.18)), _line(Colors.white, 0.05));
+      }
+      _c.drawLine(on(-math.pi / 4, r), on(-math.pi / 4, r - 0.34), _line(Colors.white, 0.05));
+      _c.drawLine(on(-math.pi * 3 / 4, r), on(-math.pi * 3 / 4, r - 0.34), _line(Colors.white, 0.05));
+      if (sent && out > 0) {
+        final far = (b.fits ? Work.reach : 7.5) * out;
+        final fade = b.fits ? 1.0 : 1 - ((b.run - Work.hold) / (Work.end - Work.hold)).clamp(0.0, 1.0);
+        _c.drawLine(on(way, 2), on(way, math.max(2, far)), _line(const Color(0xFF8FF6FF).withValues(alpha: 0.4 * fade), 0.5));
+        _c.drawLine(on(way, 2), on(way, math.max(2, far)), _line(Colors.white.withValues(alpha: fade), 0.17));
+      }
+      // How far it is from where it had to go.
+      if (sent && !b.fits && b.run >= Work.out) {
+        for (var i = 0; i <= 6; i++) {
+          _c.drawCircle(on(way + (goal - way) * i / 6, Work.reach), 0.05, _fill(_off));
+        }
+      }
+      _c.save();
+      _c.rotate(way);
+      final back = sent && b.run < 0.4 ? -0.3 * math.sin(b.run / 0.4 * math.pi) : 0.0;
+      final barrel = RRect.fromRectAndCorners(Rect.fromLTWH(-0.45 + back, -0.36, 2.35, 0.72), topLeft: const Radius.circular(0.36), bottomLeft: const Radius.circular(0.36), topRight: const Radius.circular(0.1), bottomRight: const Radius.circular(0.1));
+      _c.drawRRect(barrel, _fill(const Color(0xFF6A55B8)));
+      _c.drawRRect(barrel, _line(const Color(0xFF2A1E5C), 0.07));
+      _c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(1.68 + back, -0.46, 0.34, 0.92), const Radius.circular(0.1)), _fill(_asked));
+      // A line along its middle, since that is what shows the degrees.
+      _c.drawLine(Offset(0.2 + back, 0), Offset(1.6 + back, 0), _line(Colors.white.withValues(alpha: 0.8), 0.06));
+      _c.restore();
+      _c.drawCircle(Offset.zero, 0.34, _fill(const Color(0xFF2A1E5C)));
+      star(_c, Offset.zero, 0.22, _fill(_asked), 0);
+      if (sent) {
+        final done = b.fits && b.run >= Work.out, p = on(goal, Work.reach);
+        _c.drawCircle(p, 0.5, _fill(Colors.white));
+        _c.drawCircle(p, 0.42, _fill(done ? _found : _asked));
+        star(_c, p, 0.28, _fill(Colors.white), 0);
+      }
+    });
+    for (final d in const [0, 45, 90, 135, 180]) {
+      final a = d * math.pi / 180, words = _words.of('$d', math.max(11, _v.tile * 0.3), Colors.white, outline: true);
+      words.paint(_c, _v.at(stop.middle + math.cos(a) * (r - 0.68), stop.y + Work.pivot + math.sin(a) * (r - 0.68) + (d % 180 == 0 ? 0.25 : 0)) - Offset(words.width / 2, words.height / 2));
+    }
+    if (b.length > 0) {
+      _badge('${b.length}°', stop.middle, stop.y - 0.62, !sent || b.run < Work.out ? const Color(0xFF6A55B8) : b.fits ? _found : _off);
     }
   }
 
@@ -929,11 +993,12 @@ class QuestPainter extends CustomPainter {
 
   void _crystals() {
     final many = world.crystals.length;
-    if (many == 0 || world.asking == null) {
+    // A shot goes up through where the blocks hang.
+    if (many == 0 || world.asking == null || world.work?.kind == WorkKind.cannon && world.work!.sent) {
       return;
     }
     final wide = math.min(Stop.field / many - 0.18, 3.2);
-    final answers = switch (world.bridge) {
+    final answers = switch (world.work) {
       final b? => ['−${b.laid.lastOrNull ?? ''}', for (final s in b.steps) '+$s', ''],
       _ => this.answers,
     };
@@ -955,9 +1020,17 @@ class QuestPainter extends CustomPainter {
         _c.drawRRect(box, Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(color, Colors.white, 0.35)!, color, Color.lerp(color, Colors.black, 0.18)!]).createShader(box.outerRect));
         _c.drawRRect(box.deflate(0.05), _line(Colors.white.withValues(alpha: 0.85), 0.06));
       });
-      if (world.bridge case final b? when c.index == b.blocks - 1) {
-        // The one that sends the bridge: a bridge.
+      if (world.work case final b? when c.index == b.blocks - 1) {
+        // The one that sends what was made, with a picture of it: a bridge, or something to aim at.
         _in(x, y, scale: scale, () {
+          if (b.kind == WorkKind.cannon) {
+            _c.drawCircle(Offset.zero, 0.36, _line(Colors.white, 0.1));
+            _c.drawCircle(Offset.zero, 0.12, _fill(Colors.white));
+            for (var i = 0; i < 4; i++) {
+              _c.drawLine(Offset.fromDirection(i * math.pi / 2, 0.28), Offset.fromDirection(i * math.pi / 2, 0.5), _line(Colors.white, 0.1));
+            }
+            return;
+          }
           final line = _line(Colors.white, 0.1);
           _c.drawLine(const Offset(-0.62, 0.18), const Offset(0.62, 0.18), line);
           for (final side in const [-0.3, 0.3]) {

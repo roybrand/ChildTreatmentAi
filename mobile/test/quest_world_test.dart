@@ -233,11 +233,11 @@ void main() {
   });
 
   group('the bridge that is as long as the answer', () {
-    (World, List<(int, bool)>) at(Bridge bridge) {
+    (World, List<(int, bool)>) at(Work bridge) {
       final world = _world(9), sent = <(int, bool)>[];
       _at(world, 0);
       world
-        ..onBridge = ((length, fits) => sent.add((length, fits)))
+        ..onWork = ((length, fits) => sent.add((length, fits)))
         ..build(bridge);
       return (world, sent);
     }
@@ -248,43 +248,53 @@ void main() {
     }
 
     test('what is too short or too long falls, and what was laid stays to be mended', () {
-      final (world, sent) = at(Bridge(const [1, 5], 12, 20));
+      final (world, sent) = at(Work(const [1, 5], 12, 20));
       final stop = world.level.stops.first;
       // With nothing laid there is nothing to send.
       hit(world, 3);
-      expect(world.bridge!.sent, isFalse);
+      expect(world.work!.sent, isFalse);
       hit(world, 2);
       hit(world, 2);
       hit(world, 3);
-      _run(world, Bridge.end, (pad) => pad.right = true);
-      expect((sent.single, world.bridge!.length, stop.open), ((10, false), 10, false));
+      _run(world, Work.end, (pad) => pad.right = true);
+      expect((sent.single, world.work!.length, stop.open), ((10, false), 10, false));
       hit(world, 2);
       world.send();
-      _run(world, Bridge.end + 0.2, (_) {});
+      _run(world, Work.end + 0.2, (_) {});
       expect(sent.last, (15, false));
       hit(world, 0);
       hit(world, 1);
       hit(world, 1);
       expect(world.hero.hearts, World.fullHearts);
       world.send();
-      _run(world, Bridge.end, (_) {});
-      expect((sent.last, stop.open, world.built, world.bridge), ((12, true), true, 12, null));
+      _run(world, Work.end, (_) {});
+      expect((sent.last, stop.open, world.built, world.work), ((12, true), true, 12, null));
       // And it holds whoever walks over it.
       _run(world, 4, (pad) => pad.right = world.hero.x < stop.wall + 7);
       expect(world.hero.x, greaterThan(stop.wall + 6));
       expect(world.hero.y, closeTo(stop.y, 0.1));
     });
 
+    test('a lock that is missed by a little is seen beside the shot, on the right side and never under the road', () {
+      Work turned(int goal, int to) => Work(const [1], goal, 180, kind: WorkKind.cannon)..laid.add(to);
+      expect(turned(60, 60).lock, 60);
+      expect(turned(60, 59).lock, 67);
+      expect(turned(60, 61).lock, 53);
+      expect(turned(60, 20).lock, 60);
+      expect(turned(3, 4).lock, 0);
+      expect(turned(176, 175).lock, 180);
+    });
+
     test('it is never longer than the line on the road, and the next block is always known', () {
-      final (world, _) = at(Bridge(const [1, 5], 18, 20));
+      final (world, _) = at(Work(const [1, 5], 18, 20));
       for (var i = 0; i < 5; i++) {
         hit(world, 2);
       }
-      expect(world.bridge!.length, 20);
-      for (var i = 0; i < 10 && !world.bridge!.fits; i++) {
-        hit(world, world.bridge!.next);
+      expect(world.work!.length, 20);
+      for (var i = 0; i < 10 && !world.work!.fits; i++) {
+        hit(world, world.work!.next);
       }
-      expect((world.bridge!.length, world.bridge!.next), (18, 3));
+      expect((world.work!.length, world.work!.next), (18, 3));
     });
   });
 

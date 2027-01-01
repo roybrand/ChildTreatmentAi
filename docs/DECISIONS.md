@@ -2,6 +2,12 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2027-01-01: An angle is a cannon on a protractor, not a ramp
+
+The second thing that is made from an answer. The founder agreed to a ramp, and it became a cannon of light on half a circle of degrees.
+
+**Why:** many angles that are asked are over 90 degrees, and a ramp cannot be. Half a circle of degrees is also the tool of the classroom, so the learner sees how large the angle is. For the same reason the cannon always stands at its true degrees, also when it misses.
+
 ## 2027-01-01: The answer is what happens in the game, beginning with a bridge
 
 The founder worried that the game and the questions have no correlation. They were right about the gates: any question could stand at any of them. From now on the aim is that the answer is the thing that happens in the world. The first gate is the first example: the learner builds a bridge as long as the answer.
