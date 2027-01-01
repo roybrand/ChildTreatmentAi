@@ -154,6 +154,7 @@ class QuestPainter extends CustomPainter {
     _givers();
     _bridge();
     _cannon();
+    _tank();
     _stops();
     _rival();
     _chaser();
@@ -486,6 +487,83 @@ class QuestPainter extends CustomPainter {
     }
     if (b.length > 0) {
       _badge('${b.length}', from + b.length * tiles, y - 0.95, const Color(0xFF6A55B8), size: 0.55);
+    }
+  }
+
+  /// The tank of power. A fraction cuts it into equal parts, and any other has a line of numbers on its side.
+  void _tank() {
+    final stop = world.asking, b = world.work;
+    if (stop == null || b == null || b.kind != WorkKind.tank) {
+      return;
+    }
+    const wide = 3.4, high = Work.high, low = 0.2;
+    final done = b.sent && b.run >= Work.out, x = stop.middle, y = stop.y + low;
+    double at(double level) => -level * high;
+    _in(x, y, () {
+      final glass = RRect.fromRectAndRadius(const Rect.fromLTWH(-wide / 2, -high, wide, high), const Radius.circular(0.22));
+      for (final (top, h) in const [(-high - 0.3, 0.34), (-0.04, 0.24)]) {
+        _c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(-wide / 2 - 0.18, top, wide + 0.36, h), const Radius.circular(0.12)), _fill(const Color(0xFF6A55B8)));
+      }
+      _c.drawRRect(glass, _fill(const Color(0xCC1C1147)));
+      _c.save();
+      _c.clipRRect(glass);
+      if (b.level > 0) {
+        final full = Rect.fromLTRB(-wide / 2, at(b.level), wide / 2, 0);
+        _c.drawRect(full, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: done && b.fits ? const [Color(0xFF8CFFC0), _found] : const [Color(0xFFFFE27A), Color(0xFFFF9F2E)]).createShader(full));
+        _c.drawLine(full.topLeft, full.topRight, _line(Colors.white, 0.07));
+      }
+      if (b is Parts) {
+        for (var i = 1; i < b.parts; i++) {
+          _c.drawLine(Offset(-wide / 2, at(i / b.parts)), Offset(wide / 2, at(i / b.parts)), _line(Colors.white.withValues(alpha: 0.9), b.parts > 12 ? 0.035 : 0.06));
+        }
+      }
+      // What is missing, or what is too much.
+      if (done && !b.fits) {
+        final between = Rect.fromLTRB(-wide / 2, at(math.max(b.level, b.line)), wide / 2, at(math.min(b.level, b.line)));
+        _c.drawRect(between, _fill(_off.withValues(alpha: 0.6)));
+      }
+      _c.restore();
+      _c.drawRRect(glass, _line(Colors.white, 0.08));
+      if (b is! Parts) {
+        for (var i = 0; i <= 10; i++) {
+          _c.drawLine(Offset(-wide / 2, at(i / 10)), Offset(-wide / 2 + (i % 5 == 0 ? 0.42 : 0.22), at(i / 10)), _line(Colors.white, 0.05));
+        }
+      }
+      if (b.sent) {
+        // The line of what the gate needs comes across.
+        final come = ((b.run - 0.2) / 0.8).clamp(0.0, 1.0), to = -wide / 2 - 0.5 + (wide + 1) * come;
+        for (var px = -wide / 2 - 0.5; px < to; px += 0.36) {
+          _c.drawLine(Offset(px, at(b.line)), Offset(math.min(to, px + 0.2), at(b.line)), _line(const Color(0xFF8FF6FF), 0.12));
+        }
+        if (done && b.fits) {
+          // And the power goes to the gate.
+          final far = ((b.run - Work.out) / 0.5).clamp(0.0, 1.0), end = Offset(stop.wall - x + 0.35, -5.4), from = const Offset(0, -high - 0.3);
+          final bolt = Path()..moveTo(from.dx, from.dy);
+          for (var i = 1; i <= 8; i++) {
+            final p = Offset.lerp(from, end, far * i / 8)!;
+            bolt.lineTo(p.dx, p.dy + (i == 8 ? 0 : i.isEven ? 0.18 : -0.18));
+          }
+          _c.drawPath(bolt, _line(const Color(0xFF8FF6FF).withValues(alpha: 0.5), 0.4));
+          _c.drawPath(bolt, _line(Colors.white, 0.12));
+        }
+      }
+    });
+    void side(String text, double level) {
+      final words = _words.of(text, math.max(11, _v.tile * 0.32), Colors.white, outline: true);
+      words.paint(_c, _v.at(x - wide / 2 - 0.3, y + level * high) - Offset(words.width, words.height / 2));
+    }
+
+    if (b is Parts) {
+      side('1', 1);
+      side('0', 0);
+    } else {
+      for (final part in [0, if (b.most.isEven) 1, 2]) {
+        side(b.say(b.most * part ~/ 2), part / 2);
+      }
+    }
+    if (!b.empty || b is Parts && b.parts > 1) {
+      final note = done && b.fits && b.note != null ? ' = ${b.note}' : '';
+      _badge('${b.label}$note', x + wide / 2 + (note.isEmpty ? 0.75 : 1.5), y + b.level * high, !done ? const Color(0xFF6A55B8) : b.fits ? _found : _off);
     }
   }
 
@@ -999,7 +1077,7 @@ class QuestPainter extends CustomPainter {
     }
     final wide = math.min(Stop.field / many - 0.18, 3.2);
     final answers = switch (world.work) {
-      final b? => ['−${b.laid.lastOrNull ?? ''}', for (final s in b.steps) '+$s', ''],
+      final b? => [...b.signs, ''],
       _ => this.answers,
     };
     for (final c in world.crystals) {
@@ -1023,6 +1101,10 @@ class QuestPainter extends CustomPainter {
       if (world.work case final b? when c.index == b.blocks - 1) {
         // The one that sends what was made, with a picture of it: a bridge, or something to aim at.
         _in(x, y, scale: scale, () {
+          if (b.kind == WorkKind.tank) {
+            _c.drawPath(Path()..addPolygon(const [Offset(0.12, -0.5), Offset(-0.3, 0.08), Offset(-0.03, 0.08), Offset(-0.12, 0.5), Offset(0.3, -0.1), Offset(0.03, -0.1)], true), _fill(Colors.white));
+            return;
+          }
           if (b.kind == WorkKind.cannon) {
             _c.drawCircle(Offset.zero, 0.36, _line(Colors.white, 0.1));
             _c.drawCircle(Offset.zero, 0.12, _fill(Colors.white));

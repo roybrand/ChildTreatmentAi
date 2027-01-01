@@ -106,34 +106,73 @@ class Cry {
 
 enum Beat { jump, leap, land, fire, pop, gem, star, hurt, bubble, spring, box, ask, choose, open, mega, chase, slam, struck, shield, win, first, errand, helped, laid, sent, falls, fits }
 
-/// What an answer is made into: a bridge as long as it, or a cannon that is turned by as many degrees.
-enum WorkKind { bridge, cannon }
+/// What an answer is made into: a bridge as long as it, a cannon that is turned by as many degrees, or a tank that is
+/// filled up to it.
+enum WorkKind { bridge, cannon, tank }
 
-/// Something that is made by hand, as large as the answer. For a bridge: blocks over the road add to its length, and then it is sent over the pit, which is
-/// as wide as [goal]. What is too short does not reach, and what is too long runs over the bank. For a cannon they add
-/// degrees, and then it shoots at a lock that is [goal] degrees up from the road on the right.
+/// Something that is made by hand, as large as the answer. Blocks over the road add to it, and then it is sent: a
+/// bridge over a pit that is as wide as [goal], the shot of a cannon at a lock that is [goal] degrees up from the road
+/// on the right, or the power of a tank to a gate that needs exactly so much. What does not fit is seen to miss.
 class Work {
-  Work(this.steps, this.goal, this.most, {this.kind = WorkKind.bridge});
+  Work(this.steps, this.goal, this.most, {this.kind = WorkKind.bridge, this.places = 0, this.note, this.among = const []});
 
   final WorkKind kind;
+
+  /// What each block adds. Before them hangs one that takes the last piece back, and after them one that sends it.
+  final List<int> steps;
+  final int goal;
+
+  /// The end of the line on the road, half a circle, or a full tank.
+  final int most;
+
+  /// Everything here is counted in whole numbers. With two places, 33 is 0.33.
+  final int places;
+
+  /// Something more to say about the right level once it is found, such as the percent that it is.
+  final String? note;
+
+  /// What the question compares, when it is written only in its answers.
+  final List<String> among;
+  final laid = <int>[];
+
+  int get length => laid.fold(0, (a, b) => a + b);
+  bool get empty => length == 0;
+  bool get fits => length == goal;
+  bool get short => length < goal;
+  int get blocks => steps.length + 2;
+
+  /// What was made so far: its number, as it is written, and how much of everything it is, from 0 to 1.
+  double get value => length / math.pow(10, places);
+  String get label => say(length);
+  double get level => length / most;
+  double get goalLevel => goal / most;
+  String say(int n) => places == 0 ? '$n' : '${n / math.pow(10, places)}'.replaceFirst(RegExp(r'\.0$'), '');
+
+  /// The words on the blocks, without the last.
+  List<String> get signs => ['−${laid.isEmpty ? '' : say(laid.last)}', for (final s in steps) '+${say(s)}'];
+
+  /// The block was hit. False when there is no room for it.
+  bool add(int block) {
+    if (length + steps[block - 1] > most) {
+      return false;
+    }
+    laid.add(steps[block - 1]);
+    return true;
+  }
 
   /// How far from its place a cannon shoots, in tiles, and how high over the road it turns.
   static const reach = 4.5, pivot = 0.4;
 
   /// Where the lock is seen, in degrees. The cannon always stands at its true degrees, and a lock that it misses by a
   /// little is moved aside just enough to be seen beside the shot.
-  double get lock => fits ? goal.toDouble() : length < goal ? math.min(180, math.max(goal, length + 8)).toDouble() : math.max(0, math.min(goal, length - 8)).toDouble();
+  double get lock => fits ? goal.toDouble() : short ? math.min(180, math.max(goal, length + 8)).toDouble() : math.max(0, math.min(goal, length - 8)).toDouble();
 
-  /// What each block adds. Before them hangs one that takes the last piece back, and after them one that sends it.
-  final List<int> steps;
-  final int goal;
+  /// How high a full tank is, in tiles.
+  static const high = 3.2;
 
-  /// The end of the line on the road.
-  final int most;
-  final laid = <int>[];
-  int get length => laid.fold(0, (a, b) => a + b);
-  bool get fits => length == goal;
-  int get blocks => steps.length + 2;
+  /// Where the line of what is needed is seen on a tank, from 0 to 1. Like the lock, it is moved only when it would be
+  /// hidden by the level itself.
+  double get line => fits ? goalLevel : short ? math.min(1, math.max(goalLevel, level + 0.08)) : math.max(0, math.min(goalLevel, level - 0.08));
 
   /// The time since it was sent, in seconds. Below 0 it is still being built.
   double run = -1;
@@ -150,6 +189,53 @@ class Work {
     final left = goal - length;
     return left < 0 ? 0 : 1 + steps.lastIndexWhere((s) => s <= left);
   }
+}
+
+/// A tank for a fraction. First it is cut into equal parts, and then some of them are filled. Any way to cut it is good
+/// that gives the same level, so 2/4 is 1/2.
+class Parts extends Work {
+  /// [words] are on the blocks: take back, one part more, five parts more, and fill one.
+  Parts(int goal, int of, this.words, {super.among}) : super(const [1, 5, 1], goal, of, kind: WorkKind.tank);
+
+  final List<String> words;
+  static const most0 = 25;
+
+  /// Here [laid] holds which blocks were hit.
+  int get parts => 1 + laid.fold(0, (a, b) => a + (b == 1 ? 1 : b == 2 ? 5 : 0));
+  int get full => laid.where((b) => b == 3).length;
+
+  @override
+  int get length => full;
+  @override
+  bool get fits => full * most == goal * parts;
+  @override
+  bool get short => full * most < goal * parts;
+  @override
+  double get value => full / parts;
+  @override
+  double get level => math.min(1, full / parts);
+  @override
+  String get label => parts == 1 ? '$full' : '$full/$parts';
+  @override
+  List<String> get signs => words;
+
+  @override
+  bool add(int block) {
+    if (block == 3 ? full >= parts : parts + (block == 1 ? 1 : 5) > most0) {
+      return false;
+    }
+    laid.add(block);
+    return true;
+  }
+
+  @override
+  int get next => fits && !empty
+      ? blocks - 1
+      : parts > most || full > goal
+          ? 0
+          : parts < most
+              ? (most - parts >= 5 ? 2 : 1)
+              : 3;
 }
 
 /// The game itself. It knows nothing of mathematics or English: it hangs as many answers as it is told, says which
@@ -193,7 +279,7 @@ class World extends ChangeNotifier {
   int? built;
 
   /// A bridge was sent, and it is known whether it fits.
-  void Function(int length, bool fits)? onWork;
+  void Function(Work work, bool fits)? onWork;
 
   /// Whether something is asked at a place also when its way was already won.
   bool Function(Stop)? stillAsks;
@@ -904,12 +990,16 @@ class World extends ChangeNotifier {
       send();
     } else if (c.index == 0) {
       if (b.laid.isNotEmpty) {
-        cries.add(Cry('−${b.laid.removeLast()}', c.x, c.y + 1.5));
+        if (b is! Parts) {
+          cries.add(Cry('−${b.say(b.laid.last)}', c.x, c.y + 1.5));
+        }
+        b.laid.removeLast();
         _say(Beat.choose);
       }
-    } else if (b.length + b.steps[c.index - 1] <= b.most) {
-      b.laid.add(b.steps[c.index - 1]);
-      cries.add(Cry('+${b.laid.last}', c.x, c.y + 1.5));
+    } else if (b.add(c.index)) {
+      if (b is! Parts) {
+        cries.add(Cry('+${b.say(b.laid.last)}', c.x, c.y + 1.5));
+      }
       _burst(c.x, c.y, 6, 0.13, 3);
       _say(Beat.laid);
     }
@@ -918,7 +1008,7 @@ class World extends ChangeNotifier {
   /// The bridge that was built goes out over the pit.
   void send() {
     final b = work;
-    if (b == null || b.sent || b.length == 0) {
+    if (b == null || b.sent || b.empty) {
       return;
     }
     b.run = 0;
@@ -936,9 +1026,14 @@ class World extends ChangeNotifier {
     if (comesTo(Work.out)) {
       if (b.fits) {
         final way = b.goal * math.pi / 180;
-        b.kind == WorkKind.bridge
-            ? _burst(a.wall + 10, a.y + 0.5, 40, 0.13, 7)
-            : _burst(a.middle + math.cos(way) * Work.reach, a.y + Work.pivot + math.sin(way) * Work.reach, 50, 0.13, 7);
+        switch (b.kind) {
+          case WorkKind.bridge:
+            _burst(a.wall + 10, a.y + 0.5, 40, 0.13, 7);
+          case WorkKind.cannon:
+            _burst(a.middle + math.cos(way) * Work.reach, a.y + Work.pivot + math.sin(way) * Work.reach, 50, 0.13, 7);
+          case WorkKind.tank:
+            _burst(a.middle, a.y + 0.2 + b.level * Work.high, 50, 0.13, 7);
+        }
       }
       _say(b.fits ? Beat.fits : Beat.falls);
     }
@@ -947,7 +1042,7 @@ class World extends ChangeNotifier {
       work = null;
       crystals.clear();
       score += 50;
-      onWork?.call(b.goal, true);
+      onWork?.call(b, true);
       _pass(a);
       for (final l in level.ledges) {
         if (built != null && l.x0 > a.start && l.x0 < a.wall + 4) {
@@ -957,7 +1052,7 @@ class World extends ChangeNotifier {
     } else if (!b.fits && comesTo(Work.end)) {
       // What was laid stays, to add to it or to take from it.
       b.run = -1;
-      onWork?.call(b.length, false);
+      onWork?.call(b, false);
     }
   }
 

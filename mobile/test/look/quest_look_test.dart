@@ -213,6 +213,11 @@ void main() {
     ('turned', 'g7-angles-parallel', Size(1280, 720)),
     ('held', 'g7-angles-adjacent', Size(412, 860)),
     ('flat', 'g8-isosceles', Size(860, 412)),
+    ('parts', 'g4-fraction-compare', Size(412, 860)),
+    ('sum', 'g6-fractions-operations', Size(1280, 720)),
+    ('point', 'g5-decimals', Size(860, 412)),
+    ('percent', 'g6-percent-of', Size(412, 860)),
+    ('chance', 'g8-probability', Size(1280, 720)),
   ]) {
     testWidgets('the bridge, $name', skip: skip, (tester) async {
       Scene.animate = true;
@@ -251,7 +256,7 @@ void main() {
       await shot('${name}_b4');
       await wait(1.5);
       await shot('${name}_b5');
-      final one = 1 + w.work!.steps.indexOf(last);
+      final one = w.work is Parts ? last : 1 + w.work!.steps.indexOf(last);
       await hit(one);
       await hit(one);
       w.send();

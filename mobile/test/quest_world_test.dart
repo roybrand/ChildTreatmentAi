@@ -237,7 +237,7 @@ void main() {
       final world = _world(9), sent = <(int, bool)>[];
       _at(world, 0);
       world
-        ..onWork = ((length, fits) => sent.add((length, fits)))
+        ..onWork = ((work, fits) => sent.add((work.length, fits)))
         ..build(bridge);
       return (world, sent);
     }

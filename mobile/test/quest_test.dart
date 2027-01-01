@@ -31,8 +31,8 @@ const _child = Child(id: 'c1', nickname: 'נועה', age: 9, isTeen: false, grad
 
 /// The right answer is always the second.
 Map<String, dynamic> _round(int n, {bool picture = false, bool figure = false, bool length = false, bool angle = false}) => {
-      // Percents are not as long as anything, so they are chosen and not built.
-      'text': picture ? 'מהם השיעורים של הנקודה?' : length ? 'חשבו.' : angle ? 'בת כמה מעלות הזווית?' : 'כמה אחוזים זה?',
+      // Most of these games choose an answer: nothing is as large as "x = 12", so nothing is built of it.
+      'text': picture ? 'מהם השיעורים של הנקודה?' : length ? 'חשבו.' : angle ? 'בת כמה מעלות הזווית?' : 'מהו הפתרון?',
       if (!picture) 'math': '$n + 2',
       if (picture) 'picture': {'kind': 'plane', 'numbers': [3, 4], 'labels': <String>[], 'caption': 'נקודה, 3 ימינה ו-4 למעלה.', 'at': 0, 'frames': 1},
       if (figure) ...{
@@ -41,9 +41,9 @@ Map<String, dynamic> _round(int n, {bool picture = false, bool figure = false, b
         'visual': {'kind': 'groups', 'numbers': [3, 4], 'labels': <String>[], 'caption': 'שלוש קבוצות.', 'at': 3, 'frames': 4},
       },
       'answers': [
-        {'text': '${n + 1}', 'right': false, 'hint': 'זה $n ועוד 1.'},
-        {'text': '${n + 2}', 'right': true},
-        {'text': '${n + 3}', 'right': false, 'hint': 'זה $n ועוד 3.'},
+        {'text': '${length || angle ? '' : 'x = '}${n + 1}', 'right': false, 'hint': 'זה $n ועוד 1.'},
+        {'text': '${length || angle ? '' : 'x = '}${n + 2}', 'right': true},
+        {'text': '${length || angle ? '' : 'x = '}${n + 3}', 'right': false, 'hint': 'זה $n ועוד 3.'},
       ],
       'steps': [
         {'text': 'מוסיפים 2.', 'math': '$n + 2 = ${n + 2}'},
@@ -383,6 +383,42 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  test('a fraction, a decimal and a percent of something fill a tank', () {
+    PlayRound round(String text, List<String> answers) =>
+        PlayRound(text: text, steps: const [], answers: [for (final (i, a) in answers.indexed) PlayAnswer(text: a, right: i == 0, hint: 'רמז על $a')]);
+    void play(Work work) {
+      for (var i = 0; i < 20 && !work.fits; i++) {
+        expect(work.add(work.next), isTrue);
+      }
+      expect(work.next, work.blocks - 1);
+    }
+
+    final half = round('חשבו. אפשר לכתוב את התשובה כשבר.', ['1/2', '1/3', '2/9']);
+    final tank = workOf(half)! as Parts;
+    // Two parts of four are a half too.
+    for (final block in [1, 1, 1, 3, 3]) {
+      tank.add(block);
+    }
+    expect((tank.label, tank.fits, tank.next), ('2/4', true, 4));
+    // And two of six are the third that is known to be met.
+    tank.add(1);
+    tank.add(1);
+    expect((tank.short, metAs(half, tank)), (true, (1, 'רמז על 1/3')));
+    for (final right in ['1', '5/6', '6/11', '9/25']) {
+      play(workOf(round('חשבו.', [right, '1/3']))!);
+    }
+    final decimal = workOf(round('חשבו.', ['0.33', '0.15', '0.213']))!;
+    expect(decimal.signs, ['−', '+0.001', '+0.01', '+0.1']);
+    expect((decimal.goalLevel, decimal.say(0), decimal.say(1000)), (0.33, '0', '1'));
+    play(decimal);
+    expect(decimal.label, '0.33');
+    final percent = workOf(round('כמה הם 20% מתוך 80?', ['16', '64', '1600']))!;
+    expect((percent.kind, percent.most, percent.goalLevel, percent.note), (WorkKind.tank, 80, 0.2, '20%'));
+    play(percent);
+    // What is compared is written only in the answers, so it goes with the question.
+    expect(workOf(round('איזה שבר גדול יותר?', ['2/4', '2/6']))!.among, ['2/4', '2/6']);
+  });
+
   testWidgets('whoever chooses answers chooses them at the bridge too', (tester) async {
     Scene.animate = true;
     build = true;
@@ -405,8 +441,8 @@ void main() {
     // A right angle in the story is not what is asked.
     expect(of('במשולש ישר זווית, הניצבים הם 5 ס"מ ו-12 ס"מ. מהו אורך היתר?', ['13', '12'])!.kind, WorkKind.bridge);
     // The line does not tell the size of an answer that is far off.
-    expect(of('כמה הם 20% מתוך 80?', ['16', '64', '1600'])!.most, 100);
-    for (final (text, right) in const [('בת כמה מעלות הזווית?', '180'), ('כמה אחוזים זה?', '38'), ('חשבו.', '-4'), ('חשבו.', '1/2'), ('חשבו.', '0.33'), ('חשבו.', '1'), ('חשבו.', '999')]) {
+    expect(of('כמה ילדים?', ['16', '64', '1600'])!.most, 100);
+    for (final (text, right) in const [('בת כמה מעלות הזווית?', '180'), ('כמה אחוזים זה?', '38'), ('חשבו.', '-4'), ('חשבו.', '7/5'), ('מה ההסתברות?', '9/49'), ('איזה מספר גדול יותר?', '5'), ('חשבו.', '1'), ('חשבו.', '999')]) {
       expect(of(text, [right, '3']), isNull, reason: right);
     }
   });
@@ -686,7 +722,7 @@ void main() {
       await run(tester, 1.5);
       expect(QuestBook.lights.value, 1);
       expect(pictures().first.picture.kind, 'figure');
-      expect(pictures().first.answer, '12');
+      expect(pictures().first.answer, 'x = 12');
       // And then the solution plays, to its end.
       await run(tester, 5);
       expect((pictures().last.picture.kind, pictures().last.at), ('groups', 3.0));

@@ -711,6 +711,15 @@ class Strings {
   static const cannonLow = 'הזווית קטנה מדי.';
   static const cannonHigh = 'הזווית גדולה מדי.';
   static const cannonFits = 'בדיוק! 🎯';
+  // The gate where the answer is how full a tank of power is.
+  static const tankAsk = '🔋 ממלאים את הטנק בדיוק לפי התשובה';
+  static const partsAsk = '🔋 מחלקים את הטנק לחלקים שווים, וממלאים לפי התשובה';
+  static const tankBlocks = ['אחורה', 'עוד חלק', 'עוד 5 חלקים', 'למלא חלק'];
+  static const tankHow = 'קפיצה כפולה לתוך לבנה, או נגיעה בה. ⚡ שולח את הכוח לשער';
+  static String tankHowKeys(int many) => 'מקישים 1 עד $many במקלדת, או קופצים פעמיים לתוך הלבנים. כשהטנק מוכן: ⚡ או Enter';
+  static const tankLow = 'זה פחות ממה שצריך.';
+  static const tankHigh = 'זה יותר ממה שצריך.';
+  static const tankFits = 'בדיוק! ⚡';
   // No hearts left: a question fills them.
   static const reviveAsk = 'תשובה אחת ממלאת את כל הלבבות';
   static const reviveFull = 'הלבבות מלאים! ❤️';

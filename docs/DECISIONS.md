@@ -2,6 +2,12 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2027-01-01: A fraction is made by cutting and then filling
+
+The third thing that is made from an answer is a tank of power, for fractions, decimals under 1, and a percent of something.
+
+**Why in two steps:** the lower number says into how many equal parts, and the upper one how many of them. A learner who only moves a level up and down does not meet that. Every cut that gives the right level is accepted, since 2/4 and 1/2 are the same amount.
+
 ## 2027-01-01: An angle is a cannon on a protractor, not a ramp
 
 The second thing that is made from an answer. The founder agreed to a ramp, and it became a cannon of light on half a circle of degrees.
