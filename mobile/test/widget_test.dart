@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:child_treatment/home/class_tree.dart';
+import 'package:child_treatment/home/look.dart';
 import 'package:child_treatment/games/help_ladder.dart';
 import 'package:child_treatment/games/lab_art.dart';
 import 'package:child_treatment/games/nail_art.dart';
@@ -855,6 +857,24 @@ Future<FakeServer> pumpApp(
   return server;
 }
 
+/// Goes through a door of the main page: 'mathematics', 'english' or 'games', from the tree or from inside another.
+Future<void> enter(WidgetTester tester, String door) async {
+  final found = find.byKey(ValueKey('door-$door'));
+  final back = find.byKey(const ValueKey('back-to-tree'));
+  if (found.evaluate().isEmpty && back.evaluate().isNotEmpty) {
+    await tester.ensureVisible(back);
+    await tester.pumpAndSettle();
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+  }
+  if (found.evaluate().isNotEmpty) {
+    await tester.ensureVisible(found);
+    await tester.pumpAndSettle();
+    await tester.tap(found);
+    await tester.pumpAndSettle();
+  }
+}
+
 void main() {
   // The drifting backdrop never ends, so a screen would never settle with it running.
   setUpAll(() {
@@ -1006,6 +1026,115 @@ void main() {
     expect(find.text(Strings.profileSections['FamilyContext']!), findsNothing);
   });
 
+  testWidgets('the tree opens on the learner\'s own class, and another class changes the doors', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    await pumpApp(tester, ready: true, coaching: false);
+    expect(_openClass(tester), 'כיתה ז');
+    // The own class is marked, every class is open, and nothing on the page is a lock.
+    expect(find.text(Strings.treeOwnClass), findsOneWidget);
+    expect(find.byIcon(Icons.lock), findsNothing);
+
+    // The friend says something when it is touched, and nothing else happens.
+    await tester.tap(find.byKey(const ValueKey('friend')));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.friendSays.first), findsOneWidget);
+    expect(_openClass(tester), 'כיתה ז');
+
+    await tester.ensureVisible(find.byKey(const ValueKey('class-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('class-0')));
+    await tester.pumpAndSettle();
+    expect(_openClass(tester), 'כיתה ו');
+    // English begins later, and its door says so and still opens.
+    expect(find.text(Strings.hubDoorFrom('כיתה ז')), findsOneWidget);
+    await enter(tester, 'mathematics');
+    expect(find.text('${Strings.subjectMath} · כיתה ו'), findsOneWidget);
+    expect(find.text('לוח הכפל'), findsOneWidget);
+
+    // Back with the button, with the phone's own back, and with the home tab: always to the tree.
+    await tester.tap(find.byKey(const ValueKey('back-to-tree')));
+    await tester.pumpAndSettle();
+    expect(_openClass(tester), 'כיתה ו');
+    await enter(tester, 'games');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ClassTree), findsOneWidget);
+    await enter(tester, 'english');
+    expect(find.text('am, is, are'), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(Strings.tabHome)));
+    await tester.pumpAndSettle();
+    expect(find.byType(ClassTree), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('another look changes the whole app, is kept on the device, and the first is the learner\'s world', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    Look.store = MemoryLookStore();
+    addTearDown(() => Look.chosen.value = LookKind.world);
+    await pumpApp(tester, ready: true, coaching: false);
+    Color seed() => Theme.of(tester.element(find.byType(NavigationBar))).colorScheme.primary;
+    final own = seed();
+    expect(own, ColorScheme.fromSeed(seedColor: Look.fromWorld(Look.world.value).seed).primary);
+
+    await tester.tap(find.byKey(const ValueKey('open-looks')));
+    await tester.pumpAndSettle();
+    for (final kind in LookKind.values.reversed) {
+      await tester.ensureVisible(find.byKey(ValueKey('look-${kind.name}')));
+      await tester.tap(find.byKey(ValueKey('look-${kind.name}')));
+      await tester.pumpAndSettle();
+      expect(Look.chosen.value, kind);
+      expect(tester.takeException(), isNull);
+    }
+    expect(seed(), own);
+    await tester.tap(find.byKey(const ValueKey('look-sea')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(Strings.lookDone));
+    await tester.tap(find.text(Strings.lookDone));
+    await tester.pumpAndSettle();
+    expect(seed(), isNot(own));
+
+    // The next visit opens in it.
+    Look.chosen.value = LookKind.world;
+    await Look.restore();
+    expect(Look.chosen.value, LookKind.sea);
+  });
+
+  testWidgets('the tree fits a small phone with large text, and on a calm screen nothing moves', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(340, 640);
+    addTearDown(tester.view.reset);
+    addTearDown(() {
+      Support.current.value = {};
+      Scene.animate = false;
+    });
+    await pumpApp(tester, ready: true, coaching: false);
+    Support.current.value = {Support.bigText, Support.calm};
+    Scene.animate = true;
+    // With motion allowed in general, only the calm screen keeps it still: otherwise this would never settle.
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('class-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('class-0')));
+    await tester.pump();
+    // The friend is there at once, without a jump.
+    final there = tester.getCenter(find.byKey(const ValueKey('friend')));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(find.byKey(const ValueKey('friend'))), there);
+    for (final door in ['mathematics', 'english', 'games']) {
+      await enter(tester, door);
+      expect(tester.takeException(), isNull, reason: door);
+      await tester.ensureVisible(find.byKey(const ValueKey('back-to-tree')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('back-to-tree')));
+      await tester.pumpAndSettle();
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('practice goes by grade and topic, shows the way when asked, and marks nothing wrong', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(412, 915);
@@ -1014,6 +1143,7 @@ void main() {
 
     // The home page is the tree: the class, the subject, then the topic with its sub-topics under it.
     final tree = find.byType(Scrollable).first;
+    await enter(tester, 'mathematics');
     await tester.scrollUntilVisible(find.text(Strings.practiceGo), 200, scrollable: tree);
     await tester.ensureVisible(find.text(Strings.practiceGo));
     await tester.pumpAndSettle();
@@ -1086,13 +1216,15 @@ void main() {
     try {
       await pumpApp(tester, ready: true, coaching: false);
 
-      // The home page and the map beside it both scroll, and both show a bar that is always visible.
+      await enter(tester, 'mathematics');
+      // The page and the map beside it both scroll, and both show a bar that is always visible.
       expect(find.byType(Scrollbar), findsWidgets);
       final theme = Theme.of(tester.element(find.byKey(PracticeScreen.scrollKey)));
       expect(theme.scrollbarTheme.thumbVisibility?.resolve({}), isTrue);
 
       // So does a page of questions, which keeps the app's theme in the colours of the world.
       final tree = find.byKey(PracticeScreen.scrollKey);
+      await enter(tester, 'mathematics');
       await tester.scrollUntilVisible(find.text(Strings.practiceGo), 200,
           scrollable: find.descendant(of: tree, matching: find.byType(Scrollable)).first);
       await tester.ensureVisible(find.text(Strings.practiceGo));
@@ -1110,6 +1242,7 @@ void main() {
   /// Opens practice on the equations sub-topic from the home page.
   Future<void> openEquations(WidgetTester tester) async {
     final tree = find.byType(Scrollable).first;
+    await enter(tester, 'mathematics');
     await tester.scrollUntilVisible(find.text(Strings.practiceGo), 200, scrollable: tree);
     await tester.ensureVisible(find.text(Strings.practiceGo));
     await tester.pumpAndSettle();
@@ -1125,7 +1258,8 @@ void main() {
     final server = await pumpApp(tester, ready: true, coaching: false);
     final episodeList = find.descendant(of: find.byKey(EpisodeScreen.listKey), matching: find.byType(Scrollable)).first;
 
-    // The way in is at the top of home, with the learner's place still empty.
+    // The way in is among the games, with the learner's place still empty.
+    await enter(tester, 'games');
     expect(find.text(Strings.placeEmpty), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('episode-start')));
     await tester.pumpAndSettle();
@@ -1503,6 +1637,7 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
+    await enter(tester, 'games');
     await tester.ensureVisible(find.byKey(const ValueKey('episode-start')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('episode-start')));
@@ -1737,6 +1872,7 @@ void main() {
     final server = await pumpApp(tester, ready: true, coaching: false);
 
     // The shop is the first way in on home, under the welcome.
+    await enter(tester, 'games');
     await tester.ensureVisible(find.byKey(const ValueKey('shop-open')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('shop-open')));
@@ -1812,6 +1948,7 @@ void main() {
         Support.current.value = {Support.bigText, Support.calm};
       }
       await tester.pumpAndSettle();
+      await enter(tester, 'games');
       await tester.ensureVisible(find.byKey(const ValueKey('shop-open')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('shop-open')));
@@ -1890,6 +2027,7 @@ void main() {
         Support.current.value = {Support.bigText, Support.calm};
       }
       await tester.pumpAndSettle();
+      await enter(tester, 'games');
       await tester.ensureVisible(find.byKey(const ValueKey('shop-open')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('shop-open')));
@@ -1949,6 +2087,7 @@ void main() {
       ];
       Support.current.value = {Support.showStory, if (large) ...[Support.bigText, Support.calm]};
       await tester.pumpAndSettle();
+      await enter(tester, 'games');
       await tester.ensureVisible(find.byKey(const ValueKey('shop-open')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('shop-open')));
@@ -2105,6 +2244,7 @@ void main() {
       Support.corrected.value = (server.children.first['id'] as String, 7);
       Support.current.value = supports;
       await tester.pumpAndSettle();
+      await enter(tester, 'games');
       await tester.ensureVisible(find.byKey(const ValueKey('team-open')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('team-open')));
@@ -2223,6 +2363,7 @@ void main() {
     expect(_openClass(tester), 'כיתה ז');
     tester.state<NavigatorState>(find.byType(Navigator).last).pop();
     await tester.pumpAndSettle();
+    await enter(tester, 'games');
     await tester.ensureVisible(find.byKey(const ValueKey('shop-open')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('shop-open')));
@@ -2256,6 +2397,7 @@ void main() {
     ];
     Support.current.value = supports;
     await tester.pumpAndSettle();
+    await enter(tester, 'games');
     await tester.ensureVisible(find.byKey(const ValueKey('shop-open')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('shop-open')));
@@ -2382,6 +2524,7 @@ void main() {
           Support.current.value = {Support.bigText, Support.calm};
         }
         await tester.pumpAndSettle();
+        await enter(tester, 'games');
         await tester.ensureVisible(find.byKey(const ValueKey('shop-open')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('shop-open')));
@@ -2444,6 +2587,7 @@ void main() {
     addTearDown(() => Support.current.value = {});
     final server = await pumpApp(tester, ready: true, coaching: false);
     Support.current.value = {'choose-answers'};
+    await enter(tester, 'games');
     await tester.ensureVisible(find.byKey(const ValueKey('shop-open')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('shop-open')));
@@ -2613,7 +2757,7 @@ void main() {
     addTearDown(tester.view.reset);
     await pumpApp(tester, ready: true, coaching: false);
 
-    final list = find.byKey(PracticeScreen.scrollKey);
+    final list = find.byKey(PracticeScreen.treeKey);
     double offset() => tester.state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable)).first)
         .position.pixels;
     expect(offset(), 0);
@@ -2707,6 +2851,7 @@ void main() {
     addTearDown(tester.view.reset);
     await pumpApp(tester, ready: true, coaching: false);
 
+    await enter(tester, 'mathematics');
     // The bar says where the learner is, and opens the map.
     expect(find.text('${Strings.subjectMath} · כיתה ז'), findsOneWidget);
     await tester.tap(find.text(Strings.mapOpen));
@@ -2734,9 +2879,10 @@ void main() {
     addTearDown(tester.view.reset);
     await pumpApp(tester, ready: true, coaching: false);
 
-    // The class and the subject are chosen on the map, so the page does not repeat them.
+    // The tree has the whole page. Inside a subject the map is beside its topics.
+    expect(find.text(Strings.mapTitle), findsNothing);
+    await enter(tester, 'mathematics');
     expect(find.text(Strings.mapTitle), findsOneWidget);
-    expect(find.text(Strings.treeGrade), findsNothing);
 
     await tester.tap(find.text('כיתה ו'));
     await tester.pumpAndSettle();
@@ -2840,6 +2986,7 @@ void main() {
     addTearDown(tester.view.reset);
     final server = await pumpApp(tester, ready: true, coaching: false);
 
+    await enter(tester, 'mathematics');
     final tree = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(find.text(Strings.startLink), 200, scrollable: tree);
     await tester.ensureVisible(find.text(Strings.startLink));
@@ -2896,10 +3043,7 @@ void main() {
     addTearDown(tester.view.reset);
     await pumpApp(tester, ready: true, coaching: false);
 
-    // Mathematics is open first. Choosing English shows its own topics.
-    expect(find.text('פתרון משוואות ושאלות מילוליות'), findsOneWidget);
-    await tester.tap(find.text('אנגלית'));
-    await tester.pumpAndSettle();
+    await enter(tester, 'english');
     expect(find.text('פתרון משוואות ושאלות מילוליות'), findsNothing);
     expect(find.text('am, is, are'), findsOneWidget);
 
@@ -2935,10 +3079,7 @@ void main() {
     expect(find.text('The lipstick is on the table.'), findsOneWidget);
 
     // Under English, before any grammar, are the words of the learner's own world. Only the heart is open.
-    await tester.ensureVisible(find.text('אנגלית'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('אנגלית'));
-    await tester.pumpAndSettle();
+    await enter(tester, 'english');
     expect(find.textContaining(Strings.wordsTitle), findsOneWidget);
     expect(find.text(Strings.wordsLater), findsNWidgets(2));
 
@@ -2976,6 +3117,7 @@ void main() {
     await pumpApp(tester, ready: true, coaching: false);
 
     // The lesson sits in the tree, on the sub-topic it teaches.
+    await enter(tester, 'mathematics');
     await tester.scrollUntilVisible(find.text(Strings.lessonOpen), 200, scrollable: find.byType(Scrollable).first);
     await tester.ensureVisible(find.text(Strings.lessonOpen));
     await tester.pumpAndSettle();
@@ -3183,6 +3325,7 @@ void main() {
     tester.view.physicalSize = const Size(412, 915);
     addTearDown(tester.view.reset);
     final server = await pumpApp(tester, ready: true, coaching: false);
+    await enter(tester, 'games');
     await tester.ensureVisible(find.byKey(const ValueKey('studio-open')));
     await tester.tap(find.byKey(const ValueKey('studio-open')));
     await tester.pumpAndSettle();
@@ -3361,6 +3504,7 @@ void main() {
     tester.view.physicalSize = const Size(412, 915);
     addTearDown(tester.view.reset);
     await pumpApp(tester, ready: true, coaching: false);
+    await enter(tester, 'games');
     await tester.ensureVisible(key('studio-open'));
     Scene.animate = true;
     addTearDown(() => Scene.animate = false);
@@ -3385,6 +3529,7 @@ void main() {
     tester.view.physicalSize = const Size(412, 915);
     addTearDown(tester.view.reset);
     final server = await pumpApp(tester, ready: true, coaching: false);
+    await enter(tester, 'games');
     await tester.ensureVisible(key('arena-open'));
     await tester.tap(key('arena-open'));
     await tester.pumpAndSettle();
@@ -3652,6 +3797,7 @@ void main() {
     tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
     final server = await pumpApp(tester, ready: true, coaching: false);
+    await enter(tester, 'games');
     await press(tester, 'lab-open');
     return server;
   }
@@ -3877,6 +4023,7 @@ void main() {
     tester.view.physicalSize = const Size(412, 915);
     addTearDown(tester.view.reset);
     final server = await pumpApp(tester, ready: true, coaching: false);
+    await enter(tester, 'games');
     await tester.ensureVisible(key('lab-open'));
     Scene.animate = true;
     addTearDown(() => Scene.animate = false);
@@ -3951,6 +4098,7 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     plays = {'math': timesSet()};
+    await enter(tester, 'games');
     await press(tester, 'arena-open');
     await press(tester, 'play-start');
     await tester.tapAt(tester.getCenter(key('answer-0')));
@@ -4037,6 +4185,7 @@ void main() {
     tester.view.physicalSize = const Size(412, 915);
     addTearDown(tester.view.reset);
     await pumpApp(tester, ready: true, coaching: false);
+    await enter(tester, 'games');
     await tester.ensureVisible(key('arena-open'));
     Scene.animate = true;
     addTearDown(() => Scene.animate = false);
@@ -4080,6 +4229,6 @@ void main() {
 
 /// The name of the class open in the class tree, even when another page is over it.
 String? _openClass(WidgetTester tester) {
-  final tree = tester.widget<SegmentedButton<int>>(find.byType(SegmentedButton<int>, skipOffstage: false).first);
-  return (tree.segments.firstWhere((s) => s.value == tree.selected.first).label! as Text).data;
+  final tree = tester.widget<ClassTree>(find.byType(ClassTree, skipOffstage: false).first);
+  return tree.classes[tree.chosen];
 }

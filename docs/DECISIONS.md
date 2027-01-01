@@ -2,6 +2,18 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2027-01-01: The main page is a living place with a tree of classes
+
+The founder asked for the app to be put in order: a beautiful main page that feels like an animated game, the learner's own class chosen to begin with, a tree to move from class to class, then a subject, and looks to switch between. The page had grown to one long column: a greeting, up to eight large cards, and the whole tree of topics under them.
+
+**Now:** the home page has one picture and three doors. The classes are fruit on a big tree. The learner's own class is chosen, a small friend sits on it, and choosing another class sends the friend there, one jump for each class on the way. The doors are mathematics, English, and the games, each a page of its own with a way back to the tree. What is worth coming back to, and the word of the day, wait under the doors. This replaces the single page of 2026-10-04, which kept everything in view.
+
+**Looks:** six, chosen from a button on the page: the learner's own world, which comes first and is made from its colours, a meadow, the sea, space, a land of sweets, and a snowy night. A look changes the land, the tree, the friend's clothes, and the colours of the whole app. The shop, the studio, the lab and the arena keep their own. All looks are open from the start: a look is not a reward. The choice is kept on the device, not on the server, since it says nothing about the learner.
+
+**For a learner who finds learning hard:** no class is locked, nothing shows how far anyone has come, and the friend is never sad. Its lines include "פה מותר לטעות". On a calm screen nothing moves, and the friend is simply there. Nothing on the page names a difficulty. The browser tab and the description of the web app still named anxiety, from the family coaching days, and no longer do
+
+**Drawn in code:** the lands, the tree and the friend have no image files. The headings use Fredoka, a free font with Hebrew letters, under the SIL Open Font License, which travels with it
+
 ## 2026-12-31: The solution of the parabola begins with what a vertex is
 
 The founder compared our explanation of the vertex with one written by Claude. Ours began with "a square is never negative" and never said why that matters: the vertex is the lowest place, so the question is which x gives the smallest result. The help behind "עדיין לא הבנתי" did say it, but a learner should not have to be stuck to be told the main idea.

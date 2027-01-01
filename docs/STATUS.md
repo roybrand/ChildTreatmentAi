@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 
 ## Phase
 
@@ -61,6 +61,17 @@ Redesign on 2026-10-04, after the founder called the app a mess, with no model c
 - Not done: questions set in the learner's world, a record of what each learner has practised or mastered, and grades 1 to 6 and 10 to 12
 - The Hebrew of the questions and solutions was written by Claude and has not been read by a mathematics teacher
 - Not done: real pictures. The faces and symbols are emoji. Drawn or generated artwork for each world is a separate piece of work
+
+## Built on 2027-01-01: a new main page
+
+Asked for by the founder. Decision and reasons in [DECISIONS.md](DECISIONS.md). No model calls. Code in `mobile/lib/home/`.
+
+- **The tree of classes** (`class_tree.dart`): grades 3 to 9, opened on the learner's own class, with a friend that jumps from class to class and says something when it is touched
+- **Three doors** (`home_hub.dart`): mathematics, English and the games, each a page of its own. English begins in grade 5; in a lower class its door says so and opens on grade 5
+- **Six looks** (`look.dart`, `landscape.dart`, `mascot.dart`): kept on the device
+- The figures no longer blink on a calm screen
+- All app tests pass, and the page was clicked through in a real browser with made-up data
+- **Not checked:** a child, a phone, and a slower computer, where a whole moving page may be heavy. The pages for signing in, the profile and the parent took only the new colours and headings
 
 ## Built on 2026-12-28: the first episode, math as games with the hands
 

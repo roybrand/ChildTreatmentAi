@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../app_state.dart';
+import '../home/look.dart';
 import '../strings.dart';
 import '../widgets/crisis_button.dart';
 import '../widgets/errors.dart';
@@ -39,10 +40,22 @@ class _HomeScreenState extends State<HomeScreen> {
   // In the tutor, each tab has its own navigator, so a page opened from a tab keeps the tabs in view.
   final _navigators = List.generate(3, (_) => GlobalKey<NavigatorState>());
 
+  // Rung when the home tab is chosen while it is open, so the home page returns to its tree.
+  final _homeAgain = ValueNotifier(0);
+
+  @override
+  void dispose() {
+    _homeAgain.dispose();
+    super.dispose();
+  }
+
   void _selectTab(int index) {
     if (index == _tab) {
       // Choosing the tab already open goes back to its first page.
       _navigators[index].currentState?.popUntil((route) => route.isFirst);
+      if (index == 0) {
+        _homeAgain.value++;
+      }
       return;
     }
     setState(() => _tab = index);
@@ -70,6 +83,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final lesson = await widget.state.api.lesson(widget.state.child!.id, ApiClient.fractionsMixer);
       if (mounted) {
         setState(() => _world = lesson.world);
+        // The colours of the learner's world are the first look of the whole app.
+        Look.world.value = lesson.world;
       }
     } catch (_) {
       // The pages still work without a world, on a plain background.
@@ -147,6 +162,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: child,
             world: _world,
             guide: _guide,
+            homeAgain: _homeAgain,
             onLessonClosed: _loadWorld,
             onWordsPlayed: _loadGuide,
             header: WelcomeHeader(api: api, child: child, world: _world, guide: _guide, onWorldChanged: _loadWorld),
@@ -203,10 +219,14 @@ class _HomeScreenState extends State<HomeScreen> {
         for (var i = 0; i < tabs.length; i++)
           features.familyCoaching
               ? tabs[i].$3
-              : _TabNavigator(
-                  navigatorKey: _navigators[i],
-                  active: i == _tab,
-                  firstPage: Scaffold(appBar: appBar, body: tabs[i].$3),
+              // What moves on a tab rests while another tab is in view.
+              : TickerMode(
+                  enabled: i == _tab,
+                  child: _TabNavigator(
+                    navigatorKey: _navigators[i],
+                    active: i == _tab,
+                    firstPage: Scaffold(appBar: appBar, body: tabs[i].$3),
+                  ),
                 ),
       ],
     );

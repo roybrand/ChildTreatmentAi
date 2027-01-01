@@ -1,5 +1,5 @@
 name: child_treatment
-description: "Support for families of children and teens with anxiety"
+description: "A tutor whose lessons are games in the learner's own world"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -68,6 +68,15 @@ flutter:
   assets:
     - assets/studio/
     - assets/arena/
+    - assets/fonts/play/OFL.txt
+
+  # Headings and the main page. Under the SIL Open Font License; see OFL.txt beside it.
+  fonts:
+    - family: Fredoka
+      fonts:
+        # One file holds every weight. Named as a heavy one, so a bold heading is not thickened again.
+        - asset: assets/fonts/play/Fredoka.ttf
+          weight: 800
 
   # To add assets to your application, add an assets section, like this:
   # assets:

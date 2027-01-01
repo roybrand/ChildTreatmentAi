@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../api/models.dart';
+import '../home/look.dart';
 import 'cartoon.dart';
 import 'reading_text.dart';
 
@@ -51,11 +52,13 @@ class _SceneState extends State<Scene> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final world = widget.world;
     final surface = Theme.of(context).colorScheme.surface;
-    final a = world == null ? surface : Color(world.ingredientA.color);
-    final b = world == null ? surface : Color(world.ingredientB.color);
+    // A look other than the learner's world brings its own colours and things.
+    final look = Look.chosen.value == LookKind.world ? null : Look.current;
+    final a = look != null ? look.seed : (world == null ? surface : Color(world.ingredientA.color));
+    final b = look != null ? look.leaves[1] : (world == null ? surface : Color(world.ingredientB.color));
     final base = widget.cinema ? const Color(0xFF14121C) : surface;
     final strength = widget.cinema ? 0.38 : 0.20;
-    final decor = world?.decor.characters.toList() ?? const <String>[];
+    final decor = (look?.decor ?? world?.decor)?.characters.toList() ?? const <String>[];
 
     return DecoratedBox(
       decoration: BoxDecoration(

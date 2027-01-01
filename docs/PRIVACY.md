@@ -35,6 +35,7 @@ The app also runs in a browser, and a family computer or tablet is often shared 
 - In a browser the parent is signed out after 15 minutes without activity. Anything open on top, such as a half-written log entry, is closed. The crisis screen stays open.
 - The young person's side, when built, has its own sign-in. From it there is no way to reach the parent's log, plans, or coaching sessions, and the server refuses those requests for a young person's login.
 - A teen's private notes get the same protection in the other direction.
+- The look the learner chose, such as "sea", is kept on the device and stays there after signing out. It holds no name and nothing about the learner.
 
 Not yet covered: the browser's own history and password manager, and a parent who walks away within the 15 minutes.
 

@@ -1,3 +1,5 @@
+import 'home/look.dart' show LookKind;
+
 /// User-facing text. Hebrew is the first language; every string the user sees lives here.
 class Strings {
   // A working name. The product name is not decided.
@@ -193,8 +195,33 @@ class Strings {
       // The names stand alone, with no prefix joined to them, so any name reads correctly.
       'בכל סיבוב: $firstName $first, $secondName $second. המספר שמעל כל קבוצה הוא מספר הסיבוב.';
   static String percentCaption(int percent, int whole, int part) => '$percent מכל 100. מתוך $whole זה $part.';
-  static const treeGrade = 'הכיתה';
-  static const treeSubject = 'המקצוע';
+  // The main page: the tree of classes, the doors, and the looks.
+  static const treeOwnClass = 'הכיתה שלי';
+  static const hubChoose = 'לאן נכנסים?';
+  static const hubGames = 'משחקים';
+  static const hubGamesNote = 'לומדים תוך כדי משחק';
+  static const hubBack = 'חזרה לעץ';
+  static String hubDoorFrom(String grade) => 'מתחיל ב$grade';
+  // What the friend on the tree says when it is touched.
+  static const friendSays = [
+    'היי! כיף שבאת.',
+    'לאן קופצים היום?',
+    'פה מותר לטעות.',
+    'אפשר לבחור כל כיתה.',
+    'בקצב שלך, אני כאן.',
+  ];
+  static const lookOpen = 'החלפת נוף';
+  static const lookTitle = 'איפה לומדים היום?';
+  static const lookWhy = 'אפשר להחליף מתי שרוצים. הבחירה נשמרת במכשיר הזה.';
+  static const lookDone = 'זהו, נראה טוב';
+  static const looks = {
+    LookKind.world: 'העולם שלי',
+    LookKind.meadow: 'אחו בשמש',
+    LookKind.sea: 'מתחת לים',
+    LookKind.space: 'בחלל',
+    LookKind.candy: 'ארץ הממתקים',
+    LookKind.snow: 'לילה מושלג',
+  };
   static const subjectMath = 'מתמטיקה';
   // The subjects the server can send, by its name for each: a symbol and the Hebrew name.
   static const subjects = {'mathematics': ('➗', subjectMath), 'english': ('🔤', 'אנגלית')};

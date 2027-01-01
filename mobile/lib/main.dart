@@ -8,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api/api_client.dart';
 import 'api/token_store.dart';
 import 'app_state.dart';
+import 'home/look.dart';
 import 'screens/add_child_screen.dart';
 import 'screens/auth_screen.dart';
 import 'screens/consent_screen.dart';
@@ -24,6 +25,11 @@ void main() {
       yield LicenseEntryWithLineBreaks(['Alef'], await rootBundle.loadString('assets/fonts/readable/OFL.txt'));
     });
   }
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(['Fredoka'], await rootBundle.loadString('assets/fonts/play/OFL.txt'));
+  });
+  Look.store = DeviceLookStore();
+  Look.restore();
   final api = ApiClient(baseUrl: ApiClient.defaultBaseUrl, tokens: SecureTokenStore());
   runApp(ChildTreatmentApp(
     state: AppState(api),
@@ -102,7 +108,7 @@ class _ChildTreatmentAppState extends State<ChildTreatmentApp> {
 
   @override
   Widget build(BuildContext context) {
-    final app = MaterialApp(
+    final app = ListenableBuilder(listenable: Look.changes, builder: (context, _) => MaterialApp(
       navigatorKey: _navigator,
       title: Strings.appTitle,
       debugShowCheckedModeBanner: false,
@@ -110,10 +116,7 @@ class _ChildTreatmentAppState extends State<ChildTreatmentApp> {
       locale: const Locale('he'),
       supportedLocales: const [Locale('he')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF3F7D7B)),
-        scrollbarTheme: scrollbars,
-      ),
+      theme: appTheme(Look.current),
       home: ListenableBuilder(
         listenable: widget.state,
         builder: (context, _) {
@@ -130,7 +133,7 @@ class _ChildTreatmentAppState extends State<ChildTreatmentApp> {
           };
         },
       ),
-    );
+    ));
 
     if (widget.idleTimeout == null) {
       return app;
@@ -142,6 +145,26 @@ class _ChildTreatmentAppState extends State<ChildTreatmentApp> {
       child: app,
     );
   }
+}
+
+/// The colours of the look the learner chose, on every page, with round friendly headings.
+ThemeData appTheme(Look look) {
+  final scheme = ColorScheme.fromSeed(seedColor: look.seed);
+  final base = ThemeData(colorScheme: scheme, scrollbarTheme: scrollbars);
+  TextStyle? round(TextStyle? style) => style?.copyWith(fontFamily: playFont, fontVariations: const [FontVariation.weight(600)]);
+  final text = base.textTheme;
+  return base.copyWith(
+    textTheme: text.copyWith(
+      headlineLarge: round(text.headlineLarge),
+      headlineMedium: round(text.headlineMedium),
+      headlineSmall: round(text.headlineSmall),
+      titleLarge: round(text.titleLarge),
+    ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: scheme.surface,
+      titleTextStyle: round(text.titleLarge)?.copyWith(color: scheme.onSurface),
+    ),
+  );
 }
 
 /// Scroll bars that are always in view on a computer, wide enough to see and to drag, so it is clear that a

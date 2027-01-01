@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../home/look.dart';
 import '../strings.dart';
 import '../widgets/cartoon.dart';
 import '../widgets/chat.dart';
 import '../widgets/errors.dart';
+import '../widgets/reading_text.dart';
 import '../widgets/scene.dart';
 
 /// The top of the home page: the learner's world and its figure greeting them by name.
@@ -22,6 +24,11 @@ class WelcomeHeader extends StatefulWidget {
 
   /// What day it is. Tests set it, so the person and the word of the day are known.
   static DateTime Function() today = DateTime.now;
+
+  static int get dayNumber {
+    final now = today();
+    return DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+  }
 
   /// The people and words of the world, or null while they are being read.
   final WorldGuide? guide;
@@ -102,72 +109,30 @@ class _WelcomeHeaderState extends State<WelcomeHeader> {
     final theme = Theme.of(context);
     final world = widget.world;
     final guide = widget.guide;
-    // The day picks who greets, what they say, and which word is shown.
-    final now = WelcomeHeader.today();
-    final day = DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+    // The day picks who greets, and what they say.
+    final day = WelcomeHeader.dayNumber;
     final person = guide == null || guide.people.isEmpty ? null : guide.people[day % guide.people.length];
     final line = day % (Strings.welcomeLines.length + 1);
-    final word = guide == null || guide.words.isEmpty ? null : guide.words[day % guide.words.length];
 
     return Column(
       children: [
-        const SizedBox(height: 8),
         if (world == null)
-          const Center(child: WaitingForReply(Strings.welcomePreparing))
-        else ...[
-          Text('${world.emoji} ${world.world}', style: theme.textTheme.headlineMedium, textAlign: TextAlign.center),
-          const SizedBox(height: 16),
+          Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+              decoration: BoxDecoration(color: theme.colorScheme.surface.withValues(alpha: 0.95), borderRadius: BorderRadius.circular(22)),
+              child: const WaitingForReply(Strings.welcomePreparing),
+            ),
+          )
+        else
           // Someone who lives in this world greets the learner by name: a different person, saying
           // something different, each day. Until the people are known, the world's own figure does.
-          if (person == null)
-            Character(
-              face: world.customer,
-              figure: figureFor(world.world),
-              says: '${widget.child.nickname}, ${world.greeting}',
-              lively: true,
-            )
-          else
-            Character(
-              face: person.emoji,
-              figure: figureOf(world.world, day % guide!.people.length, person.emoji),
-              name: Strings.personCaption(person.name, person.role),
-              says: '${widget.child.nickname}, ${line == 0 ? world.greeting : Strings.welcomeLines[line - 1]}',
-              lively: true,
-            ),
-          if (word != null) ...[
-            const SizedBox(height: 16),
-            // One word a day from the learner's world. Nothing is counted and no day can be missed.
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Card(
-                elevation: 2,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
-                  child: Column(
-                    children: [
-                      Text(
-                        Strings.wordOfDay,
-                        style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary),
-                      ),
-                      const SizedBox(height: 6),
-                      Bob(child: Text(word.emoji, style: const TextStyle(fontSize: 52))),
-                      Text(word.en, textDirection: TextDirection.ltr, style: theme.textTheme.headlineMedium),
-                      Text(word.he, style: theme.textTheme.titleMedium),
-                      const SizedBox(height: 6),
-                      Text(
-                        word.sentence,
-                        textDirection: TextDirection.ltr,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
+          _Greeting(
+            figure: person == null ? figureFor(world.world) : figureOf(world.world, day % guide!.people.length, person.emoji),
+            place: '${world.emoji} ${world.world}',
+            name: person == null ? null : Strings.personCaption(person.name, person.role),
+            says: '${widget.child.nickname}, ${person == null || line == 0 ? world.greeting : Strings.welcomeLines[line - 1]}',
+          ),
         if (_hasInterests == false) ...[
           const SizedBox(height: 20),
           ConstrainedBox(
@@ -203,8 +168,111 @@ class _WelcomeHeaderState extends State<WelcomeHeader> {
             ),
           ),
         ],
-        const SizedBox(height: 24),
+        const SizedBox(height: 12),
       ],
+    );
+  }
+}
+
+/// Who greets today, beside what they say.
+class _Greeting extends StatelessWidget {
+  const _Greeting({required this.figure, required this.place, required this.name, required this.says});
+
+  final Figure figure;
+  final String place, says;
+  final String? name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Bob(
+          child: Container(
+            width: 84,
+            height: 84,
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 4),
+              boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 12, offset: Offset(0, 5))],
+            ),
+            child: ClipOval(child: Cartoon(figure: figure, mood: Mood.happy, size: 76)),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 520),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            decoration: BoxDecoration(
+              color: scheme.surface.withValues(alpha: 0.95),
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 12, offset: Offset(0, 4))],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(place, style: play(15, color: scheme.primary)),
+                // The word being read aloud lights up.
+                ReadingText(says, style: play(20, color: scheme.onSurface, height: 1.35)),
+                if (name != null) Text(name!, style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One word a day from the learner's world. Nothing is counted and no day can be missed.
+class WordOfDay extends StatelessWidget {
+  const WordOfDay({super.key, required this.guide});
+
+  final WorldGuide? guide;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = guide?.words ?? const [];
+    if (words.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final word = words[WelcomeHeader.dayNumber % words.length];
+    return Card(
+      elevation: 3,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Bob(child: Text(word.emoji, style: const TextStyle(fontSize: 50))),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(Strings.wordOfDay, style: theme.textTheme.labelLarge?.copyWith(color: scheme.primary)),
+                  Wrap(
+                    spacing: 12,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(word.en, textDirection: TextDirection.ltr, style: play(26, color: scheme.onSurface)),
+                      Text(word.he, style: theme.textTheme.titleMedium),
+                    ],
+                  ),
+                  Text(word.sentence, textDirection: TextDirection.ltr, style: theme.textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -120,10 +120,16 @@ class _CartoonState extends State<Cartoon> with SingleTickerProviderStateMixin {
   late final _life = AnimationController(vsync: this, duration: const Duration(milliseconds: 3600));
 
   @override
-  void initState() {
-    super.initState();
-    if (Scene.animate) {
-      _life.repeat();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // On a calm screen the eyes stay open.
+    if (Scene.animate && !MediaQuery.of(context).disableAnimations) {
+      if (!_life.isAnimating) {
+        _life.repeat();
+      }
+    } else {
+      _life.stop();
+      _life.value = 0;
     }
   }
 
