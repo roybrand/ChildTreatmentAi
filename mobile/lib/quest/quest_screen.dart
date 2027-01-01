@@ -24,6 +24,7 @@ import 'kingdom.dart';
 import 'level.dart';
 import 'quest_book.dart';
 import 'quest_painter.dart';
+import 'revive.dart';
 import 'world.dart';
 
 /// An adventure over one topic. The game never stops for a question: the answers hang over the road, and hitting the
@@ -77,6 +78,9 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
   /// The question it belongs to, so its drawing is seen filled in.
   PlayRound? _solved;
 
+  /// All that were solved on this road.
+  final _past = <PlayRound>[];
+
   /// What is said after what is being said.
   String? _then;
 
@@ -94,8 +98,14 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
   Errand? _met;
   bool _record = false;
 
+  /// What is asked to fill the hearts, when none are left.
+  Revive? _revive;
+  int _revived = 0;
+
   @visibleForTesting
   World get game => _game;
+  @visibleForTesting
+  Revive? get revive => _revive;
   @visibleForTesting
   Pad get pad => _pad;
 
@@ -164,15 +174,18 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
       ..onChoose = _choose
       ..onErrand = _ask
       ..onPick = _pick
+      ..onEmpty = _empty
       ..onDone = _finish;
     _worlds++;
     _camera.follow(_game, 0, still: true);
     _on = false;
     _won = null;
+    _revive = null;
     _task = null;
     _met = null;
     _told = null;
     _solved = null;
+    _past.clear();
     _shout = null;
     _then = null;
     _lit = 0;
@@ -181,7 +194,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     _music = 0;
   }
 
-  bool get _running => _on && !_paused && !_play.explaining && !_play.teaching && _won == null;
+  bool get _running => _on && !_paused && !_play.explaining && !_play.teaching && _revive == null && _won == null;
 
   void _tick(Duration now) {
     final dt = math.min((now - _last).inMicroseconds / 1e6, 0.05);
@@ -230,6 +243,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
   void _found(PlayRound round) {
     _told = round.steps.last;
     _solved = round;
+    _past.add(round);
     _toldFor = _drawn(round) ? 14 : 9;
     _lit++;
     QuestBook.shine();
@@ -335,6 +349,45 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
         setState(() {});
       }
     }
+  }
+
+  /// No hearts are left. One question fills them, and the road goes on from the same spot.
+  void _empty() {
+    final set = _play.set;
+    final now = _play.round;
+    // While another set is on its way there is nothing to ask, and then the hearts just come back.
+    final round = set == null || _play.loading ? null : Revive.pick(set, now: now, before: _past, times: _revived);
+    Sfx.oof();
+    if (round == null) {
+      _game.revive();
+      return;
+    }
+    _revived++;
+    _let();
+    setState(() => _revive = Revive(round));
+    _focus.requestFocus();
+  }
+
+  void _fill(int i) {
+    final revive = _revive;
+    if (revive == null || revive.full || revive.gone.contains(i) || i >= revive.round.answers.length) {
+      return;
+    }
+    setState(() => revive.choose(i));
+    revive.solved ? Sfx.success() : Sfx.tip();
+    _focus.requestFocus();
+  }
+
+  void _showFill() {
+    setState(() => _revive!.shown = true);
+    _focus.requestFocus();
+  }
+
+  void _filled() {
+    setState(() => _revive = null);
+    _game.revive();
+    Sfx.unlock();
+    _focus.requestFocus();
   }
 
   void _choose(int i) {
@@ -477,15 +530,17 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
         _start();
       } else if (_paused) {
         _pause(false);
+      } else if (_revive?.full ?? false) {
+        _filled();
       } else {
         return KeyEventResult.ignored;
       }
       return KeyEventResult.handled;
     }
-    if (event is KeyDownEvent && _running) {
+    if (event is KeyDownEvent && (_running || _revive != null && !_paused)) {
       final i = _digits.indexWhere((d) => d.contains(event.logicalKey) || d.contains(event.physicalKey));
       if (i >= 0) {
-        _number(i);
+        _revive == null ? _number(i) : _fill(i);
         return KeyEventResult.handled;
       }
     }
@@ -576,7 +631,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     final set = _play.set;
     final ready = set != null && !_play.loading;
     final example = ready && _play.teaching && _showExample;
-    final overlay = !_on || _paused || _won != null || _play.explaining;
+    final overlay = !_on || _paused || _won != null || _revive != null || _play.explaining;
     return Theme(
       data: studioDark(context, seed: const Color(0xFF6C7BFF)),
       child: Scaffold(
@@ -668,7 +723,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
                     ),
                     ..._panel(size),
                     if (_moves && (_touch || size.width < 620)) _Pads(onFinger: _finger),
-                    if (_shout case final shout?)
+                    if (_shout case final shout? when _revive == null)
                       IgnorePointer(
                         child: Align(
                           // Never over what there is to catch.
@@ -703,6 +758,20 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
                             ],
                           ),
                         ),
+                      ),
+                    )
+                  else if (_revive case final revive?)
+                    _card(
+                      page,
+                      ReviveCard(
+                        key: ObjectKey(revive),
+                        revive: revive,
+                        english: _play.subject == 'english',
+                        keys: !_touch,
+                        seen: revive.full && _drawn(revive.round) ? _Seen(round: revive.round, small: size.height < 800) : null,
+                        onChoose: _fill,
+                        onShow: _showFill,
+                        onGo: _filled,
                       ),
                     )
                   else if (!_on)

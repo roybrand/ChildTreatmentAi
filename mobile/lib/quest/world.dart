@@ -213,6 +213,11 @@ class World extends ChangeNotifier {
   ValueChanged<int>? onChoose;
   VoidCallback? onDone;
 
+  /// No hearts are left. Whoever listens gives them back with [revive], and until then nothing moves. Without a
+  /// listener a bubble carries the hero back, with all the hearts.
+  VoidCallback? onEmpty;
+  bool empty = false;
+
   double get bossX => level.stops.last.start;
   double get way => (hero.x / bossX).clamp(0, 1).toDouble();
   double get rivalWay => (rival / bossX).clamp(0, 1).toDouble();
@@ -223,7 +228,7 @@ class World extends ChangeNotifier {
 
   void step(double dt, Pad pad) {
     _rest += math.min(dt, 0.1);
-    while (_rest >= _step) {
+    while (_rest >= _step && !empty) {
       _rest -= _step;
       _tick(pad);
     }
@@ -496,6 +501,19 @@ class World extends ChangeNotifier {
 
   /// A bubble carries the hero back to the last place that was opened. Nothing that was done is undone.
   void _bubble() {
+    if (onEmpty case final ask?) {
+      if (level.top(hero.x) < 0) {
+        hero.x = hero.safeX;
+      }
+      hero
+        ..y = math.max(hero.y, level.top(hero.x) + 0.6)
+        ..vx = 0
+        ..vy = 0;
+      empty = true;
+      _rest = 0;
+      ask();
+      return;
+    }
     final back = [for (final s in level.stops) if (s.open) s.wall + (s.kind == StopKind.bridge ? 11.5 : 1.5)].lastOrNull ?? 1.5;
     final inside = asking != null && hero.x > asking!.start - 2;
     hero
@@ -510,6 +528,23 @@ class World extends ChangeNotifier {
       _chased = false;
     }
     _say(Beat.bubble);
+  }
+
+  /// The hearts are back, and the hero goes on from the same spot. For a moment nothing can touch them.
+  void revive() {
+    if (!empty) {
+      return;
+    }
+    empty = false;
+    hero
+      ..hearts = fullHearts
+      ..vy = 9
+      ..grounded = false
+      ..safe = 3;
+    if (chaser case final c?) {
+      chaser = math.min(c, hero.x - 9);
+    }
+    _burst(hero.x, hero.y + 0.6, 24, 1, 7);
   }
 
   void _fell() {

@@ -200,6 +200,38 @@ void main() {
     expect(world.level.stops.first.open, isTrue);
   });
 
+  test('with a question for the hearts nothing moves until they are back, and it goes on from the same spot', () {
+    final world = _world(9);
+    var asked = 0;
+    world.onEmpty = () => asked++;
+    world.hero.hearts = 1;
+    world.level.foes.add(Foe(FoeKind.thorn, world.hero.x + 0.5, world.hero.y)..awake = true);
+    _run(world, 0.5, (pad) => pad.right = true);
+    final (x, y, t) = (world.hero.x, world.hero.y, world.t);
+    expect((asked, world.empty, world.hero.hearts), (1, true, 0));
+    expect(y, greaterThan(world.level.top(x)));
+    _run(world, 3, (pad) => pad.right = true);
+    expect((world.hero.x, world.hero.y, world.t, asked), (x, y, t, 1));
+    world.revive();
+    expect((world.empty, world.hero.hearts), (false, World.fullHearts));
+    // What was standing there can not take a heart at once.
+    _run(world, 1, (_) {});
+    expect(world.hero.hearts, World.fullHearts);
+    expect((world.hero.x - x).abs(), lessThan(1));
+  });
+
+  test('a fall with the last heart asks on firm ground', () {
+    final world = _world(9);
+    world.onEmpty = () {};
+    world.hero
+      ..hearts = 1
+      ..y = -20;
+    _run(world, 0.1, (_) {});
+    expect(world.empty, isTrue);
+    expect(world.level.top(world.hero.x), greaterThan(0));
+    expect(world.hero.y, greaterThan(world.level.top(world.hero.x)));
+  });
+
   test('without movement, every answer found leads to the next place until the end', () {
     final world = _world(2);
     var ended = 0;

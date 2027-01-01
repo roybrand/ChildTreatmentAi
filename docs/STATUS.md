@@ -69,6 +69,9 @@ With no model calls. See [PORTAL_HEROES.md](PORTAL_HEROES.md) and the two entrie
 - **Portal Heroes**, an action game in the spirit of Mario, is the first card on the games page: enemies, a chase, a giant with three shields, side quests, a robot to race, music, and six worlds. Six questions in each level open the way. The learner can choose the topic on the map
 - **Three missions in every level**, added after the founder played it: thieves, chests, and a torn solution or sentence to mend. They are made from the same questions, for all 120 sub-topics. Answers can be chosen with the keys 1, 2 and 3
 - **A drawing with every question about a shape**, and with many about numbers, in the game, in Sky Riders, in practice, and in the football and nail rounds. It is to scale, with a "?" on what is looked for, which turns into the answer. Then the solution plays
+- **Drawings in the shop, the lab and the days of the nail studio and the team** too, except stories that are acted out, gifts and shots
+- **A question fills the hearts:** asked for by the founder. With no hearts left the world stops, one question fills all three, and the hero goes on from the same spot. Help fills them too
+- **Open, raised by the founder:** outside the missions, the playing and the questions have little to do with each other. The next step proposed is a gate where the answer is what is built: a bridge as long as the answer
 - **The light that comes back:** a level begins grey, and every gate and mission brings back colour, flowers, butterflies, birds and a rainbow. Every solved question also adds a light to "my kingdom", which is kept on the device. Not tried with a child
 - Fixed: a star that finished the giant while its own shots were in the air froze the level
 - **The 35 sub-topics that had no questions have them now.** All 120 are in practice and in both games

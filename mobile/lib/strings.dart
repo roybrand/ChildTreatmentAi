@@ -697,6 +697,10 @@ class Strings {
   static const questStruck = 'המגן נשבר! עכשיו לתקוף! 💥';
   static const questShield = 'יש לו עוד מגן! 🛡';
   static const questBubble = 'בועה הצילה אותך. ממשיכים מכאן 🫧';
+  // No hearts left: a question fills them.
+  static const reviveAsk = 'תשובה אחת ממלאת את כל הלבבות';
+  static const reviveFull = 'הלבבות מלאים! ❤️';
+  static const reviveGo = 'ממשיכים מכאן!';
   static const questStar = 'הכוכב החבוי! ⭐';
   static const questWin = 'ניצחון! 🎉';
   static const questWon = 'האור חזר לעולם הזה!';

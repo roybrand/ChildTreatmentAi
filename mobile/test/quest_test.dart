@@ -140,6 +140,70 @@ void main() {
     await run(tester, 1);
   }
 
+  /// Takes the last heart.
+  Future<void> empty(WidgetTester tester) async {
+    final w = game(tester);
+    w.hero
+      ..hearts = 1
+      ..safe = 0
+      ..y = -20;
+    await run(tester, 0.6);
+  }
+
+  testWidgets('no hearts left is a question that fills them, with the keyboard, and the road goes on from there', (tester) async {
+    Scene.animate = true;
+    await open(tester, quest(client()), size: const Size(1280, 720));
+    await tester.tap(key('quest-go'));
+    await run(tester, 0.5);
+    await empty(tester);
+    final w = game(tester);
+    expect(key('quest-revive'), findsOneWidget);
+    expect(find.text(Strings.reviveAsk), findsOneWidget);
+    expect(find.byType(CrisisButton), findsOneWidget);
+    final x = w.hero.x;
+    // Not this one: it says what it is, takes nothing, and the others stay.
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+    await run(tester, 0.3);
+    expect(key('revive-hint'), findsOneWidget);
+    expect(tester.widget<FilledButton>(key('revive-answer-0')).onPressed, isNull);
+    expect(w.empty, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    await run(tester, 0.3);
+    expect(find.text(Strings.reviveFull), findsOneWidget);
+    expect(find.text('15 + 2 = 17'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await run(tester, 0.3);
+    expect(key('quest-revive'), findsNothing);
+    expect(w.hero.hearts, World.fullHearts);
+    expect(w.hero.x, closeTo(x, 1));
+    // It is there to go on with. It says nothing about what is known, and the hero can run again at once.
+    expect(recorded, isEmpty);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+    await run(tester, 0.5);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+    expect(w.hero.x, greaterThan(x + 1));
+  });
+
+  testWidgets('whoever asks to see the way gets the hearts too, on a small phone with big letters', (tester) async {
+    Scene.animate = true;
+    figure = true;
+    await open(tester, quest(client()), size: const Size(360, 640), text: 1.6);
+    await tester.tap(key('quest-go'));
+    await run(tester, 0.5);
+    await empty(tester);
+    await tester.tap(key('revive-how'));
+    await run(tester, 0.5);
+    expect(find.text('15 + 2 = 17'), findsOneWidget);
+    await tester.tap(key('revive-go'));
+    await run(tester, 0.3);
+    expect(key('quest-revive'), findsNothing);
+    expect(game(tester).hero.hearts, World.fullHearts);
+    // Another time it is another question, and never the one that is asked on the road.
+    await empty(tester);
+    expect(find.text('14 + 2'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('without movement the whole adventure is played by touching answers', (tester) async {
     await open(tester, quest(client()));
     expect(key('quest-intro'), findsOneWidget);

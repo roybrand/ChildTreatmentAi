@@ -88,6 +88,13 @@ void main() {
     final round = screen.round as int? Function();
     final bot = Bot(game, round, help ? screen.find as int? Function() : null);
     for (var i = 0; i < 9000 && (more > 0); i++) {
+      if (screen.revive != null) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        final right = (screen.revive?.round.answers as List?)?.indexWhere((a) => a.right) ?? -1;
+        if (right >= 0) {
+          await tester.sendKeyEvent([LogicalKeyboardKey.digit1, LogicalKeyboardKey.digit2, LogicalKeyboardKey.digit3, LogicalKeyboardKey.digit4][right]);
+        }
+      }
       bot.think(1 / 60);
       pad
         ..left = bot.pad.left
@@ -160,6 +167,42 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       await shot('${name}_e8');
+    });
+  }
+
+  for (final (name, topic, size) in const [
+    ('wide', 'g7-areas-quadrilaterals', Size(1280, 720)),
+    ('phone', 'g9-kite-isosceles-proofs', Size(412, 860)),
+    ('low', 'en7-comparative', Size(860, 412)),
+  ]) {
+    testWidgets('the hearts, $name', skip: skip, (tester) async {
+      Scene.animate = true;
+      addTearDown(() => Scene.animate = false);
+      await pump(tester, (api) => QuestScreen(api: api, child: child, world: null, subject: topic.startsWith('en') ? 'english' : 'math', topic: topic, seed: 21), size);
+      await tester.tap(find.byKey(const ValueKey('quest-go')));
+      await until(tester, (w) => w.hero.x > 8, more: 1);
+      final screen = tester.state(find.byType(QuestScreen)) as dynamic;
+      (screen.game as World).hero
+        ..hearts = 1
+        ..y = -20;
+      Future<void> wait() async {
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 30));
+        }
+      }
+
+      await wait();
+      await shot('${name}_h1');
+      final answers = screen.revive.round.answers as List;
+      await tester.tap(find.byKey(ValueKey('revive-answer-${answers.indexWhere((a) => !a.right)}')));
+      await wait();
+      await shot('${name}_h2');
+      await tester.tap(find.byKey(ValueKey('revive-answer-${answers.indexWhere((a) => a.right)}')));
+      await wait();
+      await shot('${name}_h3');
+      await tester.tap(find.byKey(const ValueKey('revive-go')));
+      await wait();
+      await shot('${name}_h4');
     });
   }
 

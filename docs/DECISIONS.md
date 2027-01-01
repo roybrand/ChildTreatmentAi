@@ -2,6 +2,12 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2027-01-01: Hearts come back through a question
+
+In Portal Heroes a hero with no hearts left was carried back in a bubble, with full hearts. The founder asked that the learner answer a question to get them back, as more interesting. Now everything stops, one question on the same topic fills all three hearts, and the hero goes on from the same spot.
+
+**Why it stays within [SAFETY.md](SAFETY.md):** hearts are lost only in the playing, never by an answer. The question is usually one with smaller numbers, has no clock, and is not recorded. An answer that is not it costs nothing, and seeing the way fills the hearts as well, so a learner who finds the topic hard is never locked out of the game.
+
 ## 2027-01-01: Questions that can be seen, and a success that changes the world
 
 The founder asked that mathematics, geometry above all, come with a picture in the question and in the answer, and that the learner feel their success does something great.

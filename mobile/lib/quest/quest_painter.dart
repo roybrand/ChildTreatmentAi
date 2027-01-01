@@ -604,7 +604,7 @@ class QuestPainter extends CustomPainter {
     }
     _in(h.x, h.y, () {
       _c.drawOval(Rect.fromCenter(center: const Offset(0, 0.03), width: 0.8, height: 0.14), _fill(h.grounded ? const Color(0x44000000) : const Color(0x00000000)));
-      if (h.safe > 1.7) {
+      if (h.safe > 1.7 || world.empty) {
         _c.drawCircle(const Offset(0, -0.55), 0.95, _fill(const Color(0x4499E8FF)));
         _c.drawCircle(const Offset(0, -0.55), 0.95, _line(Colors.white, 0.05));
       }

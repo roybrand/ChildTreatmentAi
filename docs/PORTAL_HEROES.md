@@ -43,7 +43,7 @@ What it does not do, by rule 3 of SAFETY.md: nothing is ever lost or goes dark a
 
 - **Every question about a shape has a drawing**, to scale, with its own numbers and a "?" on what is looked for. So do many about numbers: times and division, percent, ratio, map scale, probability, slope, equations as scales. It never shows the answer. Code makes it from the numbers of the question, in `Figures.cs`, and a test checks that every number on it is in the question
 - **Once it is solved** the "?" becomes the answer, and then the solution plays as a moving picture: the triangle is cut off the parallelogram and moves to its other side. On a phone one comes after the other
-- The same drawings, with the answer filled in at the end, are in practice, Sky Riders, the arena and the nail studio. The shop, the lab and the days of the nail studio and the team have questions of their own, without drawings
+- The same drawings, with the answer filled in at the end, are in practice, Sky Riders, the arena and the nail studio. The shop, the lab and the days of the nail studio and the team have drawings of their own, for what is told there: see [SHOP_NEXT.md](SHOP_NEXT.md)
 
 Algebra without a shape, word problems and English mostly have no drawing with the question.
 
@@ -64,7 +64,7 @@ An answer that is not the one turns out to be a blob in disguise. It says what i
 | Fast, with enemies, three hearts and a chase | While a question or a mission is open, the world moves only when the learner moves. Standing still stops everything: enemies, the race, the giant |
 | Points for blobs, gems and the star | A wrong answer costs no heart and no point, and a fast answer gains none |
 | A race with a robot, and a record of one's own | The race stops while a question is open. Nobody is told how long an answer took, and it is not measured |
-| Hearts can run out | Then a bubble carries the hero back a little way with full hearts. No level is lost and nothing starts over |
+| Hearts can run out | Then everything stops, and one question on the same topic fills all three, usually with smaller numbers. The hero goes on from the same spot. An answer that is not it costs nothing and says why, and whoever asks to see the way gets the hearts too, so nobody is locked out. It is not recorded as practice |
 
 - **No other children.** The record is compared only with the learner's own, is kept on the device, and is never sent
 - **No streaks, no daily prizes, no chance prizes, nothing to buy, and nobody is called back.** This is the part of games like Fortnite that is left out on purpose. A learner who finds school hard is the one it would hurt most
