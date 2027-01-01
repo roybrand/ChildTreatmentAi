@@ -19,6 +19,8 @@ import '../widgets/sfx.dart';
 import '../widgets/speaker.dart';
 import '../widgets/studio_parts.dart';
 import '../widgets/visuals.dart';
+import 'errand_task.dart';
+import 'kingdom.dart';
 import 'level.dart';
 import 'quest_book.dart';
 import 'quest_painter.dart';
@@ -67,16 +69,29 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
   bool _on = false;
   bool _paused = false;
   bool _touch = defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
-  bool _wantsMore = false;
+  bool _wantsMore = false, _explained = false;
 
   /// What was just found, written out whole.
   MathLine? _told;
+
+  /// The question it belongs to, so its drawing is seen filled in.
+  PlayRound? _solved;
+
+  /// What is said after what is being said.
+  String? _then;
+
+  /// The lights that came back in this game, and how many there were before it.
+  int _lit = 0, _litBefore = 0;
   double _toldFor = 0;
   String? _shout;
   double _shoutFor = 0;
   int _tune = 0, _bar = 0;
   double _music = 0;
   Set<int>? _won;
+
+  /// What is looked for now, or was last, and for whom the screen shows it.
+  ErrandTask? _task;
+  Errand? _met;
   bool _record = false;
 
   @visibleForTesting
@@ -85,6 +100,8 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
   Pad get pad => _pad;
 
   /// The answer that is right now, for the test player.
+  @visibleForTesting
+  int? Function() get find => () => _game.errand == null ? null : _task?.right;
   @visibleForTesting
   int? Function() get round => () => _play.solved ? null : _play.round?.answers.indexWhere((a) => a.right);
 
@@ -145,13 +162,21 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
       ..onBeat = _beat
       ..onAsk = _ask
       ..onChoose = _choose
+      ..onErrand = _ask
+      ..onPick = _pick
       ..onDone = _finish;
     _worlds++;
     _camera.follow(_game, 0, still: true);
     _on = false;
     _won = null;
+    _task = null;
+    _met = null;
     _told = null;
+    _solved = null;
     _shout = null;
+    _then = null;
+    _lit = 0;
+    _litBefore = QuestBook.lights.value;
     _bar = 0;
     _music = 0;
   }
@@ -169,15 +194,22 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     }
     _game.step(dt, _pad);
     _camera.follow(_game, dt);
+    if (_game.errand != _met) {
+      setState(() => _met = _game.errand);
+    }
     if (_toldFor > 0 && (_toldFor -= dt) <= 0) {
       setState(() => _told = null);
     }
     if (_shoutFor > 0 && (_shoutFor -= dt) <= 0) {
-      setState(() => _shout = null);
+      if (_then case final then?) {
+        _say(then, 2.2);
+      } else {
+        setState(() => _shout = null);
+      }
     }
     _music -= dt;
     if (_music <= 0) {
-      final mood = _game.crystals.isNotEmpty && _game.pace < 0.2
+      final mood = (_game.crystals.isNotEmpty || _game.tokens.isNotEmpty) && _game.pace < 0.2
           ? MusicMood.think
           : _game.chaser != null || _game.inArena
               ? MusicMood.rush
@@ -190,8 +222,21 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
 
   void _say(String words, [double seconds = 1.9]) {
     _shoutFor = seconds;
+    _then = null;
     setState(() => _shout = words);
   }
+
+  /// Something was solved: the whole of it is shown, and it is one light more in the kingdom, for good.
+  void _found(PlayRound round) {
+    _told = round.steps.last;
+    _solved = round;
+    _toldFor = _drawn(round) ? 14 : 9;
+    _lit++;
+    QuestBook.shine();
+  }
+
+  /// What came back to this place with the last light.
+  void _brighter() => _then = Strings.lightBack[(_game.lights - 1).clamp(0, Strings.lightBack.length - 1)];
 
   void _beat(Beat beat) {
     switch (beat) {
@@ -221,9 +266,17 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
         _say(Strings.questBubble);
       case Beat.ask:
         Sfx.portal();
+      case Beat.errand:
+        Sfx.portal();
+        _say(Strings.errandNew);
+      case Beat.helped:
+        Sfx.cheer(0.7);
+        _say(Strings.errandGot(_task!.index));
+        _brighter();
       case Beat.open:
         Sfx.unlock();
         _say(Strings.questOpened[_game.level.stops.where((s) => s.open).length - 1]);
+        _brighter();
       case Beat.chase:
         Sfx.slam();
         _say(Strings.questChase);
@@ -232,7 +285,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
         _say(Strings.questFirst, 2.4);
       case Beat.shield:
         Sfx.slam();
-        _say(_game.boss.broken == 0 ? Strings.questBoss : Strings.questShield);
+        _say(_game.boss.broken > 0 ? Strings.questShield : _game.helped > 0 ? Strings.errandBoss : Strings.questBoss);
       case Beat.struck:
         Sfx.slam();
         _say(Strings.questStruck);
@@ -262,7 +315,22 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
 
   void _hang() {
     if (_play.round case final round? when !_play.solved) {
-      _game.hang(round.answers.length);
+      if (_game.errand case final errand?) {
+        final task = _task;
+        if (task == null || task.index != errand.index || !identical(task.round, round)) {
+          _task = ErrandTask.of(round, errand.kind, index: errand.index, seed: _game.seed, gone: _play.gone);
+        }
+        _lay();
+      } else {
+        if (_task case final task? when task.sentence || task.scroll) {
+          // What was said about a piece says nothing about the answers.
+          _play.say(null);
+        }
+        _game.hang(round.answers.length);
+        for (final c in _game.crystals) {
+          c.gone = _play.gone.contains(c.index);
+        }
+      }
       if (mounted) {
         setState(() {});
       }
@@ -278,12 +346,49 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     _game.answer(i, answer.right);
     if (answer.right) {
       Sfx.success();
-      _told = round.steps.last;
-      _toldFor = 9;
+      _found(round);
       _play.solve();
     } else {
       Sfx.tip();
       _play.miss(i, answer.hint);
+    }
+  }
+
+  void _lay() {
+    final task = _task!, texts = task.texts;
+    _game.errand?.kind = task.kind;
+    _game.lay(texts.length, gone: {
+      for (final (i, t) in texts.indexed)
+        if (t == null) i,
+    });
+  }
+
+  /// Something was caught for somebody on the way.
+  void _pick(int i) {
+    final task = _task, round = _play.round;
+    if (task == null || round == null || _play.solved || _game.errand == null) {
+      return;
+    }
+    final (what, :fresh, :whole) = task.pick(i);
+    _game.picked(i, what);
+    if (whole) {
+      if (task.sentence || task.scroll) {
+        // The way was shown line by line, so this says nothing yet about what is known without it.
+        _play.show();
+      }
+      Sfx.success();
+      _found(round);
+      _play.solve();
+      _game.help();
+    } else if (what == Pick.taken) {
+      _play.say(null);
+      if (fresh) {
+        _lay();
+      }
+    } else if (task.hint case final hint?) {
+      Sfx.tip();
+      // A word for later is only a word for later.
+      task.sentence ? _play.say(hint) : _play.miss(task.scroll ? -1 : i, hint);
     }
   }
 
@@ -293,6 +398,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
       if (_game.gems >= 60) 1,
       if (_game.star) 2,
       if (_game.first) 3,
+      if (_game.helped == 3) 4,
     };
     final topic = _play.set?.subtopicId ?? widget.topic ?? widget.subject;
     _record = QuestBook.write(topic, _game.score, done);
@@ -309,6 +415,11 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     }
     if (_play.explaining) {
       _let();
+      _explained = true;
+    } else if (_explained) {
+      // The card took the keyboard with it. The road gets it back.
+      _explained = false;
+      _focus.requestFocus();
     }
     if (mounted) {
       setState(() {});
@@ -371,6 +482,13 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
       }
       return KeyEventResult.handled;
     }
+    if (event is KeyDownEvent && _running) {
+      final i = _digits.indexWhere((d) => d.contains(event.logicalKey) || d.contains(event.physicalKey));
+      if (i >= 0) {
+        _number(i);
+        return KeyEventResult.handled;
+      }
+    }
     if (!_moves || !_on) {
       return KeyEventResult.ignored;
     }
@@ -391,6 +509,29 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     _held.add(event.physicalKey);
     _readKeys(_held);
     return KeyEventResult.handled;
+  }
+
+  /// The keys of the answers, from the row over the letters and from the side of the keyboard.
+  static final _digits = <Set<KeyboardKey>>[
+    {LogicalKeyboardKey.digit1, LogicalKeyboardKey.numpad1, PhysicalKeyboardKey.digit1},
+    {LogicalKeyboardKey.digit2, LogicalKeyboardKey.numpad2, PhysicalKeyboardKey.digit2},
+    {LogicalKeyboardKey.digit3, LogicalKeyboardKey.numpad3, PhysicalKeyboardKey.digit3},
+    {LogicalKeyboardKey.digit4, LogicalKeyboardKey.numpad4, PhysicalKeyboardKey.digit4},
+  ];
+
+  /// The number under an answer sends a star to it, from wherever the hero stands.
+  void _number(int i) {
+    if (!_moves) {
+      _choose0(i);
+      return;
+    }
+    if (_touch) {
+      setState(() => _touch = false);
+    }
+    final c = _game.crystals.where((c) => c.index == i && !c.gone && c.fly < 0).firstOrNull;
+    if (c != null) {
+      _game.fire(to: c);
+    }
   }
 
   void _let() {
@@ -503,6 +644,8 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
                             answers: [for (final a in _play.round?.answers ?? const <PlayAnswer>[]) a.text],
                             signs: _touch ? Strings.questTouch : Strings.questKeys,
                             calm: !_moves,
+                            keys: !_touch,
+                            task: _game.errand == null ? null : _task,
                           ),
                           size: Size.infinite,
                         ),
@@ -528,7 +671,8 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
                     if (_shout case final shout?)
                       IgnorePointer(
                         child: Align(
-                          alignment: Alignment(0, size.width > size.height ? 0.3 : 0.12),
+                          // Never over what there is to catch.
+                          alignment: Alignment(0, _game.errand != null ? (size.width > size.height ? -0.4 : -0.1) : size.width > size.height ? 0.3 : 0.12),
                           child: _Shout(shout, key: ValueKey(shout), size: size.height < 480 ? 24 : 34),
                         ),
                       ),
@@ -636,7 +780,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
                     child: Text(Strings.questTopic(set.title), textAlign: TextAlign.center, style: play(16, color: scheme.onPrimaryContainer)),
                   ),
                   const SizedBox(height: 10),
-                  for (final (i, text) in [...Strings.questSide, Strings.questRace].indexed) _Goal(text, done: done.contains(i)),
+                  for (final (i, text) in _goals) _Goal(text, done: done.contains(i)),
                   const SizedBox(height: 8),
                   Text('⏸ ${Strings.questFreeze}', textAlign: TextAlign.center, style: page.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
                 ],
@@ -693,7 +837,8 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
   /// The question beside the road, or over it on a narrow screen.
   List<Widget> _panel(Size size) {
     final round = _play.round;
-    final asking = _game.asking != null && round != null && !_play.solved;
+    final task = _game.errand == null ? null : _task;
+    final asking = (_game.asking != null || task != null) && round != null && !_play.solved;
     if (!asking && _told == null) {
       return const [];
     }
@@ -706,10 +851,13 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
       key: const ValueKey('quest-panel'),
       play: _play,
       told: _told,
-      kind: asking ? _game.asking!.kind : null,
+      solved: _solved,
+      kind: asking ? _game.asking?.kind : null,
+      task: asking && _game.asking == null ? task : null,
       game: _game,
       hud: _hud,
       still: !_moves,
+      keys: !_touch,
       onChoose: _choose0,
       small: !wide || size.height < 480,
     );
@@ -745,23 +893,40 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
       margin: EdgeInsets.zero,
       elevation: 16,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(Strings.questWin, style: play(34, color: scheme.primary)),
-            Text(Strings.questWon, style: page.textTheme.titleMedium),
-            const SizedBox(height: 10),
-            // On a screen without movement nothing was collected, so nothing is counted.
-            if (_moves) ...[
-              Text(Strings.questScore(_game.score), style: play(28, color: scheme.onSurface)),
-              if (_record) Text('🏆 ${Strings.questRecord}', key: const ValueKey('quest-record'), style: play(20, color: scheme.tertiary)),
-              const SizedBox(height: 8),
-              for (final (i, text) in [...Strings.questSide, Strings.questRace].indexed) _Goal(text, done: won.contains(i)),
-              const SizedBox(height: 12),
-            ],
-            Wrap(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(Strings.questWin, style: play(34, color: scheme.primary)),
+                  Text(Strings.questWon, style: page.textTheme.titleMedium),
+                  const SizedBox(height: 10),
+                  KingdomView(key: const ValueKey('quest-kingdom'), lights: QuestBook.lights.value, before: _litBefore, height: MediaQuery.sizeOf(context).height < 560 ? 130 : 190),
+                  const SizedBox(height: 8),
+                  Text('☀️ ${Strings.lightWon(_lit)}', key: const ValueKey('quest-lit'), textAlign: TextAlign.center, style: play(22, color: scheme.primary)),
+                  if (_play.set case final set?) Text(Strings.lightBy(set.title), textAlign: TextAlign.center, style: page.textTheme.titleMedium?.copyWith(height: 1.35)),
+                  if (kingdomBuilt(QuestBook.lights.value) > kingdomBuilt(_litBefore))
+                    Text('🏗 ${Strings.lightBuilt(Strings.kingdomThings[kingdomBuilt(QuestBook.lights.value) - 1])}', key: const ValueKey('quest-built'), textAlign: TextAlign.center, style: play(18, color: scheme.tertiary)),
+                  const SizedBox(height: 10),
+                  // On a screen without movement nothing was collected, so nothing is counted.
+                  if (_moves) ...[
+                    Text(Strings.questScore(_game.score), style: play(28, color: scheme.onSurface)),
+                    if (_record) Text('🏆 ${Strings.questRecord}', key: const ValueKey('quest-record'), style: play(20, color: scheme.tertiary)),
+                    const SizedBox(height: 8),
+                    for (final (i, text) in _goals) _Goal(text, done: won.contains(i)),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          // The way on is always seen, however much there is over it.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+            child: Wrap(
               alignment: WrapAlignment.center,
               spacing: 8,
               runSpacing: 8,
@@ -771,12 +936,15 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
                 TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text(Strings.questDoor)),
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
+
+/// What can be done in a level, each by its number in the book.
+final _goals = [(4, Strings.errandGoal), ...[...Strings.questSide, Strings.questRace].indexed];
 
 class _Goal extends StatelessWidget {
   const _Goal(this.text, {required this.done});
@@ -875,13 +1043,20 @@ class _Hud extends StatelessWidget {
         listenable: hud,
         builder: (context, _) {
           final shown = (game.hero.hearts, game.popped, game.gems, game.star, game.score);
-          return _HudRow(shown, key: const ValueKey('quest-hud'));
+          final gifts = [for (final e in game.level.errands) e.done];
+          return _HudRow(shown, gifts, game.lights, key: const ValueKey('quest-hud'));
         },
       );
 }
 
 class _HudRow extends StatelessWidget {
-  const _HudRow(this.shown, {super.key});
+  const _HudRow(this.shown, this.gifts, this.lights, {super.key});
+
+  /// How much of the light is back.
+  final int lights;
+
+  /// What was given by those who were helped.
+  final List<bool> gifts;
 
   final (int, int, int, bool, int) shown;
 
@@ -906,6 +1081,10 @@ class _HudRow extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (var i = 0; i < World.fullHearts; i++) Icon(Icons.favorite, size: 20, color: i < hearts ? const Color(0xFFFF4D6D) : const Color(0x44FFFFFF)),
+                const SizedBox(width: 8),
+                CustomPaint(size: const Size(28, 28), painter: SunPainter(lights)),
+                const SizedBox(width: 4),
+                for (final (i, on) in gifts.indexed) Padding(padding: const EdgeInsets.symmetric(horizontal: 1), child: CustomPaint(size: const Size(24, 24), painter: GiftPainter(i, on))),
                 bit('👾 $popped${popped < 15 ? '/15' : ' ✓'}', done: popped >= 15),
                 bit('💎 $gems${gems < 60 ? '/60' : ' ✓'}', done: gems >= 60),
                 bit(star ? '⭐ ✓' : '⭐ ?', done: star),
@@ -923,19 +1102,31 @@ final _why = play(14, color: const Color(0xFF8FE3FF));
 
 /// What is asked now, and what was just found. The world around it goes on.
 class _Panel extends StatelessWidget {
-  const _Panel({super.key, required this.play, required this.told, required this.kind, required this.game, required this.hud, required this.still, required this.onChoose, required this.small});
+  const _Panel({super.key, required this.play, required this.told, required this.solved, required this.kind, this.task, required this.game, required this.hud, required this.still, required this.keys, required this.onChoose, required this.small});
 
   final PlayLearning play;
   final MathLine? told;
+  final PlayRound? solved;
   final StopKind? kind;
+
+  /// Who asks, when it is somebody on the way.
+  final ErrandTask? task;
   final World game;
   final ValueNotifier<int> hud;
-  final bool still, small;
+  final bool still, keys, small;
   final ValueChanged<int> onChoose;
+
+  static String _how(ErrandTask task) => task.sentence
+      ? Strings.errandSentenceHow
+      : task.scroll
+          ? Strings.errandScrollHow
+          : task.kind == ErrandKind.chests
+              ? Strings.errandChestsHow
+              : Strings.errandThievesHow;
 
   @override
   Widget build(BuildContext context) {
-    final round = kind == null ? null : play.round;
+    final round = kind == null && task == null ? null : play.round;
     const white = Colors.white;
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
@@ -952,21 +1143,37 @@ class _Panel extends StatelessWidget {
             if (told case final told? when !still || round == null || play.gone.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Column(
-                    key: const ValueKey('quest-told'),
-                    children: [
-                      Text('✨ ${told.text}', textAlign: TextAlign.center, style: TextStyle(color: const Color(0xFFFFE9A8), fontSize: round == null ? 16 : 14, height: 1.3)),
-                      if (told.math case final math?) PlayLine(math, size: round == null ? 24 : 18, color: const Color(0xFFFFE08A)),
-                    ],
-                  ),
-                ),
+                child: LayoutBuilder(builder: (context, box) {
+                  final words = Semantics(
+                    liveRegion: true,
+                    child: Column(
+                      key: const ValueKey('quest-told'),
+                      children: [
+                        Text('✨ ${told.text}', textAlign: TextAlign.center, style: TextStyle(color: const Color(0xFFFFE9A8), fontSize: round == null && !small ? 16 : 14, height: 1.3)),
+                        if (told.math case final math?) PlayLine(math, size: round == null && !small ? 24 : 18, color: const Color(0xFFFFE08A)),
+                      ],
+                    ),
+                  );
+                  // The next question has its own picture, and needs the room.
+                  final seen = solved != null && round == null && _drawn(solved!) ? solved : null;
+                  if (seen == null) {
+                    return words;
+                  }
+                  final picture = _Seen(key: ObjectKey(seen), round: seen, small: small);
+                  // On a phone it stands beside the words, so the road, and the one who waits at its end, stay in sight.
+                  return small && box.maxWidth > 300
+                      ? Row(children: [Expanded(child: words), const SizedBox(width: 8), SizedBox(width: 166, child: picture)])
+                      : Column(children: [words, const SizedBox(height: 6), picture]);
+                }),
               ),
             if (round != null) ...[
-              if (!small) Text('⚡ ${Strings.questAsk[kind!.index]}', textAlign: TextAlign.center, style: _why),
+              if (task case final task?)
+                Text('📜 ${Strings.errandFrom(task.index)}', key: const ValueKey('quest-errand'), textAlign: TextAlign.center, style: _why)
+              else if (!small)
+                Text('⚡ ${Strings.questAsk[kind!.index]}', textAlign: TextAlign.center, style: _why),
               const SizedBox(height: 4),
-              LayoutBuilder(
+              // A sentence that is put together is asked by its words alone.
+              if (task?.sentence != true) LayoutBuilder(
                 builder: (context, box) {
                   final words = Text(round.text, textAlign: TextAlign.center, style: TextStyle(color: white, fontSize: round.text.length > 120 || small ? 15 : 17, height: 1.3, fontWeight: FontWeight.w600));
                   final picture = round.picture;
@@ -978,7 +1185,11 @@ class _Panel extends StatelessWidget {
                           : Column(children: [words, const SizedBox(height: 6), QuestionPicture(picture, height: math.min(165, (box.maxWidth - 16) / 1.45), plate: true)]);
                 },
               ),
-              if (round.math case final line?) PlayLine(line, size: small ? 22 : 28, color: white),
+              if (round.math case final line? when task?.sentence != true) PlayLine(line, size: small ? 22 : 28, color: white),
+              if (task case final task? when task.scroll || task.sentence) ...[
+                if (task.step case final step?) Padding(padding: const EdgeInsets.only(top: 4), child: Text(step, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFDCE3FF), fontSize: 15, height: 1.3))),
+                for (final line in task.lines) PlayLine(line, size: small ? 20 : 24, color: const Color(0xFFFFE08A)),
+              ],
               if (play.hint case final hint?)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
@@ -1001,19 +1212,25 @@ class _Panel extends StatelessWidget {
                     ],
                   ),
                 ),
+              const SizedBox(height: 2),
+              Text(
+                      still ? Strings.questHowStill : task != null ? _how(task!) : keys ? Strings.questHowKeys(round.answers.length) : Strings.questHow,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Color(0xFFDCE3FF), fontSize: 14, height: 1.3),
+                    ),
               Wrap(
                 alignment: WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 6,
                 children: [
-                  ListenableBuilder(
-                    listenable: hud,
-                    builder: (context, _) => Text(
-                      still ? Strings.questHowStill : game.pace < 0.2 ? Strings.questWaits : Strings.questHow,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Color(0xFFB9C7FF), fontSize: 13),
+                  if (!still)
+                    ListenableBuilder(
+                      listenable: hud,
+                      builder: (context, _) => Opacity(
+                        opacity: game.pace < 0.2 ? 1 : 0,
+                        child: const Text(Strings.questWaits, style: TextStyle(color: Color(0xFFB9C7FF), fontSize: 13)),
+                      ),
                     ),
-                  ),
                   if (Speaker.available)
                     IconButton(
                       tooltip: Strings.readAloud,
@@ -1035,6 +1252,79 @@ class _Panel extends StatelessWidget {
       ),
     );
   }
+}
+
+bool _drawn(PlayRound round) => round.picture?.kind == 'figure' || round.visual != null;
+
+/// What was just solved, to see: the drawing of the question with the answer where the question mark was, and then the
+/// solution as it happens. Where there is room both are seen, and on a phone one comes after the other.
+class _Seen extends StatefulWidget {
+  const _Seen({super.key, required this.round, required this.small});
+
+  final PlayRound round;
+  final bool small;
+
+  @override
+  State<_Seen> createState() => _SeenState();
+}
+
+class _SeenState extends State<_Seen> with SingleTickerProviderStateMixin {
+  late final _run = AnimationController(vsync: this, duration: const Duration(milliseconds: 5600));
+  bool _still = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = !Scene.animate || MediaQuery.of(context).disableAnimations;
+    if (_still) {
+      _run.value = 1;
+    } else if (_run.value == 0) {
+      _run.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _run.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final round = widget.round, moving = round.visual;
+        final figure = round.picture?.kind == 'figure' ? round.picture : null;
+        final height = math.min(widget.small ? 100.0 : 165.0, (box.maxWidth - 16) / 1.45);
+        final answer = round.answers.firstWhere((a) => a.right).text;
+        final both = figure != null && moving != null && !widget.small;
+        return AnimatedBuilder(
+          animation: _run,
+          builder: (context, _) {
+            // With both on one place the drawing is first, and then the solution plays.
+            final wait = figure == null ? 0.0 : 0.36;
+            final play = ((_run.value - wait) / (0.92 - wait)).clamp(0.0, 1.0);
+            final pop = _still ? 1.0 : Curves.easeOutBack.transform((_run.value / 0.09).clamp(0.0, 1.0));
+            final first = figure == null ? null : Transform.scale(scale: 0.86 + 0.14 * pop, child: QuestionPicture(figure, height: height, plate: true, answer: answer));
+            final second = switch (moving) {
+              null => null,
+              // These play by themselves from the moment they are seen.
+              SolutionVisual(caption: null) => Theme(
+                  data: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF6C4AB6)), fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily),
+                  child: Container(
+                    height: height + 16,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: const Color(0xFFFDFBFF), borderRadius: BorderRadius.circular(18)),
+                    child: FittedBox(child: SizedBox(width: 320, child: SolutionPicture(visual: moving, world: null))),
+                  ),
+                ),
+              _ => QuestionPicture(moving, height: height, plate: true, at: moving.at * Curves.easeInOut.transform(play)),
+            };
+            if (both) {
+              return Column(children: [first!, const SizedBox(height: 6), second!]);
+            }
+            return second == null || (first != null && play == 0) ? first! : second;
+          },
+        );
+      });
 }
 
 /// A few big words that come and go while the game runs on.

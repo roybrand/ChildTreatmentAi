@@ -126,7 +126,7 @@ public sealed class Curriculum
     // An easy question says so in its id, so it is rebuilt as an easy one when its answer is checked.
     private static PracticeQuestion Handed(string subtopicId, string generator, int seed, bool easy, Question question, bool story) =>
         new($"{subtopicId}:{seed}{(easy ? ":e" : "")}", question.Ask.Text, question.Ask.Math, question.Choices, question.Game, story,
-            question.Choices is null ? AnswerOptions.Around(question.Answer, seed) : null, MethodBank.For(generator), question.Picture);
+            question.Choices is null ? AnswerOptions.Around(question.Answer, seed) : null, MethodBank.For(generator), Figures.For(generator, question));
 
     private static bool Told(Subtopic subtopic, Story? story) =>
         story is not null && QuestionBank.WithStory.Contains(subtopic.Generator!);

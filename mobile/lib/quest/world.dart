@@ -61,6 +61,21 @@ class Crystal {
   static const high = 1.25;
 }
 
+/// What comes of something that was caught: it was right, it turned to smoke, or it is for later.
+enum Pick { taken, smoke, stays }
+
+/// Something to catch for somebody: a thief with a sign, a chest, or a piece in the air.
+class Token {
+  Token(this.index, this.home, this.y, {this.gone = false}) : x = home;
+
+  final int index;
+  final double home, y;
+  double x, dir = -1, born = 0, bump = 0, cool = 0, t = 0;
+  bool gone;
+
+  static const high = 1.05;
+}
+
 enum BossState { away, shielded, struck, dizzy, angry, beaten }
 
 class Boss {
@@ -89,7 +104,7 @@ class Cry {
   double t = 0;
 }
 
-enum Beat { jump, leap, land, fire, pop, gem, star, hurt, bubble, spring, box, ask, choose, open, mega, chase, slam, struck, shield, win, first }
+enum Beat { jump, leap, land, fire, pop, gem, star, hurt, bubble, spring, box, ask, choose, open, mega, chase, slam, struck, shield, win, first, errand, helped }
 
 /// The game itself. It knows nothing of mathematics or English: it hangs as many answers as it is told, says which
 /// one was hit, and is told what to do about it.
@@ -126,6 +141,50 @@ class World extends ChangeNotifier {
   /// What is asked at now: the last stop that was come to and is not open.
   Stop? asking;
   double _wave = 0;
+
+  /// Who needs help where the hero is now, and what can be caught for them.
+  Errand? errand;
+  final tokens = <Token>[];
+
+  /// Somebody is in need here: [lay] says how many things there are to catch.
+  VoidCallback? onErrand;
+
+  /// This was caught. [picked] is called back with what it was.
+  ValueChanged<int>? onPick;
+  int get helped => level.errands.where((e) => e.done).length;
+  bool get _looking => errand != null && tokens.any((k) => !k.gone);
+
+  // ---- The light ----
+
+  /// The big one took the light. Every place that is opened and everyone who is helped brings some of it back, and
+  /// when the big one is beaten all of it is here. It never goes down.
+  static const fullLight = 7;
+  int get lights => done || boss.state == BossState.beaten ? fullLight : level.stops.where((s) => s.open && s.kind != StopKind.boss).length + helped;
+
+  /// How much light there was before the last of it came back, how much there is since, and from where it spreads.
+  double lightWas = 0, light = 0, lightX = 0, lightY = 0;
+
+  /// How far the last light has spread, from 0 to 1.
+  double spread = 1;
+
+  /// How much light there is at [x], from 0 to 1.
+  double lightAt(double x) => (x - lightX).abs() < spread * lightReach ? light : lightWas;
+  static const lightReach = 30.0;
+
+  void _shine(double dt) {
+    final now = lights / fullLight;
+    if (now > light) {
+      final giver = level.errands.where((e) => e.done).fold<double?>(null, (best, e) => best == null || (e.giver - hero.x).abs() < (best - hero.x).abs() ? e.giver : best);
+      lightWas = light;
+      light = now;
+      lightX = boss.state == BossState.beaten ? boss.x : giver != null && (giver - hero.x).abs() < 14 ? giver : hero.x;
+      lightY = hero.y + 1.5;
+      spread = 0;
+    }
+    if (spread < 1) {
+      spread = math.min(1, spread + dt / 2);
+    }
+  }
 
   /// Someone who was let out, and helps.
   bool friend = false;
@@ -177,7 +236,7 @@ class World extends ChangeNotifier {
     const dt = _step;
     _still = pad.still && hero.grounded && hero.vx.abs() < 0.4 ? _still + dt : 0;
     // The sparks of a chosen answer finish their way even then.
-    final quiet = crystals.any((c) => !c.gone && c.fly < 0) && boss.state != BossState.dizzy && _still > 0.2;
+    final quiet = (crystals.any((c) => !c.gone && c.fly < 0) && boss.state != BossState.dizzy || _looking) && _still > 0.2;
     pace += ((quiet ? 0 : 1) - pace) * (quiet ? 0.14 : 0.5);
     if (pace < 0.01) {
       pace = 0;
@@ -188,6 +247,7 @@ class World extends ChangeNotifier {
     _foes(slow);
     _shotsStep(slow);
     _places(dt, slow);
+    _errands(dt, slow);
     _bossStep(slow);
     _racers(slow);
     _after(dt, slow);
@@ -326,6 +386,16 @@ class World extends ChangeNotifier {
           y = box.y - Hero.tall;
           h.vy = -2;
           _openBox(box);
+        }
+      }
+      if (errand?.kind == ErrandKind.chests) {
+        for (final k in tokens) {
+          if (!k.gone && (h.x - k.x).abs() < 1.4 && head <= k.y + 0.12 && next > k.y) {
+            y = k.y - Hero.tall;
+            h.vy = -2;
+            _caught(k);
+            break;
+          }
         }
       }
       for (final c in crystals) {
@@ -648,9 +718,14 @@ class World extends ChangeNotifier {
     if (asking == null || asking!.open) {
       for (final s in level.stops) {
         if (!s.open && h.x > s.start + 0.6) {
+          chaser = null;
+          // What was won on the way opens this one.
+          if (s.kind != StopKind.boss && level.errands[level.stops.indexOf(s)].done) {
+            _pass(s);
+            break;
+          }
           asking = s;
           _wave = 1.5;
-          chaser = null;
           if (s.kind == StopKind.boss) {
             boss
               ..state = BossState.shielded
@@ -767,13 +842,18 @@ class World extends ChangeNotifier {
     if (a.kind == StopKind.boss) {
       boss
         ..state = BossState.dizzy
-        ..life = Boss.lives
+        // Everyone who was helped is here to help.
+        ..life = Boss.lives - helped
         .._left = 6;
       hero.mega = math.max(hero.mega, 4);
       _burst(boss.x, boss.y, 60, 0.55, 9);
       _say(Beat.struck);
       return;
     }
+    _pass(a);
+  }
+
+  void _pass(Stop a) {
     a.open = true;
     asking = null;
     _burst(a.wall, a.y + 2, 50, 0.13, 8);
@@ -791,6 +871,130 @@ class World extends ChangeNotifier {
       }
     }
     _say(Beat.open);
+  }
+
+  // ---- Those who need help ----
+
+  void _errands(double dt, double slow) {
+    final h = hero;
+    final here = asking != null ? null : level.errands.where((e) => !e.done && h.x > e.start && h.x < e.end).firstOrNull;
+    if (here != errand) {
+      errand = here;
+      tokens.clear();
+      if (here != null) {
+        if (!here.met) {
+          here.met = true;
+          _say(Beat.errand);
+        }
+        onErrand?.call();
+      }
+    }
+    for (final e in level.errands) {
+      if (e.done && e.glad < 1) {
+        e.glad = math.min(1, e.glad + dt * 0.5);
+      }
+    }
+    final e = errand;
+    if (e == null) {
+      return;
+    }
+    Token? got;
+    for (final k in tokens) {
+      k
+        ..t += slow
+        ..born = math.min(1, k.born + dt * 2.6)
+        ..bump *= 0.86
+        ..cool = math.max(0, k.cool - dt);
+      if (k.gone || k.born < 0.8) {
+        continue;
+      }
+      final dx = h.x - k.x;
+      switch (e.kind) {
+        case ErrandKind.thieves:
+          // They run from whoever comes near, but not far, and only when the hero moves.
+          final near = dx.abs() < 2.6;
+          if (near) {
+            k.dir = dx > 0 ? -1 : 1;
+          }
+          final next = k.x + k.dir * (near ? 3.2 : 1.3) * slow;
+          if ((next - k.home).abs() > 1.3) {
+            k.dir = near ? k.dir : -k.dir;
+          } else {
+            k.x = next;
+          }
+          if (h.vy < -0.5 && dx.abs() < 1 && h.y > k.y + 0.15 && h.y < k.y + 1.15) {
+            h
+              ..vy = 12
+              ..grounded = false
+              ..jumps = 1;
+            got ??= k;
+          }
+        case ErrandKind.pieces:
+          if (k.cool <= 0 && dx.abs() < (tokens.length > 4 ? 0.8 : 1.1) && h.y < k.y + Token.high * 0.4 && h.y + Hero.tall > k.y - Token.high * 0.4) {
+            k.cool = 0.8;
+            got ??= k;
+          }
+        case ErrandKind.chests:
+          break;
+      }
+    }
+    if (got != null) {
+      _caught(got);
+    }
+  }
+
+  void _caught(Token k) {
+    k.bump = 1;
+    shake = math.max(shake, 0.1);
+    _say(Beat.choose);
+    onPick?.call(k.index);
+  }
+
+  /// Lays this many things over the field. Where [gone] is true there is nothing any more.
+  void lay(int many, {Set<int> gone = const {}}) {
+    final e = errand;
+    if (e == null) {
+      return;
+    }
+    tokens.clear();
+    final each = Errand.field / many;
+    for (var i = 0; i < many; i++) {
+      final y = switch (e.kind) {
+        ErrandKind.thieves => e.y,
+        ErrandKind.chests => e.y + 2.5,
+        // Many pieces hang in two rows, so there is room for the words on them.
+        ErrandKind.pieces => e.y + (many > 4 && i.isOdd ? 4.9 : 2.9),
+      };
+      tokens.add(Token(i, e.middle + (i - (many - 1) / 2) * each, y, gone: gone.contains(i)));
+    }
+  }
+
+  void picked(int index, Pick what) {
+    final k = tokens.where((k) => k.index == index && !k.gone).firstOrNull;
+    if (k == null || what == Pick.stays) {
+      return;
+    }
+    k.gone = true;
+    _burst(k.x, k.y + 0.5, what == Pick.taken ? 26 : 14, what == Pick.taken ? 0.13 : 0.75, what == Pick.taken ? 6 : 4);
+    if (what == Pick.taken) {
+      score += 10;
+      _say(Beat.gem);
+    }
+  }
+
+  /// Everything was found, and the gift is the hero's.
+  void help() {
+    final e = errand;
+    if (e == null) {
+      return;
+    }
+    e.done = true;
+    errand = null;
+    tokens.clear();
+    score += 50;
+    hero.hearts = math.min(fullHearts, hero.hearts + 1);
+    _burst(e.giver, e.y + 1, 40, 0.13, 7);
+    _say(Beat.helped);
   }
 
   // ---- The big one ----
@@ -867,7 +1071,10 @@ class World extends ChangeNotifier {
       return;
     }
     b.broken++;
-    shots.removeWhere((s) => !s.mine);
+    // This may be called while the stars are gone through, so they are only marked.
+    for (final s in shots) {
+      s.over |= !s.mine;
+    }
     if (b.broken < Boss.shields) {
       b
         ..state = BossState.shielded
@@ -896,7 +1103,7 @@ class World extends ChangeNotifier {
   void _racers(double dt) {
     final h = hero;
     // The other one runs only while the hero can, so thinking never costs the race.
-    if (asking == null && !second && !first && h.x > 4) {
+    if (asking == null && !_looking && !second && !first && h.x > 4) {
       final ahead = rival - h.x;
       rival += dt * (ahead > 14 ? 2.6 : ahead < -14 ? 6.2 : 4.7);
       if (rival >= bossX) {
@@ -939,6 +1146,7 @@ class World extends ChangeNotifier {
 
   void _after(double dt, double slow) {
     shake = math.max(0, shake - dt * 1.4);
+    _shine(dt);
     _comboLeft -= slow;
     if (_comboLeft <= 0) {
       combo = 0;
@@ -971,6 +1179,12 @@ class World extends ChangeNotifier {
 
   /// On a screen that keeps still there is no running: every answer that is found takes the hero to the next place.
   void arriveStill() {
+    _arriveStill();
+    _shine(10);
+    notifyListeners();
+  }
+
+  void _arriveStill() {
     final a = asking;
     if (a == null) {
       hero.x = level.stops.first.start + 2;

@@ -5,13 +5,17 @@ import 'world.dart';
 
 /// Plays by itself: in the little window of the door, and in the tests, where it shows that a level can be finished.
 class Bot {
-  Bot(this.world, this.right);
+  Bot(this.world, this.right, [this.find]);
 
   final World world;
 
   /// The answer to hit now.
   final int? Function() right;
+
+  /// What to catch now for somebody on the way. Without it this player runs by.
+  final int? Function()? find;
   final pad = Pad();
+  double _tries = 0;
   double _tap = 0;
 
   void think(double dt) {
@@ -43,6 +47,13 @@ class Bot {
         // Up, and up again from the top.
         h.grounded ? jump(0.25) : (h.vy < 4 && h.jumps == 1 ? jump() : null);
       }
+    } else if (_look() case final k?) {
+      _tries += dt;
+      go(k.x);
+      final far = (k.x - h.x).abs();
+      if (world.errand!.kind == ErrandKind.thieves ? far < 2 && h.grounded : far < 0.5) {
+        h.grounded ? jump(0.25) : (h.vy < 4 && h.jumps == 1 && h.y + 1.6 < k.y && world.errand!.kind == ErrandKind.pieces ? jump() : null);
+      }
     } else if (boss.state == BossState.dizzy || boss.state == BossState.angry) {
       final away = boss.x > world.level.stops.last.middle ? -4.0 : 4.0;
       go(boss.state == BossState.dizzy ? boss.x + away : world.level.stops.last.middle + math.sin(world.t) * 4);
@@ -70,6 +81,12 @@ class Bot {
     pad.fire |= world.level.foes.any((f) => !f.gone && f.awake && (f.x - h.x) * h.face > 0 && (f.x - h.x).abs() < 8 && (f.y - h.y).abs() < 2.5);
   }
 
+  /// It gives up after a while, as anyone may.
+  Token? _look() {
+    final goal = world.errand == null || _tries > 90 ? null : find?.call();
+    return goal == null ? null : world.tokens.where((k) => k.index == goal && !k.gone).firstOrNull;
+  }
+
   bool _bridged(double x) => world.level.ledges.any((l) => l.there && l.x0 <= x && x <= l.x1 && (l.at(world.t) - world.hero.y).abs() < 0.2);
 
   /// A ledge is right under, so there is nothing to do but land.
@@ -77,8 +94,8 @@ class Bot {
 }
 
 /// A level is played to its end, or not, within [minutes] of game time.
-bool canFinish(World world, int? Function() right, {double minutes = 8, void Function(Stop?)? at}) {
-  final bot = Bot(world, right);
+bool canFinish(World world, int? Function() right, {int? Function()? find, double minutes = 8, void Function(Stop?)? at}) {
+  final bot = Bot(world, right, find);
   for (var i = 0; i < minutes * 3600 && !world.done; i++) {
     bot.think(1 / 60);
     world.step(1 / 60, bot.pad);

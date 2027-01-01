@@ -47,6 +47,9 @@ public static partial class TopicQuestions
     /// <summary>The picture of a question: the first frame of a picture that moves, standing still.</summary>
     private static Visual Seen(string kind, int[] numbers, string caption, string[]? labels = null) => new(kind, numbers, labels, caption);
 
+    /// <summary>With a drawing of what is given.</summary>
+    private static Question Drawn(this Question question, Visual figure) => question with { Figure = figure };
+
     private static Question Wrong(this Question question, params (Rational? Wrong, string Hint)[] slips) =>
         question with { Slips = Slips(question.Answer, slips) };
 
@@ -224,7 +227,7 @@ public static partial class TopicQuestions
                     new Line("לכן השטח הוא הצלע כפול הגובה אליה. הצלע השנייה משופעת, ולא צריך אותה.", $"{b}·{h} = {b * h}")).Wrong(
                     (b * side, "כאן כפלנו בצלע המשופעת. השטח הוא הצלע כפול הגובה, הקו שעומד ישר."),
                     (Whole(b * h, 2), "חצי לוקחים במשולש. מקבילית שווה למלבן שלם."),
-                    (b + h, "זה חיבור. בשטח כופלים."));
+                    (b + h, "זה חיבור. בשטח כופלים.")).Drawn(Figures.Parallelogram(b, h, side));
             }
             int top = R(r, 2, 6), bottom = top + 2 * R(r, 1, 4), high = R(r, 3, 8), area = (top + bottom) * high / 2;
             return Ask($"בטרפז, אורכי שני הבסיסים הם {bottom} ס\"מ ו-{top} ס\"מ, והגובה הוא {high} ס\"מ. מהו שטח הטרפז בסמ\"ר?", null, area,
@@ -240,7 +243,7 @@ public static partial class TopicQuestions
                 new Line("השטח של המקבילית:", $"{bottom + top}·{high} = {2 * area}"),
                 new Line("הטרפז הוא חצי ממנה.", $"{2 * area} : 2 = {area}")).Wrong(
                 (2 * area, "זה השטח של שני טרפזים יחד. נשאר לחלק ב-2."),
-                (bottom * high, "כאן כפלנו רק בבסיס הגדול. מחברים את שני הבסיסים, ואז כופלים בגובה ומחלקים ב-2."));
+                (bottom * high, "כאן כפלנו רק בבסיס הגדול. מחברים את שני הבסיסים, ואז כופלים בגובה ומחלקים ב-2.")).Drawn(Figures.Trapezoid(bottom, top, high, "טרפז, והגובה שלו בקו מקווקו", "השטח"));
         },
         ["circle"] = r =>
         {
@@ -262,7 +265,7 @@ public static partial class TopicQuestions
                     new Line("הקוטר הוא המרחק מצד לצד דרך המרכז: שני רדיוסים.", $"2·{q} = {d}"),
                     new Line("וההיקף הוא:", $"{d}·π")).Wrong(
                     (q, "זה הרדיוס, מהמרכז עד הקצה. ההיקף נמדד לפי הקוטר, שהוא שני רדיוסים."),
-                    (q * q, "רדיוס כפול רדיוס שייך לשטח. ההיקף הוא הדרך מסביב: קוטר כפול π."));
+                    (q * q, "רדיוס כפול רדיוס שייך לשטח. ההיקף הוא הדרך מסביב: קוטר כפול π.")).Drawn(Figures.Circle(q, area: false));
             }
             var c = R(r, 2, 10);
             return Ask($"רדיוס העיגול הוא {c} ס\"מ. השטח שלו, בסמ\"ר, הוא מספר כפול π. מהו המספר?", "□·π", c * c,
@@ -278,7 +281,7 @@ public static partial class TopicQuestions
                 new Line("לכן כופלים את הרדיוס בעצמו.", $"{c}·{c} = {c * c}"),
                 new Line("והשטח הוא:", $"{c * c}·π")).Wrong(
                 (2 * c, "זה הקוטר, והוא שייך להיקף. בשטח כופלים את הרדיוס בעצמו."),
-                (c, "זה הרדיוס. בשטח כופלים אותו בעצמו."));
+                (c, "זה הרדיוס. בשטח כופלים אותו בעצמו.")).Drawn(Figures.Circle(c, area: true));
         },
         ["compare-angles"] = r =>
         {
@@ -302,7 +305,7 @@ public static partial class TopicQuestions
                     ], ["א", "ב"]),
                     S("כמה מעלות יש בפינה של דף?", null, "90", ["45", "90", "180"], "פינה של דף היא זווית ישרה.", "90 + 90 = 180"),
                     new Line("משווים לזווית ישרה, שהיא 90°, כמו פינה של דף.", a < 90 ? $"{a} < 90" : a == 90 ? "90 = 90" : $"{a} > 90"),
-                    new Line($"{About(Name(a))} לכן הזווית הזו {Name(a)}."));
+                    new Line($"{About(Name(a))} לכן הזווית הזו {Name(a)}.")).Drawn(Figures.Kind(a));
             }
             int big = R(r, 50, 130), less = big - R(r, 15, 30);
             var first = r.Next(2) == 0;
@@ -380,7 +383,7 @@ public static partial class TopicQuestions
                     new Line("קודם השטח של הבסיס. משולש ישר זווית הוא חצי ממלבן.", $"{a}·{b} : 2 = {bottom}"),
                     new Line("הנפח הוא שטח הבסיס כפול הגובה.", $"{bottom}·{high} = {bottom * high}")).Wrong(
                     (a * b * high, "זה הנפח של תיבה שלמה. הבסיס כאן הוא משולש, ולכן לוקחים חצי."),
-                    (bottom, "זה השטח של הבסיס. נשאר לכפול בגובה."));
+                    (bottom, "זה השטח של הבסיס. נשאר לכפול בגובה.")).Drawn(Figures.Prism(a, b, null, high));
             int around = (a + b + c) * high, all = around + 2 * bottom;
             return Ask($"בסיס המנסרה הוא משולש ישר זווית שצלעותיו {a}, {b} ו-{c} ס\"מ. גובה המנסרה הוא {high} ס\"מ. מהו שטח הפנים בסמ\"ר?", null, all,
                 Stages("net", [a, b, c, high], "פתחנו את המנסרה כמו קופסה. הניחו את הפאות אחת אחרי השנייה.",
@@ -398,7 +401,7 @@ public static partial class TopicQuestions
                 new Line("מחברים הכול.", $"{around} + {a * b} = {all}")).Wrong(
                 (around, "אלה שלושת המלבנים. יש עוד שני משולשים, למעלה ולמטה."),
                 (around + bottom, "ספרתם משולש אחד. יש שניים, אחד למעלה ואחד למטה."),
-                (bottom * high, "זה הנפח, כמה נכנס בפנים. שטח הפנים הוא כל הפאות מבחוץ."));
+                (bottom * high, "זה הנפח, כמה נכנס בפנים. שטח הפנים הוא כל הפאות מבחוץ.")).Drawn(Figures.Prism(a, b, c, high));
         },
 
         // ---- Grade 7: graphs ----
@@ -663,7 +666,7 @@ public static partial class TopicQuestions
                     new Line("סדר האותיות אומר מי מתאים למי: A מתאימה ל-D, B מתאימה ל-E, ו-C מתאימה ל-F."),
                     new Line("לכן הצלע EF מתאימה לצלע BC, ובמשולשים חופפים צלעות מתאימות שוות.", $"EF = BC = {b}")).Wrong(
                     (a, "זה האורך של AB, והוא מתאים ל-DE. בודקים לפי סדר האותיות."),
-                    (c, "זה האורך של AC, והוא מתאים ל-DF. בודקים לפי סדר האותיות."));
+                    (c, "זה האורך של AC, והוא מתאים ל-DF. בודקים לפי סדר האותיות.")).Drawn(Figures.Twins(a, b, c));
             }
             var (text, right, why) = kind switch
             {
@@ -675,7 +678,7 @@ public static partial class TopicQuestions
                 [.. Mixed(r, (Sss, HintS), (Sas, HintSas), (Asa, HintAsa)).Where(o => o.Item1 != right)],
                 Slide(kind, why), small,
                 new Line("בודקים מה ידוע, לפי הסדר מסביב למשולש."),
-                new Line($"{why} זה המשפט: {right}."));
+                new Line($"{why} זה המשפט: {right}.")).Drawn(Figures.Theorem(kind, a, b, c, w, v));
         },
         ["data-chart"] = r =>
         {
@@ -766,7 +769,7 @@ public static partial class TopicQuestions
                     new Line("לכן הנפח הוא:", $"{q * q * h}·π")).Wrong(
                     (q * h, "כאן כפלנו את הרדיוס רק פעם אחת. בשטח הבסיס כופלים אותו בעצמו."),
                     (2 * q * h, "זו המעטפת, הצד שמסביב. הנפח הוא שטח הבסיס כפול הגובה."),
-                    (q * q, "זה הבסיס. נשאר לכפול בגובה."));
+                    (q * q, "זה הבסיס. נשאר לכפול בגובה.")).Drawn(Figures.Cylinder(q, h, volume: true));
             return Ask($"רדיוס הבסיס של גליל הוא {q} ס\"מ, והגובה הוא {h} ס\"מ. שטח המעטפת, בסמ\"ר, הוא מספר כפול π. מהו המספר?", "□·π", 2 * q * h,
                 Stages("unroll", [q, h], "גזרו את הצד של הגליל, כמו תווית של קופסת שימורים, ופתחו אותו.",
                     $"נפתח מלבן: הגובה {h}, והאורך הוא ההיקף של הבסיס, {2 * q}·π. השטח הוא {2 * q * h}·π.",
@@ -780,7 +783,7 @@ public static partial class TopicQuestions
                 new Line("כופלים בגובה.", $"{2 * q}·{h} = {2 * q * h}"),
                 new Line("לכן שטח המעטפת הוא:", $"{2 * q * h}·π")).Wrong(
                 (q * h, "האורך של המלבן הוא לפי הקוטר, שהוא שני רדיוסים."),
-                (q * q * h, "זה הנפח, כמה נכנס בפנים. המעטפת היא רק הצד שמסביב."));
+                (q * q * h, "זה הנפח, כמה נכנס בפנים. המעטפת היא רק הצד שמסביב.")).Drawn(Figures.Cylinder(q, h, volume: false));
         },
     };
 }

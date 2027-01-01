@@ -218,9 +218,17 @@ class PlayBanner extends StatelessWidget {
   final String? instead;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) => _panel(context, box.biggest));
+
+  /// [room] is how big it may be. The help and the way on have to be seen too, beside the picture or under it.
+  Widget _panel(BuildContext context, Size room) {
     final round = play.round;
     const white = Colors.white;
+    // Once it is solved, the answer stands where the question mark was.
+    final picture = play.loading || round == null || (play.solved ? round.picture?.kind != 'figure' : ask != null) ? null : round.picture;
+    final answer = play.solved ? round?.answers.where((a) => a.right).firstOrNull?.text : null;
+    final wide = room.width > 480;
+    final inside = wide ? null : picture;
     return Container(
       key: const ValueKey('play-banner'),
       width: double.infinity,
@@ -231,7 +239,9 @@ class PlayBanner extends StatelessWidget {
         border: Border.all(color: play.solved ? const Color(0xFFFFD36B) : accent.withValues(alpha: 0.7), width: 1.6),
         boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 18)],
       ),
-      child: SingleChildScrollView(
+      child: _Aside(
+        picture: wide && picture != null ? QuestionPicture(picture, height: (room.height - 38).clamp(96.0, 180.0), plate: true, answer: answer) : null,
+        child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -266,8 +276,15 @@ class PlayBanner extends StatelessWidget {
                   child: Column(
                     key: const ValueKey('play-solved'),
                     children: [
-                      Text('✨ ${round.steps.last.text}', textAlign: TextAlign.center, style: const TextStyle(color: white, fontSize: 16)),
-                      if (round.steps.last.math case final math?) PlayLine(math, color: const Color(0xFFFFE08A)),
+                      _Beside(
+                        low: room.height < 300,
+                        picture: inside,
+                        answer: answer,
+                        words: [
+                          Text('✨ ${round.steps.last.text}', textAlign: TextAlign.center, style: const TextStyle(color: white, fontSize: 16)),
+                          if (round.steps.last.math case final math?) PlayLine(math, color: const Color(0xFFFFE08A)),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -281,10 +298,14 @@ class PlayBanner extends StatelessWidget {
                   label: Text(play.turn + 1 < play.turns ? Strings.playNext : Strings.playFinish),
                 ),
               ] else ...[
-                Text(ask ?? round.text, textAlign: TextAlign.center, style: const TextStyle(color: white, fontSize: 16, height: 1.3)),
-                if (round.picture case final picture? when ask == null)
-                  Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: QuestionPicture(picture, height: 170, plate: true)),
-                if (round.math case final math? when ask == null) PlayLine(math, color: white),
+                _Beside(
+                  low: room.height < 300,
+                  picture: inside,
+                  words: [
+                    Text(ask ?? round.text, textAlign: TextAlign.center, style: const TextStyle(color: white, fontSize: 16, height: 1.3)),
+                    if (round.math case final math? when ask == null) PlayLine(math, color: white),
+                  ],
+                ),
                 if (how case final how?) Text(how, textAlign: TextAlign.center, style: TextStyle(color: Color.lerp(accent, white, 0.6), fontSize: 14)),
                 if (play.hint case final hint?)
                   Padding(
@@ -334,6 +355,7 @@ class PlayBanner extends StatelessWidget {
             ],
           ],
         ),
+      ),
       ),
     );
   }
@@ -554,5 +576,39 @@ class _PlayExplainState extends State<PlayExplain> {
   String _answer(List<MathLine> steps) {
     final right = play.teaching ? play.set!.teach.answer : play.round!.answers.where((a) => a.right).firstOrNull?.text;
     return right ?? steps.last.math ?? steps.last.text;
+  }
+}
+
+/// A picture on a side of its own, where there is room for that.
+class _Aside extends StatelessWidget {
+  const _Aside({required this.picture, required this.child});
+
+  final Widget? picture;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => picture == null ? child : Row(children: [Expanded(child: child), const SizedBox(width: 12), picture!]);
+}
+
+/// Words on a narrow panel with their picture: under them, or beside them where the panel is low.
+class _Beside extends StatelessWidget {
+  const _Beside({required this.low, required this.words, this.picture, this.answer});
+
+  final bool low;
+  final List<Widget> words;
+  final SolutionVisual? picture;
+  final String? answer;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Column(mainAxisSize: MainAxisSize.min, children: words);
+    final picture = this.picture;
+    return picture == null
+        ? text
+        : LayoutBuilder(
+            builder: (context, box) => low && box.maxWidth > 280
+                ? Row(children: [Expanded(child: text), const SizedBox(width: 8), QuestionPicture(picture, height: 116, plate: true, answer: answer)])
+                : Column(mainAxisSize: MainAxisSize.min, children: [text, const SizedBox(height: 6), QuestionPicture(picture, height: answer == null ? 160 : 136, plate: true, answer: answer)]),
+          );
   }
 }

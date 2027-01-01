@@ -640,12 +640,12 @@ class Strings {
   static const playMore = ['🔢 לשחק בחשבון', '🔤 לשחק באנגלית'];
   // The adventure: run, jump, and hit the answer.
   static const questTitle = 'גיבורי הפורטל';
-  static const questCardBody = 'לרוץ, לקפוץ, לחלץ את ניצוץ ולנצח את הענק. התשובות הן הכוח שלך, בחשבון ובאנגלית';
+  static const questCardBody = 'לרוץ, לקפוץ, לחלץ את ניצוץ ולנצח את הענק. התשובות הן הכוח שלך, והן מחזירות לממלכה את האור';
   static const questOpen = 'לשחק!';
   static const questMap = 'לבחור נושא';
   static const questMapTitle = 'לאיזה עולם נכנסים?';
   static const questBosses = ['ענן הרעם', 'דרקון הקוצים', 'תמנון הדיו', 'העין מהחלל', 'מפלצת הקרמל', 'ענק הקרח'];
-  static String questStory(String boss) => '$boss כלא את ניצוץ וגנב את האור של הפורטל. יוצאים להחזיר אותו!';
+  static String questStory(String boss) => '$boss גנב את האור, והכול נהיה אפור. כל תשובה מחזירה קצת ממנו!';
   static String questTopic(String topic) => 'הכוח של העולם הזה: $topic';
   static const questGo = 'יוצאים לדרך!';
   static const questTeach = 'קודם דוגמה';
@@ -656,6 +656,38 @@ class Strings {
   static const questTouch = ['החצים: לרוץ\nהכחול: לקפוץ', 'כחול פעמיים: גבוה!\nהזהוב: כוכב'];
   static const questAsk = ['התשובה בונה את הגשר', 'התשובה פותחת את הכלוב של ניצוץ', 'התשובה נותנת כוח-על', 'התשובה שוברת את המגן של הענק'];
   static const questHow = 'קפיצה כפולה לתוך התשובה, או נגיעה בה';
+  static String questHowKeys(int many) => 'מקישים ${[for (var i = 1; i <= many; i++) i].join(', ')} במקלדת, או קופצים פעמיים לתוך התשובה';
+  // A drawing of a question, once it was solved.
+  static String pictureAnswer(String answer) => 'התשובה: $answer.';
+  // What the light does when it comes back, one after another.
+  static const lightBack = ['הצבעים מתחילים לחזור! 🎨', 'הפרחים פורחים שוב! 🌸', 'הפרפרים חזרו! 🦋', 'הציפורים חזרו! 🐦', 'יש קשת בשמיים! 🌈', 'כמעט כל הארץ מאירה! ☀️'];
+  static String lightWon(int n) => n == 1 ? 'החזרת אור אחד לממלכה' : 'החזרת $n אורות לממלכה';
+  static String lightBy(String topic) => 'בזכות מה שלמדת: $topic';
+  static String lightBuilt(String thing) => 'נבנה עכשיו: $thing';
+  static const kingdomTitle = 'הממלכה שלי';
+  static String kingdomLights(int n) => n == 1 ? 'אור אחד כבר חזר' : '$n אורות כבר חזרו';
+  static const kingdomDark = 'העמק מחכה לאור הראשון';
+  static const kingdomKept = 'כל תשובה שמצאת בהרפתקה היא אור אחד. מה שנבנה כאן נשאר שלך.';
+  static const kingdomThings = ['המדורה', 'הבית הראשון', 'הבוסתן', 'הגשר', 'טחנת הרוח', 'הבית הכחול', 'היער', 'המגדלור', 'הגלגל הענק', 'הכפר', 'הקשת', 'הארמון'];
+  static String kingdomSeen(int lights, int built) => lights == 0 ? 'עמק חשוך בלילה. $kingdomDark.' : '${kingdomLights(lights)}. בעמק כבר עומדים: ${kingdomThings.take(built).join(', ')}.';
+  // Those on the way who need help.
+  static const errandGifts = ['הקרשים לגשר', 'המפתח של הכלוב', 'אש הכוח'];
+  static const errandNames = ['פופי', 'ניני', 'קוקו'];
+  static String errandThieves(int i) => 'חטפו לי את ${errandGifts[i]}!';
+  static String errandChests(int i) => 'איפה החבאתי את ${errandGifts[i]}?';
+  static const errandScroll = 'הרוח קרעה לי את המגילה!';
+  static const errandSentence = 'הרוח פיזרה לי את המשפט!';
+  static const errandThanks = 'תודה! איזו עזרה!';
+  static const errandThievesHow = 'קופצים על הבלוב עם התשובה';
+  static const errandChestsHow = 'קופצים ומכים מלמטה בתיבה עם התשובה';
+  static const errandScrollHow = 'קופצים ותופסים את המספר החסר';
+  static const errandSentenceHow = 'קופצים ואוספים את המילים לפי הסדר';
+  static String errandFrom(int i) => 'משימה מ${errandNames[i]}';
+  static String errandTry(String n) => 'עם \u2066$n\u2069 השורה לא יוצאת שווה. מה כן יתאים?';
+  static const errandNew = 'משימה חדשה!';
+  static String errandGot(int i) => '${errandGifts[i]} אצלך!';
+  static const errandGoal = 'לעזור לפופי, לניני ולקוקו';
+  static const errandBoss = 'החברים באו לעזור! 🛡';
   static const questHowStill = 'נוגעים בתשובה';
   static const questWaits = '⏸ העולם מחכה לך';
   static const questOpened = ['הגשר נבנה! 🌉', 'ניצוץ חופשי, ועוזר לך! ✨', 'כוח-על! ⚡'];
@@ -667,7 +699,7 @@ class Strings {
   static const questBubble = 'בועה הצילה אותך. ממשיכים מכאן 🫧';
   static const questStar = 'הכוכב החבוי! ⭐';
   static const questWin = 'ניצחון! 🎉';
-  static const questWon = 'האור חזר לפורטל!';
+  static const questWon = 'האור חזר לעולם הזה!';
   static String questScore(int score) => '$score נקודות';
   static const questRecord = 'שיא חדש!';
   static const questNext = 'לעולם הבא';

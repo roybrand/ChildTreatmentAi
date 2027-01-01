@@ -138,6 +138,18 @@ void main() {
     }
   });
 
+  testWidgets('a flight over shapes', skip: skip, (tester) async {
+    for (final (name, size) in [('phone', phone), ('wide', wide), ('short', const Size(860, 400))]) {
+      await pump(tester, (api) => ride(api, 'g7-areas-triangle'), size);
+      await shot('shape_teach_$name');
+      await tap(tester, 'play-start');
+      await tap(tester, 'sky-pass');
+      await shot('shape_gates_$name');
+      await right(tester, jsonDecode(_read('g7-areas-triangle')) as Map<String, dynamic>, 0);
+      await shot('shape_solved_$name');
+    }
+  });
+
   testWidgets('a flight over English, and its gift', skip: skip, (tester) async {
     final set = jsonDecode(_read('en7-comparative')) as Map<String, dynamic>;
     await pump(tester, (api) => ride(api, 'en7-comparative', english: true), phone, look: LookKind.candy);

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../api/models.dart';
 
+part 'figure_pictures.dart';
 part 'topic_pictures.dart';
 
 /// The colours of a help picture.
@@ -27,7 +28,7 @@ class HelpColors {
 /// each kind shows is written at its method. Every number comes from the server; nothing is worked out here but
 /// where to draw it.
 class HelpPainter extends CustomPainter {
-  HelpPainter(this.move, this.at, this.colors, this.text);
+  HelpPainter(this.move, this.at, this.colors, this.text, {this.answer});
 
   final HelpTry move;
 
@@ -35,6 +36,9 @@ class HelpPainter extends CustomPainter {
   final double at;
   final HelpColors colors;
   final TextStyle text;
+
+  /// On the drawing of a question that was solved: what the question mark turned into.
+  final String? answer;
 
   static const _gold = Color(0xFFFFC23C);
 
@@ -97,6 +101,8 @@ class HelpPainter extends CustomPainter {
     _c = canvas;
     _s = size;
     switch (move.kind) {
+      case 'figure':
+        _figure();
       case 'graph':
         _graph();
       case 'scales':
@@ -822,7 +828,7 @@ class HelpPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(HelpPainter old) => old.at != at || old.move != move || old.colors.ink != colors.ink;
+  bool shouldRepaint(HelpPainter old) => old.at != at || old.move != move || old.answer != answer || old.colors.ink != colors.ink;
 }
 
 HelpTry _still(String kind, List<int> numbers, int at, {int frames = 5, List<String> labels = const [], List<HelpFrame>? filled}) => HelpTry(

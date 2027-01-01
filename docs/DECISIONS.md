@@ -2,6 +2,26 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2027-01-01: Questions that can be seen, and a success that changes the world
+
+The founder asked that mathematics, geometry above all, come with a picture in the question and in the answer, and that the learner feel their success does something great.
+
+**Drawings:** every question about a shape now has one, to scale, with a "?" on what is looked for. When it is solved the "?" becomes the answer, and the solution plays. Code makes the drawing from the numbers of the question. It is an aid: the question can be read without it, so questions with a drawing stay in the games that have no room for one.
+
+**The incentive:** in Portal Heroes each answer brings light back to a grey world, and one light to a kingdom that the learner keeps. See [PORTAL_HEROES.md](PORTAL_HEROES.md).
+
+**Why this and not prizes:** the reward is the effect of the learning itself, and it is the learner's own. Rule 3 of [SAFETY.md](SAFETY.md) holds: nothing is lost, nothing depends on coming back tomorrow, help and a second try count the same, and there is nobody to be compared with. The number of lights that are missing for the next thing is not shown, so that stopping is easy
+
+## 2027-01-01: Missions in which the learning is what is done
+
+The founder played Portal Heroes and missed quests and assignments in it. There were side goals, such as gems to count, but the learning itself came only as three answers hanging over a gate.
+
+**Now:** three who live on the way ask for help, each with a mission of another kind: catching the thief with the answer, finding the right chest, and mending a torn solution line by line, or a sentence word by word. What they give opens the next gate, and they come to help against the giant. See [PORTAL_HEROES.md](PORTAL_HEROES.md).
+
+**Kept:** the number of questions in a level, and rule 3 of SAFETY.md. The world stands still with whoever stands to think, a wrong catch costs nothing, and a mission may be passed by. The mended solution is not recorded, since it shows the way.
+
+**Answers by keyboard:** the keys 1, 2 and 3 choose an answer at a gate and at the giant. In a mission things are caught by playing
+
 ## 2027-01-01: An action game, fast in the playing and unhurried in the thinking
 
 The founder found that Sky Riders has no real adventure: the questions are the game, and they stop the learner. They asked for missions, enemies, competition and high adrenaline, in the spirit of Mario, with mathematics or English to solve in order to go on, good enough to be chosen over Fortnite, and later for several players online.

@@ -10,7 +10,7 @@ class QuestPage {
 
   final int best;
 
-  /// For each of the four: blobs, gems, the hidden star, and the race.
+  /// For each of the five: blobs, gems, the hidden star, the race, and helping all three on the way.
   final Set<int> done;
 }
 
@@ -21,12 +21,29 @@ class QuestBook {
   static LookStore store = MemoryLookStore();
   static final pages = ValueNotifier<Map<String, QuestPage>>(const {});
 
+  /// The lights that came back: one for every question that was ever solved on the way. They build the kingdom, and none
+  /// of them is ever lost.
+  static final lights = ValueNotifier(0);
+
+  /// No topic has this name.
+  static const _light = '~light';
+
+  /// Kept at once, so a game that was left in the middle keeps its lights too.
+  static void shine() {
+    lights.value++;
+    _keep();
+  }
+
   static Future<void> restore() async {
     try {
       final kept = await store.read();
       if (kept != null) {
+        final all = jsonDecode(kept) as Map<String, dynamic>;
+        if (all.remove(_light) case [final int n]) {
+          lights.value = n;
+        }
         pages.value = {
-          for (final e in (jsonDecode(kept) as Map<String, dynamic>).entries)
+          for (final e in all.entries)
             if (e.value case [final int best, ...final done]) e.key: QuestPage(best, done.cast<int>().toSet()),
         };
       }
@@ -45,7 +62,7 @@ class QuestBook {
 
   static Future<void> _keep() async {
     try {
-      await store.write(jsonEncode({for (final e in pages.value.entries) e.key: [e.value.best, ...e.value.done]}));
+      await store.write(jsonEncode({_light: [lights.value], for (final e in pages.value.entries) e.key: [e.value.best, ...e.value.done]}));
     } catch (_) {
       // The book is still right for this visit.
     }

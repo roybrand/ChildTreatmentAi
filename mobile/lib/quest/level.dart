@@ -107,6 +107,30 @@ class Stop {
   double opened = 0;
 }
 
+/// How something is looked for: on the run, in a box, or in pieces that hang over the road.
+enum ErrandKind { thieves, chests, pieces }
+
+/// Somebody on the way who needs help, and the open field where what they need is. What is won opens the next gate
+/// without a question. Whoever runs by is asked at the gate instead, so nobody is held here.
+class Errand {
+  Errand(this.index, this.kind, this.start, this.y);
+
+  final int index;
+
+  /// A question that has no pieces makes another kind of it.
+  ErrandKind kind;
+  final double start, y;
+
+  static const field = 15.6, room = 21.0;
+  double get giver => start + 2.2;
+  double get middle => start + 4.4 + field / 2;
+  double get end => start + room;
+  bool met = false, done = false;
+
+  /// How glad they are, from 0 to 1, after they were helped.
+  double glad = 0;
+}
+
 /// A level: the ground, and everything that waits on it. It is made from a number, and the same number makes the
 /// same level again.
 class Level {
@@ -127,6 +151,7 @@ class Level {
   final springs = <Spring>[];
   final signs = <Sign>[];
   final stops = <Stop>[];
+  final errands = <Errand>[];
 
   /// Where something big runs after the hero, and where it gives up.
   double chaseFrom = 0, chaseTo = 0;
@@ -166,10 +191,22 @@ class _Maker {
     }
     // One of the first three parts hides the star.
     final star = dice.of(3);
+    // All three ways of looking come in every level, in another order.
+    final ways = [...ErrandKind.values];
+    for (var i = 2; i > 0; i--) {
+      final k = dice.of(i + 1), way = ways[i];
+      ways[i] = ways[k];
+      ways[k] = way;
+    }
     for (final (part, kind) in const [StopKind.bridge, StopKind.cage, StopKind.forge].indexed) {
       final hidden = part == star ? dice.from(1, 4) : -1;
       for (var i = 0; i < 6; i++) {
         i == hidden ? _high(star: true) : _piece(part);
+        if (i == 2) {
+          flat(3);
+          l.errands.add(Errand(part, ways[part], x, h.toDouble()));
+          flat(Errand.room.round() + 2);
+        }
       }
       _stop(kind);
     }

@@ -63,13 +63,19 @@ class SolutionPicture extends StatelessWidget {
 
 /// What has to be seen to answer a question. It stands still, and a screen reader says it in words.
 class QuestionPicture extends StatelessWidget {
-  const QuestionPicture(this.picture, {super.key, this.height = 220, this.plate = false});
+  const QuestionPicture(this.picture, {super.key, this.height = 220, this.plate = false, this.answer, this.at});
 
   final SolutionVisual picture;
   final double height;
 
   /// On a light plate, over a dark game.
   final bool plate;
+
+  /// Once it was solved: what takes the place of the question mark, in a drawing that has one.
+  final String? answer;
+
+  /// The place in a picture that moves, when whoever shows it also moves it.
+  final double? at;
 
   @override
   Widget build(BuildContext context) {
@@ -80,11 +86,11 @@ class QuestionPicture extends StatelessWidget {
     final drawing = SizedBox(
       width: math.min(320, height * 1.45),
       height: height,
-      child: CustomPaint(painter: HelpPainter(move, picture.at.toDouble(), plate ? HelpColors(main: colors.main, second: colors.second, ink: const Color(0xFF2A2140), soft: const Color(0xFFB9B3CC)) : colors, DefaultTextStyle.of(context).style)),
+      child: CustomPaint(painter: HelpPainter(move, at ?? picture.at.toDouble(), plate ? HelpColors(main: colors.main, second: colors.second, ink: const Color(0xFF2A2140), soft: const Color(0xFFB9B3CC)) : colors, DefaultTextStyle.of(context).style, answer: answer)),
     );
     return Semantics(
       image: true,
-      label: picture.caption,
+      label: answer == null ? picture.caption : '${picture.caption} ${Strings.pictureAnswer(answer!)}',
       excludeSemantics: true,
       child: plate
           ? Container(

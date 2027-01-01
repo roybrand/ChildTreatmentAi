@@ -17,7 +17,7 @@ public sealed record PlayTarget(int Nail, IReadOnlyList<int> Colors, string Hint
 /// <param name="HelpId">The question to ask help about. In the lab it is another question on the same idea, since a recipe is
 /// not a question of the bank. Null in English.</param>
 /// <param name="Words">In the sky: the whole sentence, in pieces to put in order. Null when there is no sentence.</param>
-/// <param name="Picture">In the sky: what the question is about, when it has to be seen, such as a graph to read.</param>
+/// <param name="Picture">What the question is about, such as a graph to read, or a drawing of what is given.</param>
 public sealed record PlayRound(
     string Text, string? Math, IReadOnlyList<PlayAnswer> Answers, IReadOnlyList<Line> Steps, Visual? Visual = null,
     IReadOnlyList<PlayTarget>? Targets = null, IReadOnlyList<PlayPour>? Pours = null, int? Most = null, string? Hint = null,
@@ -188,15 +188,18 @@ public static class PlaySets
                 continue;
             }
             var (handed, made) = curriculum.Make(id, random.Next(), easy: easy)!.Value;
-            // Only the sky has room for a question that has to be seen.
+            var generator = curriculum.Find(id)!.Generator!;
+            // Only the sky has room for a question that can not be read without its picture. A drawing that helps is in all of them.
             var round = made.Picture is not null && game != Sky ? null : game switch
             {
                 Arena => InTheGoal(made, random),
-                Sky => InTheGoal(made, random, LongestSkyText, LongestSkyAnswer) is { } gate ? gate with { Words = Pieces(made), Picture = made.Picture } : null,
+                Sky => InTheGoal(made, random, LongestSkyText, LongestSkyAnswer) is { } gate ? gate with { Words = Pieces(made), Picture = Figures.For(generator, made), Visual = Figures.Solved(generator, made) } : null,
                 _ => OnTheHand(made),
             };
+            if (round is not null && game != Sky)
+                round = round with { Picture = Figures.For(generator, made) };
             if (round is not null && seen.Add(Curriculum.SameAs(made)))
-                rounds.Add(HelpBank.Generators.Contains(curriculum.Find(id)!.Generator!) ? round with { HelpId = handed.Id } : round);
+                rounds.Add(HelpBank.Generators.Contains(generator) ? round with { HelpId = handed.Id } : round);
         }
         return rounds;
     }

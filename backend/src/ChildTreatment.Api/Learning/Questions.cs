@@ -94,10 +94,12 @@ public sealed record Story(string Place, IReadOnlyList<string> Things)
 /// says the same in words, for a learner who listens.</param>
 /// <param name="Try">The picture to move for help, when the question was made together with it.</param>
 /// <param name="Small">The smaller question that goes with <paramref name="Try"/>.</param>
+/// <param name="Figure">A drawing of what is given, from <see cref="Figures"/>. It helps, and the question can be read without it.</param>
 public sealed record Question(
     Line Ask, Rational Answer, IReadOnlyList<Line> Steps, Visual? Visual = null, IReadOnlyList<Line>? More = null,
     IReadOnlyList<string>? Choices = null, Visual? Game = null, IReadOnlyList<Slip>? Slips = null, bool OfX = false,
-    IReadOnlyList<int>? Of = null, Visual? Picture = null, HelpTry? Try = null, HelpSmall? Small = null);
+    IReadOnlyList<int>? Of = null, Visual? Picture = null, HelpTry? Try = null, HelpSmall? Small = null,
+    Visual? Figure = null);
 
 /// <summary>
 /// A known mistake: the wrong answer it leads to, and a hint about that step. The hint points to the step and
@@ -133,7 +135,8 @@ public sealed record Slip(Rational Wrong, string Hint);
 /// diagonals: a right triangle whose longest side is Numbers[0], completed to a rectangle.
 /// graph: a curve or a line. Numbers[0] is the first x, and after it is the y of each x from there. A point
 /// on it stops at the lowest place.
-/// triangle: a triangle with base Numbers[0] and height Numbers[1], as half of the rectangle around it.</param>
+/// triangle: a triangle with base Numbers[0] and height Numbers[1], as half of the rectangle around it.
+/// figure: a drawing made of parts, listed at <see cref="Figures"/>.</param>
 /// <param name="Labels">Names for the parts of the picture, when it has named parts: the two sides of a share.</param>
 /// <param name="Caption">What the picture shows, in words. With it, the kind is one of the pictures that move, listed at
 /// <see cref="HelpTry"/>: it plays from its first frame to frame <paramref name="At"/>, out of <paramref name="Frames"/>.</param>

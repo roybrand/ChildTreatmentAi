@@ -6,6 +6,7 @@ import 'package:child_treatment/api/token_store.dart';
 import 'package:child_treatment/home/look.dart';
 import 'package:child_treatment/main.dart';
 import 'package:child_treatment/quest/bot.dart';
+import 'package:child_treatment/quest/kingdom.dart';
 import 'package:child_treatment/quest/quest_book.dart';
 import 'package:child_treatment/quest/quest_door.dart';
 import 'package:child_treatment/quest/quest_screen.dart';
@@ -15,6 +16,7 @@ import 'package:child_treatment/strings.dart';
 import 'package:child_treatment/widgets/crisis_button.dart';
 import 'package:child_treatment/widgets/scene.dart';
 import 'package:child_treatment/widgets/sfx.dart';
+import 'package:child_treatment/widgets/visuals.dart';
 import 'package:child_treatment/widgets/supports.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -26,10 +28,15 @@ import 'package:http/testing.dart';
 const _child = Child(id: 'c1', nickname: 'נועה', age: 9, isTeen: false, grade: 3);
 
 /// The right answer is always the second.
-Map<String, dynamic> _round(int n, {bool picture = false}) => {
+Map<String, dynamic> _round(int n, {bool picture = false, bool figure = false}) => {
       'text': picture ? 'מהם השיעורים של הנקודה?' : 'חשבו.',
       if (!picture) 'math': '$n + 2',
       if (picture) 'picture': {'kind': 'plane', 'numbers': [3, 4], 'labels': <String>[], 'caption': 'נקודה, 3 ימינה ו-4 למעלה.', 'at': 0, 'frames': 1},
+      if (figure) ...{
+        // A line, and a number that is looked for.
+        'picture': {'kind': 'figure', 'numbers': [1, 0, 0, 0, 1000, 0, 2, 500, 100, 0, 1], 'labels': ['?'], 'caption': 'ציור: קו.', 'at': 0, 'frames': 1},
+        'visual': {'kind': 'groups', 'numbers': [3, 4], 'labels': <String>[], 'caption': 'שלוש קבוצות.', 'at': 3, 'frames': 4},
+      },
       'answers': [
         {'text': '${n + 1}', 'right': false, 'hint': 'זה $n ועוד 1.'},
         {'text': '${n + 2}', 'right': true},
@@ -45,7 +52,7 @@ Finder key(String name) => find.byKey(ValueKey(name));
 void main() {
   final asked = <String>[];
   final recorded = <bool>[];
-  var refuse = false, rounds = 6, picture = false;
+  var refuse = false, rounds = 6, picture = false, figure = false;
 
   setUp(() {
     Scene.animate = false;
@@ -55,6 +62,8 @@ void main() {
     refuse = false;
     rounds = 6;
     picture = false;
+    figure = false;
+    QuestBook.lights.value = 0;
     Look.chosen.value = LookKind.meadow;
     QuestBook.store = MemoryLookStore();
     QuestBook.pages.value = const {};
@@ -84,7 +93,7 @@ void main() {
                 ],
                 'answer': '7',
               },
-              'rounds': [for (var i = 0; i < rounds; i++) _round(10 + i, picture: picture)],
+              'rounds': [for (var i = 0; i < rounds; i++) _round(10 + i, picture: picture, figure: figure)],
             });
           }
           if (path.endsWith('/result')) {
@@ -154,6 +163,11 @@ void main() {
     expect(key('quest-won'), findsOneWidget);
     expect(recorded, [false, true, true, true, true, true]);
     expect(QuestBook.pages.value.keys, ['g3-add-subtract']);
+    // Every answer that was found is a light that stays, also the one that was found on a second try.
+    expect(QuestBook.lights.value, 6);
+    expect(find.text('☀️ ${Strings.lightWon(6)}'), findsOneWidget);
+    expect(find.text('🏗 ${Strings.lightBuilt(Strings.kingdomThings[1])}'), findsOneWidget);
+    expect(key('quest-kingdom'), findsOneWidget);
     // Nothing was collected on a still screen, so no points are told.
     expect(find.textContaining('נקודות'), findsNothing);
     await tester.ensureVisible(key('quest-next'));
@@ -201,6 +215,7 @@ void main() {
     expect(find.text(Strings.questWaits), findsOneWidget);
     // The answers hang across the middle of a phone, the first on the left.
     final field = tester.getRect(key('quest-field'));
+    await run(tester, 1);
     final y = field.top + field.height * 0.72 - 5 * (412 / 11.4);
     await tester.tapAt(Offset(412 / 2 - 412 / 11.4 * 3.4, y));
     await run(tester, 1.2);
@@ -237,6 +252,103 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await run(tester, 0.5);
     expect(w.t, greaterThan(t));
+  });
+
+  /// The code that plays the real screen, and helps whoever is on the way.
+  Future<void> playUntil(WidgetTester tester, bool Function(World w) when, {bool help = true}) async {
+    final w = game(tester);
+    final screen = tester.state(find.byType(QuestScreen)) as dynamic;
+    final bot = Bot(w, screen.round as int? Function(), help ? screen.find as int? Function() : null);
+    for (var i = 0; i < 60 * 200 && !when(w); i++) {
+      bot.think(1 / 60);
+      pad(tester)
+        ..right = bot.pad.right
+        ..left = bot.pad.left
+        ..jump = bot.pad.jump
+        ..fire = bot.pad.fire;
+      await tester.pump(const Duration(microseconds: 16667));
+    }
+    expect(when(w), isTrue);
+    pad(tester).clear();
+  }
+
+  testWidgets('three on the way are helped, and what they give opens the gates', (tester) async {
+    Scene.animate = true;
+    await open(tester, quest(client(), topic: 'g3-add-subtract'), size: const Size(1280, 720));
+    await tester.tap(key('quest-go'));
+    await tester.pump();
+    await playUntil(tester, (w) => w.tokens.isNotEmpty);
+    await run(tester, 0.5);
+    expect(key('quest-errand'), findsOneWidget);
+    expect(find.text('10 + 2'), findsOneWidget);
+    await playUntil(tester, (w) => w.done);
+    await run(tester, 0.5);
+    expect(game(tester).helped, 3);
+    expect(key('quest-won'), findsOneWidget);
+    expect(QuestBook.pages.value['g3-add-subtract']!.done, contains(4));
+    // The scroll showed the way line by line, so it says nothing about what is known.
+    expect(recorded, List.filled(5, true));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('whoever leaves a mission is asked the same at the gate', (tester) async {
+    Scene.animate = true;
+    await open(tester, quest(client()), size: const Size(1280, 720));
+    await tester.tap(key('quest-go'));
+    await tester.pump();
+    await playUntil(tester, (w) => w.tokens.isNotEmpty);
+    final text = game(tester).errand!;
+    await playUntil(tester, (w) => w.asking != null, help: false);
+    await run(tester, 1);
+    expect(text.done, isFalse);
+    expect(key('quest-errand'), findsNothing);
+    expect(find.text('10 + 2'), findsOneWidget);
+    expect(game(tester).crystals, hasLength(3));
+    expect(recorded, isEmpty);
+  });
+
+  testWidgets('the numbers on the keyboard choose an answer, also after a pause and an explanation', (tester) async {
+    Scene.animate = true;
+    await open(tester, quest(client()), size: const Size(1280, 720));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await run(tester, 0.2);
+    await atFirst(tester);
+    final w = game(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+    await run(tester, 1.2);
+    expect(w.crystals[0].gone, isTrue);
+    expect(key('quest-hint'), findsOneWidget);
+    expect(find.text(Strings.questHowKeys(3)), findsOneWidget);
+    // Nothing is chosen behind a card.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await run(tester, 0.3);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    await run(tester, 1);
+    expect(w.level.stops.first.open, isFalse);
+    await tester.tap(key('quest-resume'));
+    await run(tester, 0.2);
+    await tester.tap(key('quest-how'));
+    await run(tester, 0.5);
+    await tester.tap(key('play-start'));
+    await run(tester, 0.5);
+    await tester.sendKeyEvent(LogicalKeyboardKey.numpad2);
+    await run(tester, 2);
+    expect(w.level.stops.first.open, isTrue);
+    expect(recorded, [false]);
+    final from = w.hero.x;
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
+    await run(tester, 0.4);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
+    expect(w.hero.x, lessThan(from - 1));
+  });
+
+  testWidgets('without movement the numbers choose too', (tester) async {
+    await open(tester, quest(client()));
+    await tester.tap(key('quest-go'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    await tester.pumpAndSettle();
+    expect(find.text('10 + 2 = 12'), findsOneWidget);
   });
 
   testWidgets('the thumbs have buttons, and more than one can be held', (tester) async {
@@ -317,6 +429,22 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.tap(key('quest-go'));
       await run(tester, 0.2);
+      for (final e in game(tester).level.errands) {
+        for (final s in game(tester).level.stops.take(e.index)) {
+          s.open = true;
+        }
+        game(tester).hero
+          ..x = e.start + 1
+          ..y = e.y;
+        await run(tester, 0.6);
+        expect(key('quest-errand'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        game(tester).hero.x = e.start - 2;
+        await run(tester, 0.1);
+      }
+      for (final s in game(tester).level.stops) {
+        s.open = false;
+      }
       await atFirst(tester);
       expect(tester.takeException(), isNull);
       expect(find.bySemanticsLabel('נקודה, 3 ימינה ו-4 למעלה.'), findsOneWidget);
@@ -352,6 +480,55 @@ void main() {
     expect(asked, ['math:g3-add-subtract']);
   });
 
+  for (final size in const [Size(1280, 720), Size(412, 860), Size(320, 568), Size(740, 360)]) {
+    testWidgets('a drawing is filled in once it is solved, on ${size.width.round()}x${size.height.round()}', (tester) async {
+      Scene.animate = true;
+      figure = true;
+      await open(tester, quest(client()), size: size);
+      await tester.tap(key('quest-go'));
+      await run(tester, 0.2);
+      await atFirst(tester);
+      await run(tester, 1);
+      Iterable<QuestionPicture> pictures() => tester.widgetList<QuestionPicture>(find.byType(QuestionPicture));
+      // While it is asked there is only the question, and no answer on it.
+      expect(pictures().map((p) => (p.picture.kind, p.answer)), [('figure', null)]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+      await run(tester, 1.5);
+      expect(QuestBook.lights.value, 1);
+      expect(pictures().first.picture.kind, 'figure');
+      expect(pictures().first.answer, '12');
+      // And then the solution plays, to its end.
+      await run(tester, 5);
+      expect((pictures().last.picture.kind, pictures().last.at), ('groups', 3.0));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('the kingdom grows, keeps what it has, and says so in words', (tester) async {
+    final semantics = tester.ensureSemantics();
+    for (final n in [0, 1, 45, 400]) {
+      QuestBook.lights.value = n;
+      await open(tester, KingdomScreen(key: ValueKey(n)), size: const Size(320, 568), text: 1.5);
+      expect(find.byType(CrisisButton), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(n == 0 ? Strings.kingdomDark : Strings.kingdomLights(n))), findsWidgets);
+      expect(find.byType(Chip), findsNWidgets(kingdomBuilt(n)));
+      expect(tester.takeException(), isNull);
+    }
+    expect(Strings.kingdomThings, hasLength(kingdomAt.length));
+    semantics.dispose();
+    // It is there the next day too, beside what was won. What was kept before there were lights is still read.
+    QuestBook.write('g3-add-subtract', 300, {0});
+    QuestBook.shine();
+    QuestBook.lights.value = 0;
+    QuestBook.pages.value = const {};
+    await QuestBook.restore();
+    expect((QuestBook.lights.value, QuestBook.pages.value.keys.single), (401, 'g3-add-subtract'));
+    await QuestBook.store.write('{"g3-add-subtract":[250,0,2]}');
+    QuestBook.lights.value = 0;
+    await QuestBook.restore();
+    expect((QuestBook.lights.value, QuestBook.pages.value['g3-add-subtract']!.best), (0, 250));
+  });
+
   testWidgets('the door shows a real level that plays by itself', (tester) async {
     Scene.animate = true;
     var opened = 0, map = 0;
@@ -365,7 +542,7 @@ void main() {
   });
 
   test('no word of the adventure hurries or measures the one who thinks', () {
-    for (final text in [Strings.questCardBody, Strings.questFreeze, Strings.questHow, ...Strings.questAsk, ...Strings.questOpened, Strings.questBubble, Strings.questFirst, Strings.questShield]) {
+    for (final text in [Strings.questCardBody, ...Strings.lightBack, Strings.lightWon(3), Strings.lightBy('חיבור'), Strings.kingdomKept, Strings.kingdomDark, Strings.questFreeze, Strings.questHow, ...Strings.questAsk, ...Strings.questOpened, Strings.questBubble, Strings.questFirst, Strings.questShield, Strings.errandScroll, Strings.errandSentence, Strings.errandThievesHow, Strings.errandChestsHow, Strings.errandScrollHow, Strings.errandSentenceHow, Strings.errandTry('3'), for (var i = 0; i < 3; i++) ...[Strings.errandThieves(i), Strings.errandChests(i), Strings.errandGot(i)]]) {
       expect(text, isNot(matches(RegExp('טעות|לא נכון|הפסד|מהר|זמן|נכשל'))), reason: text);
     }
   });

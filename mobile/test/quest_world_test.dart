@@ -71,6 +71,28 @@ void main() {
     expect((a.hero.x, a.hero.y, a.score), (b.hero.x, b.hero.y, b.score));
   });
 
+  test('the light comes back place by place, never goes down, and is whole when the big one is beaten', () {
+    for (final seed in [2, 9]) {
+      final world = _world(seed);
+      _run(world, 0.1);
+      expect((world.lights, world.light), (0, 0));
+      _at(world, 0);
+      world.answer(0, false);
+      _run(world, 1);
+      // An answer that does not fit takes nothing.
+      expect(world.light, 0);
+      var before = 0.0;
+      final seen = <double>{};
+      world.addListener(() {
+        expect(world.light, greaterThanOrEqualTo(before));
+        seen.add(before = world.light);
+      });
+      expect(canFinish(world, () => _goal[world]), isTrue);
+      expect(seen.length, greaterThan(3));
+      expect((world.light, world.lights), (1, World.fullLight));
+    }
+  });
+
   test('whoever stands still to think has all the time there is', () {
     final world = _world(3);
     _at(world, 0);
@@ -140,6 +162,25 @@ void main() {
       pad.jump = n < 20 || (n > 24 && n < 50);
     });
     expect(world.crystals[0].gone, isTrue);
+  });
+
+  test('a star can finish the big one while what it threw is still in the air', () {
+    final world = _world(4);
+    _at(world, 3);
+    world.boss
+      ..state = BossState.angry
+      ..life = 1
+      ..rest = 9
+      ..x = world.hero.x + 3
+      ..y = world.hero.y + 3;
+    world.shots
+      ..add(Shot(world.boss.x, world.boss.y, 0, 0))
+      ..add(Shot(world.boss.x - 2, world.boss.y + 3, 0, 1, mine: false, heavy: true))
+      ..add(Shot(world.boss.x + 2, world.boss.y + 3, 0, 1, mine: false, heavy: true));
+    world.step(1 / 60, Pad());
+    expect(world.boss.broken, 1);
+    expect(world.shots.where((s) => !s.mine), isEmpty);
+    expect(world.boss.state, BossState.shielded);
   });
 
   test('no hearts left is a bubble back to the last open place, with all that was done', () {

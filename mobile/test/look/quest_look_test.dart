@@ -9,7 +9,9 @@ import 'package:child_treatment/api/token_store.dart';
 import 'package:child_treatment/home/look.dart';
 import 'package:child_treatment/main.dart';
 import 'package:child_treatment/quest/bot.dart';
+import 'package:child_treatment/quest/kingdom.dart';
 import 'package:child_treatment/quest/level.dart';
+import 'package:child_treatment/quest/quest_book.dart';
 import 'package:child_treatment/quest/quest_door.dart';
 import 'package:child_treatment/quest/quest_screen.dart';
 import 'package:child_treatment/quest/world.dart';
@@ -79,12 +81,12 @@ void main() {
   Future<void> shot(String name) => expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/quest_$name.png'));
 
   /// Plays by itself until [when], and then as many frames more.
-  Future<void> until(WidgetTester tester, bool Function(World) when, {int more = 0}) async {
+  Future<void> until(WidgetTester tester, bool Function(World) when, {int more = 0, bool help = false}) async {
     final screen = tester.state(find.byType(QuestScreen)) as dynamic;
     final game = screen.game as World;
     final pad = screen.pad as Pad;
     final round = screen.round as int? Function();
-    final bot = Bot(game, round);
+    final bot = Bot(game, round, help ? screen.find as int? Function() : null);
     for (var i = 0; i < 9000 && (more > 0); i++) {
       bot.think(1 / 60);
       pad
@@ -131,6 +133,44 @@ void main() {
       await shot('${name}_9');
     });
   }
+
+  for (final (name, topic, size) in const [
+    ('wide', 'g7-equations-solve', Size(1280, 720)),
+    ('phone', 'en7-comparative', Size(412, 860)),
+    ('low', 'g7-signed-axes', Size(860, 412)),
+    ('shape', 'g7-areas-quadrilaterals', Size(1280, 720)),
+    ('kite', 'g9-kite-isosceles-proofs', Size(412, 860)),
+  ]) {
+    testWidgets('the missions, $name', skip: skip, timeout: const Timeout(Duration(minutes: 3)), (tester) async {
+      Scene.animate = true;
+      addTearDown(() => Scene.animate = false);
+      await pump(tester, (api) => QuestScreen(api: api, child: child, world: null, subject: topic.startsWith('en') ? 'english' : 'math', topic: topic, seed: 21), size, look: LookKind.values[name.length]);
+      await shot('${name}_e0');
+      await tester.tap(find.byKey(const ValueKey('quest-go')));
+      for (var i = 0; i < 3; i++) {
+        await until(tester, (w) => w.errand?.index == i && w.tokens.isNotEmpty, more: 45, help: true);
+        await shot('${name}_e${i * 2 + 1}');
+        await until(tester, (w) => w.level.errands[i].done, more: 25, help: true);
+        await shot('${name}_e${i * 2 + 2}');
+      }
+      await until(tester, (w) => w.boss.state == BossState.shielded, more: 60, help: true);
+      await shot('${name}_e7');
+      await until(tester, (w) => w.done, more: 40, help: true);
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await shot('${name}_e8');
+    });
+  }
+
+  testWidgets('the kingdom', skip: skip, (tester) async {
+    for (final n in const [0, 1, 9, 30, 60, 110]) {
+      QuestBook.lights.value = n;
+      await pump(tester, (_) => const KingdomScreen(), n == 30 ? const Size(412, 860) : const Size(900, 700));
+      await shot('kingdom_$n');
+    }
+    QuestBook.lights.value = 0;
+  });
 
   testWidgets('the door', skip: skip, (tester) async {
     await pump(tester, (_) => Scaffold(body: Center(child: SizedBox(width: 860, child: QuestDoorCard(onOpen: () {}, onMap: () {})))), const Size(900, 460));

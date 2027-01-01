@@ -163,6 +163,9 @@ class FakeServer {
   /// When true, the solution of a practice question has two steps.
   bool twoSteps = false;
 
+  /// When true, the practice question comes with a drawing.
+  bool drawn = false;
+
   /// How many things the learner's place holds, and how each episode step went: its sub-topic, and got it.
   int built = 0;
   final episodeResults = <(String, bool)>[];
@@ -735,6 +738,7 @@ class FakeServer {
                 'id': 's1:1',
                 'text': 'פתרו את המשוואה. מהו x?',
                 'math': '2·x + 1 = 7',
+                if (drawn) 'picture': {'kind': 'figure', 'numbers': [1, 0, 0, 0, 1000, 0, 2, 500, 100, 0, 1], 'labels': ['x = ?'], 'caption': 'ציור: קו.', 'at': 0, 'frames': 1},
                 'options': ['2', '3', '4'],
                 'method': ['מחסרים את המספר שבלי x משני האגפים.', 'מחלקים את שני האגפים במקדם של x.'],
                 if (withGame)
@@ -1131,6 +1135,30 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('back-to-tree')));
       await tester.pumpAndSettle();
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a practice question has its drawing, and the answer comes into it once it is found', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    final server = await pumpApp(tester, ready: true, coaching: false);
+    server.drawn = true;
+    await enter(tester, 'mathematics');
+    await tester.scrollUntilVisible(find.text(Strings.practiceGo), 200, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text(Strings.practiceGo));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.practiceGo));
+    await tester.pumpAndSettle();
+    final drawing = find.byType(QuestionPicture);
+    expect(tester.widget<QuestionPicture>(drawing).answer, isNull);
+    for (final (typed, shown) in [('5', null), ('3', '3')]) {
+      await tester.enterText(find.byType(TextField), typed);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.dragUntilVisible(drawing, find.byType(ListView), const Offset(0, 200));
+      expect(tester.widget<QuestionPicture>(drawing).answer, shown);
     }
     expect(tester.takeException(), isNull);
   });

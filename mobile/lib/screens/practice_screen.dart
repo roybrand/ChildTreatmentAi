@@ -1747,7 +1747,13 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                 ),
                 if (question.picture case final picture?) ...[
                   const SizedBox(height: 16),
-                  Center(child: QuestionPicture(picture)),
+                  Center(
+                    child: QuestionPicture(
+                      picture,
+                      // Once it is solved, the answer stands where the question mark was.
+                      answer: !solved ? null : question.choices.isEmpty ? _answer.text : question.choices.elementAtOrNull(int.tryParse(_answer.text) ?? -1),
+                    ),
+                  ),
                 ],
                 if (question.ask.math != null) ...[
                   const SizedBox(height: 16),

@@ -4,6 +4,7 @@ import '../home/landscape.dart' show Clocked;
 import '../home/look.dart';
 import '../strings.dart';
 import 'bot.dart';
+import 'kingdom.dart';
 import 'quest_painter.dart';
 import 'world.dart';
 
@@ -131,6 +132,12 @@ class _QuestDoorCardState extends State<QuestDoorCard> with SingleTickerProvider
                           ),
                           icon: const Icon(Icons.bolt_rounded),
                           label: Text(Strings.questOpen, style: play(20, color: const Color(0xFF2A1700))),
+                        ),
+                        TextButton(
+                          key: const ValueKey('quest-kingdom-open'),
+                          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const KingdomScreen())),
+                          style: TextButton.styleFrom(foregroundColor: const Color(0xFFFFE27A)),
+                          child: const Text(Strings.kingdomTitle),
                         ),
                         TextButton(key: const ValueKey('quest-topics'), onPressed: widget.onMap, style: TextButton.styleFrom(foregroundColor: Colors.white), child: const Text(Strings.questMap)),
                       ],

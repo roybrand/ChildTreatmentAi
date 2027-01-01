@@ -5,12 +5,47 @@ An action game: run, jump and fight through a world of enemies, and solve mathem
 ## What happens in a level
 
 1. **The road.** The hero, the learner's own friend from the main page, runs and double-jumps over pits, lands on blobs, throws stars at bats and at thorny things, and finds gems, springs, boxes and one well-hidden star
-2. **Three places where the way is shut.** An answer builds a bridge, another frees the friend Nitzotz from a cage, and another gives a super power for a while. From then on Nitzotz flies along
-3. **The chase.** The giant of this world runs after the hero over a long stretch
-4. **The giant.** It has three shields. Each is broken by an answer, and then the giant is open to stars and jumps
-5. **The end.** A clear one: the light is back, what was done, and a choice of another world, this one again, or going back
+2. **Three missions.** Popi, Nini and Koko each need help on the way. See below
+3. **Three places where the way is shut:** a bridge that is missing, a cage with the friend Nitzotz, and a place that gives a super power for a while. What was won in the mission opens each of them. From then on Nitzotz flies along
+4. **The chase.** The giant of this world runs after the hero over a long stretch
+5. **The giant.** It has three shields. Each is broken by an answer, and then the giant is open to stars and jumps. Everyone who was helped comes to help, and the giant falls sooner
+6. **The end.** A clear one: the light is back, what the answers built in the kingdom, what was done, and a choice of another world, this one again, or going back
 
-There are six worlds with six giants, one for each look of the app. Four side quests: 15 blobs, 60 gems, the hidden star, and reaching the giant before Zik, a small robot run by the computer. The topic is chosen from the same map as in Sky Riders, and every sub-topic with questions is on it.
+There are six worlds with six giants, one for each look of the app. Five things to do besides: helping all three, 15 blobs, 60 gems, the hidden star, and reaching the giant before Zik, a small robot run by the computer. The topic is chosen from the same map as in Sky Riders, and every sub-topic with questions is on it.
+
+## The missions
+
+The three kinds come in every level, in an order that changes. In each the learning is what is done, and not a question that is in the way of it.
+
+| Mission | What is done | Where it comes from |
+| --- | --- | --- |
+| The thieves | Three masked blobs ran off with something. It is with the one whose sign holds the answer. They run away, and are caught with a jump from above | The answers of the question |
+| The chests | Something was hidden and its place forgotten. The answer says which chest. It is hit from below | The answers of the question |
+| The torn scroll | In mathematics, the solution is mended line by line: 2·x = □, then x = □. The missing number hangs over the road among others. In English, the words of a sentence are gathered in order | The lines of the solution, or the words of the sentence |
+
+- **Nobody is held.** Whoever runs by a mission, or leaves it in the middle, is asked the same question at the gate. What was already tried stays away
+- **What is not it** turns to smoke and says why. A word that comes later in the sentence stays, and the next one lights up
+- **Walking past catches nothing.** Something is caught only with a jump
+- **The scroll is not recorded**, since it shows the way. It is practice with the steps in hand
+- About one question in seven has no line with a whole number to take out, such as comparing fractions. It becomes a hunt for thieves
+
+## The light that comes back
+
+The giant stole the light, so every world begins grey and in the evening. The success has to change something that can be seen:
+
+- **Each gate that opens and each friend who is helped brings back part of the light.** It runs over the land from where the learner stands: the colours, then flowers, butterflies, birds and a rainbow. A small sun at the top has seven rays, and each light is one of them. When the giant is beaten all of it is back
+- **My kingdom (הממלכה שלי)** is a dark valley that is kept on the device. Every question that is solved in the game is one light in it, from the moment it is solved, also when the level is left in the middle. The lights build twelve things, from a fire and a first house to a castle, and the day breaks little by little. It is seen at the end of a level and from the card that leads to the game
+- **The words say what did it:** "החזרת 6 אורות לממלכה, בזכות מה שלמדת: שטח מקבילית וטרפז"
+
+What it does not do, by rule 3 of SAFETY.md: nothing is ever lost or goes dark again, an answer found on a second try or with help is the same light, no other child's kingdom is seen, nothing depends on the day, and nobody is told how many lights are missing for the next thing.
+
+## Seeing the question and the answer
+
+- **Every question about a shape has a drawing**, to scale, with its own numbers and a "?" on what is looked for. So do many about numbers: times and division, percent, ratio, map scale, probability, slope, equations as scales. It never shows the answer. Code makes it from the numbers of the question, in `Figures.cs`, and a test checks that every number on it is in the question
+- **Once it is solved** the "?" becomes the answer, and then the solution plays as a moving picture: the triangle is cut off the parallelogram and moves to its other side. On a phone one comes after the other
+- The same drawings, with the answer filled in at the end, are in practice, Sky Riders, the arena and the nail studio. The shop, the lab and the days of the nail studio and the team have questions of their own, without drawings
+
+Algebra without a shape, word problems and English mostly have no drawing with the question.
 
 ## How it teaches
 
@@ -26,7 +61,7 @@ An answer that is not the one turns out to be a blob in disguise. It says what i
 
 | The playing | The thinking |
 | --- | --- |
-| Fast, with enemies, three hearts and a chase | While a question is open, the world moves only when the learner moves. Standing still stops everything: enemies, the race, the giant |
+| Fast, with enemies, three hearts and a chase | While a question or a mission is open, the world moves only when the learner moves. Standing still stops everything: enemies, the race, the giant |
 | Points for blobs, gems and the star | A wrong answer costs no heart and no point, and a fast answer gains none |
 | A race with a robot, and a record of one's own | The race stops while a question is open. Nobody is told how long an answer took, and it is not measured |
 | Hearts can run out | Then a bubble carries the hero back a little way with full hearts. No level is lost and nothing starts over |
@@ -34,11 +69,11 @@ An answer that is not the one turns out to be a blob in disguise. It says what i
 - **No other children.** The record is compared only with the learner's own, is kept on the device, and is never sent
 - **No streaks, no daily prizes, no chance prizes, nothing to buy, and nobody is called back.** This is the part of games like Fortnite that is left out on purpose. A learner who finds school hard is the one it would hurt most
 - **The screen for a break and the one for an emergency** are in the bar all through the level, and opening a break pauses it
-- **On a calm screen** there is no running. The questions and the story stay, and answers are buttons
+- **On a calm screen** there is no running, and so no missions. The questions and the story stay, and answers are buttons
 
 ## Controls
 
-Arrows or A and D to run, space, up or W to jump, again in the air for a double jump, X, F or Ctrl to throw a star, Escape or P to pause, Enter to go on from a card. The letters go by their place, so a Hebrew keyboard works. On a phone there are four buttons for the thumbs.
+Arrows or A and D to run, space, up or W to jump, again in the air for a double jump, X, F or Ctrl to throw a star, Escape or P to pause, Enter to go on from a card. The keys 1, 2 and 3 choose an answer from wherever the hero stands, and each answer shows its key. The letters go by their place, so a Hebrew keyboard works. On a phone there are four buttons for the thumbs.
 
 ## Where it is
 
@@ -47,7 +82,10 @@ App only, in `lib/quest/`. The server gives it the `sky` sets.
 - `level.dart`: makes a level from a number. The same number always makes the same level
 - `world.dart`: the rules, in fixed steps of a sixtieth of a second, apart from the screen and from the hands
 - `bot.dart`: a player made of code. It tests that every level can be finished, and plays on the card that leads to the game
+- `errand_task.dart`: makes a mission out of any question
+- `kingdom.dart`: the kingdom, and when each thing in it is built
 - `quest_painter.dart`, `quest_screen.dart`, `quest_door.dart`, `quest_book.dart`
+- The drawings of questions: `lib/games/figure_pictures.dart` in the app, `Learning/Figures.cs` on the server
 - The music is made by code in `widgets/sfx.dart`, with no sound files. There is none yet in the app for phones
 
 ## Playing with others, online

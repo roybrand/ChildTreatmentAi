@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../home/landscape.dart';
 import '../home/look.dart';
 import '../sky/gates.dart' show gateColors;
+import '../strings.dart';
+import 'errand_task.dart';
 import 'level.dart';
 import 'world.dart';
 
@@ -79,7 +81,7 @@ class _Words {
 }
 
 class QuestPainter extends CustomPainter {
-  QuestPainter({required this.world, required this.camera, required this.look, required this.friend, this.answers = const [], this.signs = const [], this.calm = false})
+  QuestPainter({required this.world, required this.camera, required this.look, required this.friend, this.answers = const [], this.signs = const [], this.calm = false, this.keys = false, this.task})
       : land = LandscapePainter(look, ValueNotifier(0)),
         super(repaint: world);
 
@@ -95,6 +97,12 @@ class QuestPainter extends CustomPainter {
   /// No shaking and no flashes.
   final bool calm;
 
+  /// Whether each answer shows the key that chooses it.
+  final bool keys;
+
+  /// What is looked for now, for somebody on the way.
+  final ErrandTask? task;
+
   static final _words = _Words();
 
   late Canvas _c;
@@ -102,7 +110,7 @@ class QuestPainter extends CustomPainter {
   late double _t;
 
   @override
-  bool shouldRepaint(QuestPainter old) => old.world != world || old.look != look || old.friend != friend || old.answers != answers || old.calm != calm;
+  bool shouldRepaint(QuestPainter old) => old.world != world || old.look != look || old.friend != friend || old.answers != answers || old.calm != calm || old.keys != keys || old.task != task;
 
   Paint _fill(Color c) => Paint()..color = c;
   Paint _line(Color c, double w) => Paint()
@@ -134,18 +142,23 @@ class QuestPainter extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
     land.air(canvas, size, _t + 8, Offset((camera.x * 0.05) % 2 - 1, 0) * 0.5);
     _hills(size);
+    _rainbow(size);
     if (!calm && world.shake > 0) {
       canvas.translate(math.sin(_t * 90) * world.shake * 9, math.cos(_t * 77) * world.shake * 7);
     }
     _ground(size);
     _ledges();
+    _dark(size);
+    _life(size);
     _things();
+    _givers();
     _stops();
     _rival();
     _chaser();
     _foes();
     _boss();
     _friend();
+    _tokens();
     _hero();
     _shots();
     _crystals();
@@ -179,6 +192,117 @@ class QuestPainter extends CustomPainter {
         _c.translate(px, top(wx) + 4);
         land.plant(_c, _v.tile * (0.22 + 0.16 * scatter(i, 33)) * (1 + row * 0.35), i, row, _t, scatter(i, 32));
         _c.restore();
+      }
+    }
+  }
+
+  // ---- The light that comes back ----
+
+  /// What is still without its light. Only the place is grey: the hero, the answers and whoever is met stay bright.
+  void _dark(Size size) {
+    if (world.light >= 1 && world.spread >= 1) {
+      return;
+    }
+    final box = Offset.zero & size, from = _v.at(world.lightX, world.lightY), r = math.max(1.0, world.spread * World.lightReach * _v.tile);
+    void veil(double light) {
+      if (light >= 1) {
+        return;
+      }
+      // At first most of the colour is gone, and it is evening.
+      _c.drawRect(box, Paint()
+        ..blendMode = BlendMode.saturation
+        ..color = const Color(0xFF808080).withValues(alpha: 0.88 * (1 - light)));
+      _c.drawRect(box, _fill(const Color(0xFF161040).withValues(alpha: 0.34 * (1 - light))));
+    }
+
+    if (world.spread >= 1) {
+      veil(world.light);
+      return;
+    }
+    final circle = Path()..addOval(Rect.fromCircle(center: from, radius: r));
+    _c.save();
+    _c.clipPath(Path.combine(PathOperation.difference, Path()..addRect(box), circle));
+    veil(world.lightWas);
+    _c.restore();
+    _c.save();
+    _c.clipPath(circle);
+    veil(world.light);
+    _c.restore();
+    // The edge of the light as it runs over the land.
+    final fade = 1 - world.spread;
+    _c.drawCircle(from, r, _line(const Color(0xFFFFF3B8).withValues(alpha: 0.3 * fade), _v.tile * 1.1));
+    _c.drawCircle(from, r, _line(Colors.white.withValues(alpha: 0.75 * fade), _v.tile * 0.16));
+  }
+
+  /// How far something has come back at [x]: it begins with light number [from] of all seven.
+  double _back(double x, double from) => (world.lightAt(x) * World.fullLight - from).clamp(0.0, 1.0);
+
+  /// From the fifth light there is a rainbow over the hills.
+  void _rainbow(Size size) {
+    final there = _back(camera.x, 4) * (world.light > world.lightWas ? world.spread : 1);
+    if (there <= 0) {
+      return;
+    }
+    final centre = Offset(size.width * 0.62 - camera.x * _v.tile * 0.03, _v.base + _v.tile * 0.5), r = math.min(size.width * 0.5, _v.base * 0.95);
+    for (var i = 0; i < 6; i++) {
+      _c.drawArc(Rect.fromCircle(center: centre, radius: r - i * _v.tile * 0.16), math.pi, math.pi * there, false,
+          _line(HSLColor.fromAHSL(0.5, i * 52.0, 0.95, 0.66).toColor(), _v.tile * 0.17)..strokeCap = StrokeCap.butt);
+    }
+  }
+
+  static const _petals = [Color(0xFFFF6FA8), Color(0xFFFFC53D), Color(0xFF8FD3FF), Color(0xFFB98CFF), Colors.white];
+
+  /// What comes back with the light: flowers from the second, then butterflies, then birds.
+  void _life(Size size) {
+    if (world.light <= 0) {
+      return;
+    }
+    final ground = world.level.ground;
+    for (var i = math.max(0, _v.left.floor()); i < math.min(ground.length, _v.right.ceil()); i++) {
+      if (ground[i] <= 0) {
+        continue;
+      }
+      for (var k = 0; k < 2; k++) {
+        final pick = scatter(i, 70 + k);
+        final grown = pick < 0.75 ? _back(i.toDouble(), 1 + pick * 3) : 0.0;
+        if (grown > 0) {
+          _in(i + 0.2 + 0.6 * scatter(i, 72 + k), ground[i], () {
+            final high = (0.32 + 0.3 * scatter(i, 74 + k)) * Curves.easeOutBack.transform(grown), sway = math.sin(_t * 2 + i + k) * 0.05;
+            _c.drawLine(Offset.zero, Offset(sway, -high), _line(const Color(0xFF3FA34D), 0.06));
+            final main = _petals[(pick * 97).floor() % _petals.length];
+            for (var p = 0; p < 5; p++) {
+              _c.drawCircle(Offset(sway, -high) + Offset.fromDirection(p * math.pi * 2 / 5, 0.1 * grown), 0.085 * grown, _fill(main));
+            }
+            _c.drawCircle(Offset(sway, -high), 0.065 * grown, _fill(main == _petals[1] ? const Color(0xFFB5651D) : const Color(0xFFFFD84D)));
+          });
+        }
+      }
+      if (i % 5 == 2) {
+        final there = _back(i.toDouble(), 2);
+        if (there > 0) {
+          final x = i + math.sin(_t * 0.7 + i) * 1.8, y = ground[i] + 1.5 + 0.8 * math.sin(_t * 1.3 + i * 2) + 2 * (1 - there);
+          _in(x, y, () {
+            final flap = 0.35 + 0.65 * math.sin(_t * 11 + i).abs(), main = _petals[i % 4].withValues(alpha: there);
+            for (final side in const [-1.0, 1.0]) {
+              _c.drawOval(Rect.fromCenter(center: Offset(side * 0.13 * flap, -0.06), width: 0.24 * flap, height: 0.26), _fill(main));
+              _c.drawOval(Rect.fromCenter(center: Offset(side * 0.1 * flap, 0.1), width: 0.17 * flap, height: 0.18), _fill(Color.lerp(main, Colors.white, 0.3)!));
+            }
+            _c.drawLine(const Offset(0, -0.12), const Offset(0, 0.14), _line(const Color(0xFF3B2450).withValues(alpha: there), 0.05));
+          });
+        }
+      }
+    }
+    final birds = _back(camera.x, 3);
+    if (birds > 0) {
+      for (var i = 0; i < 5; i++) {
+        final p = Offset(((_t * 42 + i * 46 - camera.x * 9) % (size.width + 200)) - 100, size.height * 0.24 + (i - 2).abs() * 15 + math.sin(_t * 1.5 + i) * 5);
+        final flap = math.sin(_t * 8 + i) * 6;
+        _c.drawPath(
+            Path()
+              ..moveTo(p.dx - 12, p.dy - flap)
+              ..quadraticBezierTo(p.dx - 5, p.dy - 5, p.dx, p.dy)
+              ..quadraticBezierTo(p.dx + 5, p.dy - 5, p.dx + 12, p.dy - flap),
+            _line(Colors.white.withValues(alpha: 0.9 * birds), 3));
       }
     }
   }
@@ -569,6 +693,150 @@ class QuestPainter extends CustomPainter {
     }
   }
 
+  // ---- Those who need help ----
+
+  /// Everyone on the way has the friend of another place, without a mask and a cape.
+  late final _looks = [
+    for (final k in const [LookKind.sea, LookKind.candy, LookKind.meadow, LookKind.snow])
+      if (k != friend.kind) Look.of(k),
+  ];
+
+  void _givers() {
+    for (final e in world.level.errands) {
+      final there = e.giver > _v.left - 4 && e.giver < _v.right + 4;
+      if (there) {
+        final hop = e.done && e.glad < 1 ? (math.sin(e.glad * math.pi * 8)).abs() * 0.5 : 0.0;
+        _giver(e.index, e.giver, e.y + hop, world.hero.x < e.giver);
+        if ((world.hero.x - e.giver).abs() < 10) {
+          _bubble(
+            e.done
+                ? Strings.errandThanks
+                : switch (e.kind) {
+                    ErrandKind.thieves => Strings.errandThieves(e.index),
+                    ErrandKind.chests => Strings.errandChests(e.index),
+                    ErrandKind.pieces => task?.sentence ?? false ? Strings.errandSentence : Strings.errandScroll,
+                  },
+            e.giver,
+            e.y + 1.7,
+          );
+        }
+      }
+    }
+    // Whoever was helped comes to the last place, and jumps for joy.
+    if (world.inArena) {
+      final a = world.level.stops.last;
+      for (final (i, e) in world.level.errands.where((e) => e.done).indexed) {
+        _giver(e.index, a.wall - 0.7 + i * 0.95, a.y + math.sin(_t * 6 + i * 2).abs() * 0.35, true);
+      }
+    }
+  }
+
+  void _giver(int i, double x, double y, bool left) => _in(x, y, () {
+        _c.drawOval(Rect.fromCenter(center: const Offset(0, 0.03), width: 0.8, height: 0.14), _fill(const Color(0x33000000)));
+        _c.scale(left ? -1 : 1, 1);
+        paintQuestHero(_c, _looks[i % _looks.length], _t + i * 1.3, plain: true);
+      });
+
+  void _bubble(String text, double x, double y) {
+    final words = _words.of(text, math.max(12, _v.tile * 0.36), const Color(0xFF2A1E5C), wide: _v.tile * 3.7);
+    final pad = _v.tile * 0.2, tip = _v.at(x, y);
+    // It stays whole at the edge of the screen for as long as the one who speaks is seen.
+    final wide = words.width + pad * 2;
+    final left = tip.dx < pad * 2 ? tip.dx - pad * 2 : math.max(6.0, tip.dx - wide / 2);
+    final box = Rect.fromLTWH(left, tip.dy - words.height - pad * 1.5 - _v.tile * 0.2, wide, words.height + pad * 1.5);
+    final shape = Path()
+      ..addRRect(RRect.fromRectAndRadius(box, Radius.circular(_v.tile * 0.25)))
+      ..addPolygon([Offset(tip.dx - pad, box.bottom - 1), Offset(tip.dx + pad, box.bottom - 1), tip], true);
+    _c.drawPath(shape.shift(Offset(0, _v.tile * 0.06)), _fill(const Color(0x33000000)));
+    _c.drawPath(shape, _fill(Colors.white));
+    words.paint(_c, Offset(box.left + pad, box.top + pad * 0.75));
+  }
+
+  /// Words as big as their room lets them be.
+  void _fit(String text, Offset at, double room, double tall, Color color, {bool outline = false}) {
+    var size = _v.tile * (text.length <= 5 ? 0.58 : text.length <= 9 ? 0.44 : 0.36);
+    var words = _words.of(text, size, color, wide: room, outline: outline);
+    while ((words.height > tall || words.maxIntrinsicWidth > room && !text.contains(' ')) && size > 9) {
+      size -= 1.5;
+      words = _words.of(text, size, color, wide: room, outline: outline);
+    }
+    words.paint(_c, at - Offset(words.width / 2, words.height / 2));
+  }
+
+  void _tokens() {
+    final e = world.errand, texts = task?.texts;
+    if (e == null || texts == null) {
+      return;
+    }
+    final many = world.tokens.length;
+    for (final k in world.tokens) {
+      final text = texts.elementAtOrNull(k.index);
+      if (k.gone || text == null) {
+        continue;
+      }
+      final scale = Curves.easeOutBack.transform(k.born);
+      final color = gateColors[k.index % gateColors.length];
+      final dark = Color.lerp(color, Colors.black, 0.45)!;
+      switch (e.kind) {
+        case ErrandKind.thieves:
+          final step = math.sin(k.t * 11) * 0.06;
+          _in(k.x, k.y, scale: scale, () {
+            _c.drawOval(Rect.fromCenter(center: const Offset(0, 0.03), width: 1, height: 0.16), _fill(const Color(0x44000000)));
+            // The sign it carries over its head.
+            _c.drawRect(const Rect.fromLTWH(-0.05, -1.5, 0.1, 0.9), _fill(const Color(0xFF6B4A33)));
+            final sign = RRect.fromRectAndRadius(const Rect.fromLTWH(-1.45, -2.5, 2.9, 1.1), const Radius.circular(0.2));
+            _c.drawRRect(sign.shift(const Offset(0, 0.08)), _fill(dark));
+            _c.drawRRect(sign, _fill(Colors.white));
+            _c.drawRRect(sign.deflate(0.04), _line(color, 0.09));
+            final body = Rect.fromLTRB(-0.5 - step, -0.82 + step, 0.5 + step, 0);
+            _c.drawRRect(
+              RRect.fromRectAndCorners(body, topLeft: const Radius.circular(0.45), topRight: const Radius.circular(0.45), bottomLeft: const Radius.circular(0.16), bottomRight: const Radius.circular(0.16)),
+              Paint()..shader = RadialGradient(center: const Alignment(-0.4, -0.6), colors: [Color.lerp(color, Colors.white, 0.5)!, color, dark], stops: const [0, 0.6, 1]).createShader(body),
+            );
+            // A thief has a band over its eyes, and a smile.
+            _c.drawRect(const Rect.fromLTRB(-0.47, -0.64, 0.47, -0.36), _fill(const Color(0xFF221A38)));
+            _eyes(0.17, -0.5, 0.11, k.dir, cross: false);
+            _c.drawArc(const Rect.fromLTRB(-0.15, -0.36, 0.15, -0.14), 0.2, math.pi - 0.4, false, _line(const Color(0xFF221A38), 0.05));
+          });
+          if (k.born > 0.7) {
+            _fit(text, _v.at(k.x, k.y + 1.95), _v.tile * 2.6, _v.tile * 0.95, const Color(0xFF2A1E5C));
+          }
+        case ErrandKind.chests:
+          final y = k.y + k.bump * 0.3;
+          _in(k.x, y, scale: scale, () {
+            final box = RRect.fromRectAndRadius(const Rect.fromLTWH(-1.45, -Token.high, 2.9, Token.high), const Radius.circular(0.18));
+            _c.drawRRect(box.shift(const Offset(0, 0.1)), _fill(const Color(0xFF4A2C17)));
+            _c.drawRRect(box, Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFC98447), Color(0xFF8D5429)]).createShader(box.outerRect));
+            final lid = RRect.fromRectAndCorners(const Rect.fromLTWH(-1.52, -Token.high - 0.42, 3.04, 0.5), topLeft: const Radius.circular(0.36), topRight: const Radius.circular(0.36));
+            _c.drawRRect(lid, _fill(const Color(0xFFDB9A58)));
+            for (final x in const [-1.1, 1.1]) {
+              _c.drawRect(Rect.fromCenter(center: Offset(x, -Token.high / 2 - 0.2), width: 0.16, height: Token.high + 0.42), _fill(color));
+            }
+            _c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-0.16, -Token.high - 0.2, 0.32, 0.34), const Radius.circular(0.08)), _fill(const Color(0xFFFFD34E)));
+          });
+          if (k.born > 0.7) {
+            _fit(text, _v.at(k.x, y + Token.high * 0.42), _v.tile * 1.95, _v.tile * 0.8, Colors.white, outline: true);
+          }
+        case ErrandKind.pieces:
+          final y = k.y + math.sin(_t * 1.8 + k.index) * 0.06 + k.bump * 0.2;
+          final wide = many > 4 ? math.min(3.1, Errand.field / many * 2 - 0.3) : 2.5;
+          final lit = task?.lit == k.index;
+          _in(k.x, y, scale: scale, () {
+            final box = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: wide, height: Token.high), const Radius.circular(0.16));
+            if (lit) {
+              _c.drawRRect(box.inflate(0.2), _fill(const Color(0xFFFFE066).withValues(alpha: 0.5 + 0.3 * math.sin(_t * 6))));
+            }
+            _c.drawRRect(box.shift(const Offset(0, 0.09)), _fill(const Color(0xFFB48A4E)));
+            _c.drawRRect(box, _fill(const Color(0xFFFFF0CC)));
+            _c.drawRRect(box.deflate(0.04), _line(lit ? const Color(0xFFFF9F1C) : const Color(0xFFDDB877), 0.07));
+          });
+          if (k.born > 0.7) {
+            _fit(text, _v.at(k.x, y), _v.tile * (wide - 0.25), _v.tile * 0.85, const Color(0xFF4A2C17));
+          }
+      }
+    }
+  }
+
   void _crystals() {
     final many = world.crystals.length;
     if (many == 0 || world.asking == null) {
@@ -602,6 +870,19 @@ class QuestPainter extends CustomPainter {
           words = _words.of(text, size, Colors.white, wide: room, outline: true);
         }
         words.paint(_c, _v.at(x, y) - Offset(words.width / 2, words.height / 2));
+        if (keys) {
+          // Drawn as a key of the keyboard, so it is not taken for a part of the answer.
+          const side = 0.56;
+          final low = y - Crystal.high / 2 - 0.12;
+          _in(x, low, () {
+            final cap = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: side, height: side), const Radius.circular(0.13));
+            _c.drawRRect(cap.shift(const Offset(0, 0.08)), _fill(const Color(0xFF8A8FB5)));
+            _c.drawRRect(cap, _fill(Colors.white));
+            _c.drawRRect(cap, _line(const Color(0xFF2A1E5C), 0.05));
+          });
+          final digit = _words.of('${c.index + 1}', _v.tile * 0.36, const Color(0xFF2A1E5C), wide: _v.tile);
+          digit.paint(_c, _v.at(x, low) - Offset(digit.width / 2, digit.height / 2));
+        }
       }
     }
   }
@@ -630,9 +911,36 @@ class QuestPainter extends CustomPainter {
   }
 }
 
+/// The light that came back, as a sun: each light is one of its rays.
+class SunPainter extends CustomPainter {
+  const SunPainter(this.lights);
+
+  final int lights;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero), r = size.shortestSide / 2;
+    final on = lights / World.fullLight;
+    for (var i = 0; i < World.fullLight; i++) {
+      final way = Offset.fromDirection(-math.pi / 2 + i * math.pi * 2 / World.fullLight);
+      canvas.drawLine(
+          c + way * r * 0.66,
+          c + way * r * 0.95,
+          Paint()
+            ..color = i < lights ? const Color(0xFFFFD23C) : const Color(0x66FFFFFF)
+            ..strokeWidth = r * 0.24
+            ..strokeCap = StrokeCap.round);
+    }
+    canvas.drawCircle(c, r * 0.46, Paint()..color = Color.lerp(const Color(0xFF8A84A8), const Color(0xFFFFC21A), on)!);
+  }
+
+  @override
+  bool shouldRepaint(SunPainter old) => old.lights != lights;
+}
+
 /// The learner's friend from the side, on the run. It looks to the right, stands on the middle of the canvas, and is
 /// a little more than 1 tall.
-void paintQuestHero(Canvas canvas, Look look, double t, {double run = 0, bool moving = false, bool air = false, double vy = 0, double squash = 0, double spin = 1, bool shooting = false, bool mega = false}) {
+void paintQuestHero(Canvas canvas, Look look, double t, {double run = 0, bool moving = false, bool air = false, double vy = 0, double squash = 0, double spin = 1, bool shooting = false, bool mega = false, bool plain = false}) {
   Paint fill(Color c) => Paint()..color = c;
   final fur = mega ? Color.lerp(look.fur, const Color(0xFFFFE066), 0.45)! : look.fur;
   final dark = Color.lerp(fur, const Color(0xFF3B2450), 0.3)!;
@@ -646,7 +954,8 @@ void paintQuestHero(Canvas canvas, Look look, double t, {double run = 0, bool mo
   // The cape is behind it, and the faster, the flatter.
   final blow = moving ? 0.55 : air ? 0.4 : 0.08;
   final wave = [for (var i = 0; i < 3; i++) math.sin(t * 12 + i * 1.7) * 0.05];
-  canvas.drawPath(
+  if (!plain) {
+    canvas.drawPath(
     Path()
       ..moveTo(-0.06, -0.72)
       ..quadraticBezierTo(-0.5 - blow * 0.4, -0.74 + wave[0], -0.46 - blow, -0.3 + wave[1] - vy * 0.012)
@@ -654,6 +963,7 @@ void paintQuestHero(Canvas canvas, Look look, double t, {double run = 0, bool mo
       ..close(),
     Paint()..shader = LinearGradient(colors: [Color.lerp(look.seed, Colors.black, 0.25)!, Color.lerp(look.seed, Colors.white, 0.15)!]).createShader(const Rect.fromLTWH(-1, -0.8, 1, 0.7)),
   );
+  }
   // Feet.
   for (final (i, way) in const [0.0, math.pi].indexed) {
     final p = air ? Offset(i == 0 ? 0.2 : -0.16, -0.1 - (i == 0 ? 0.1 : 0)) : moving ? Offset(math.cos(run + way) * 0.26, -0.07 - math.max(0, math.sin(run + way)) * 0.2) : Offset(i == 0 ? 0.16 : -0.14, -0.06);
@@ -678,7 +988,9 @@ void paintQuestHero(Canvas canvas, Look look, double t, {double run = 0, bool mo
   );
   canvas.drawOval(const Rect.fromLTRB(-0.06, -0.5, 0.36, -0.12), fill(Color.lerp(fur, Colors.white, 0.6)!));
   // The mask of a hero, and two bright eyes in it.
+  if (!plain) {
   canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTRB(-0.16, -0.84, 0.43, -0.53), const Radius.circular(0.15)), fill(look.seed));
+  }
   final blink = (t * 0.37) % 1 > 0.96 ? 0.15 : 1.0;
   for (final x in const [0.05, 0.29]) {
     canvas.drawOval(Rect.fromCenter(center: Offset(x, -0.69), width: 0.17, height: 0.2 * blink), fill(Colors.white));
@@ -697,6 +1009,47 @@ void paintQuestHero(Canvas canvas, Look look, double t, {double run = 0, bool mo
   canvas.drawCircle(hand, 0.13, fill(dark));
   canvas.drawCircle(hand, 0.07, fill(const Color(0xFFFFE066)));
   canvas.restore();
+}
+
+/// What those on the way give: planks, a key, and a fire. It is only an outline until it is won.
+class GiftPainter extends CustomPainter {
+  const GiftPainter(this.index, this.on);
+
+  final int index;
+  final bool on;
+
+  @override
+  bool shouldRepaint(GiftPainter old) => old.index != index || old.on != on;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width, size.height);
+    final shape = switch (index) {
+      0 => Path()
+        ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(0.08, 0.16, 0.84, 0.18), const Radius.circular(0.05)))
+        ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(0.08, 0.42, 0.84, 0.18), const Radius.circular(0.05)))
+        ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(0.08, 0.68, 0.84, 0.18), const Radius.circular(0.05))),
+      1 => Path()
+        ..fillType = PathFillType.evenOdd
+        ..addOval(const Rect.fromLTWH(0.06, 0.28, 0.42, 0.42))
+        ..addOval(const Rect.fromLTWH(0.18, 0.4, 0.18, 0.18))
+        ..addPolygon(const [Offset(0.47, 0.43), Offset(0.94, 0.43), Offset(0.94, 0.72), Offset(0.84, 0.72), Offset(0.84, 0.56), Offset(0.74, 0.56), Offset(0.74, 0.68), Offset(0.64, 0.68), Offset(0.64, 0.56), Offset(0.47, 0.56)], true),
+      _ => Path()
+        ..moveTo(0.5, 0.06)
+        ..quadraticBezierTo(0.9, 0.42, 0.82, 0.68)
+        ..quadraticBezierTo(0.74, 0.94, 0.5, 0.94)
+        ..quadraticBezierTo(0.24, 0.94, 0.18, 0.68)
+        ..quadraticBezierTo(0.16, 0.48, 0.34, 0.36)
+        ..quadraticBezierTo(0.4, 0.5, 0.46, 0.46)
+        ..quadraticBezierTo(0.54, 0.3, 0.5, 0.06)
+        ..close(),
+    };
+    if (on) {
+      canvas.drawPath(shape, Paint()..color = const [Color(0xFFE0A064), Color(0xFFFFD34E), Color(0xFFFF7A3D)][index]);
+    } else {
+      canvas.drawPath(shape, Paint()..color = const Color(0x40FFFFFF));
+    }
+  }
 }
 
 /// The one who runs the same way: a quick little machine on a wheel.

@@ -702,7 +702,7 @@ class _NailStudioScreenState extends State<NailStudioScreen> with SingleTickerPr
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: math.max(130, MediaQuery.sizeOf(context).height * 0.28)),
+        constraints: BoxConstraints(maxHeight: math.max(130, MediaQuery.sizeOf(context).height * (_play.round?.picture == null ? 0.28 : 0.32))),
         child: PlayBanner(
           play: _play,
           tint: const Color(0xD9341046),
