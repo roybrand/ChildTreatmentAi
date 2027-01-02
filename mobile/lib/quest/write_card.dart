@@ -7,25 +7,58 @@ import '../api/models.dart';
 import '../strings.dart';
 import '../games/play_learning.dart';
 import '../home/look.dart';
+import 'world.dart';
 
-/// A fraction while it is written: some parts over how many there are. The digits come from the keyboard or from the
+/// An answer while it is written: one number, or a fraction, some parts over how many there are. The digits come from the keyboard or from the
 /// keys on the card, and both go through here.
 class Written {
+  Written({this.fraction = false, this.places = 0, this.most});
+
+  /// What is written where this is made. Only a cannon has an end that nothing goes past.
+  Written.of(Work work) : this(fraction: work is Parts, places: work.places, most: work.kind == WorkKind.cannon ? work.most : null);
+
+  final bool fraction;
+
+  /// How many digits may come after the point.
+  final int places;
+  bool get point => places > 0;
+
+  final int? most;
+  bool get over => most != null && number > most!;
+
   String top = '', bottom = '';
 
   /// Whether the next digit goes under the line.
   bool low = false;
 
-  static const longest = 2;
+  /// The longest number, in a fraction or before a point, and alone.
+  static const longest = 2, longest1 = 4;
 
-  bool get whole => top.isNotEmpty && bottom.isNotEmpty;
+  /// It can be sent.
+  bool get whole => fraction ? top.isNotEmpty && bottom.isNotEmpty : number > 0 && !over;
+
+  /// The number, when it is not a fraction.
+  double get number => double.tryParse(top) ?? 0;
   int get some => int.tryParse(top) ?? 0;
   int get of => int.tryParse(bottom) ?? 0;
   String get _now => low ? bottom : top;
   set _now(String to) => low ? bottom = to : top = to;
 
-  /// No number here starts with a zero.
-  bool takes(int digit) => _now.length < longest && (digit > 0 || _now.isNotEmpty);
+  /// No number here starts with a zero, unless a point comes after it.
+  bool takes(int digit) {
+    final at = _now.indexOf('.');
+    return at >= 0
+        ? _now.length - at - 1 < places
+        : _now != '0' && _now.length < (fraction || point ? longest : longest1) && (digit > 0 || _now.isNotEmpty || point);
+  }
+
+  bool get takesDot => point && !top.contains('.');
+
+  void dot() {
+    if (takesDot) {
+      top = '${top.isEmpty ? '0' : top}.';
+    }
+  }
 
   void digit(int d) {
     if (takes(d)) {
@@ -65,14 +98,18 @@ final _digits = <Set<KeyboardKey>>[
 bool isLine(KeyEvent event) =>
     event.character == '/' || event.logicalKey == LogicalKeyboardKey.slash || event.logicalKey == LogicalKeyboardKey.numpadDivide || event.physicalKey == PhysicalKeyboardKey.slash;
 
-/// Where the fraction is written. Beside it a small tank is cut and filled by what is written so far.
+/// The decimal point. On a Hebrew keyboard it is where the line of a fraction is on an English one.
+bool isPoint(KeyEvent event) =>
+    event.character == '.' || event.character == ',' || event.logicalKey == LogicalKeyboardKey.numpadDecimal || event.physicalKey == PhysicalKeyboardKey.period || event.physicalKey == PhysicalKeyboardKey.slash;
+
+/// Where the answer is written. Beside it a small drawing of what is made follows what is written so far.
 class WriteCard extends StatelessWidget {
-  const WriteCard({super.key, required this.round, required this.among, required this.written, this.hint, required this.onChange, required this.onSend, required this.onClose, required this.onExplain});
+  const WriteCard({super.key, required this.round, required this.work, required this.written, this.hint, required this.onChange, required this.onSend, required this.onClose, required this.onExplain});
 
   final PlayRound round;
 
-  /// What the question compares, when it is written only in its answers.
-  final List<String> among;
+  /// What is made of it.
+  final Work work;
   final Written written;
   final String? hint;
 
@@ -102,7 +139,7 @@ class WriteCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           onTap: () => change(() => written.low = under),
           child: Container(
-            width: 92,
+            width: written.fraction ? 92 : 132,
             height: 56,
             alignment: Alignment.center,
             decoration: BoxDecoration(
@@ -124,7 +161,7 @@ class WriteCard extends StatelessWidget {
           ),
         );
 
-    final fraction = Row(
+    final fraction = !written.fraction ? _number(place, page) : Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [says(Strings.writeTop, false), const SizedBox(height: 16), says(Strings.writeBottom, true)])),
@@ -160,7 +197,11 @@ class WriteCard extends StatelessWidget {
         );
     Widget number(int d) => button('$d', Text('$d', textScaler: TextScaler.noScaling, style: play(24)), written.takes(d) ? () => change(() => written.digit(d)) : null);
     final erase = button('erase', const Icon(Icons.backspace_outlined), written.top.isEmpty && written.bottom.isEmpty ? null : () => change(written.erase), says: Strings.writeErase);
-    final line = button('line', Text('/', textScaler: TextScaler.noScaling, style: play(24)), written.low ? null : () => change(() => written.low = true), says: Strings.writeNowBottom);
+    final line = written.point
+        ? button('dot', Text('.', textScaler: TextScaler.noScaling, style: play(24)), written.takesDot ? () => change(written.dot) : null, says: Strings.writePoint)
+        : !written.fraction
+            ? SizedBox(width: wide + 6, height: 54)
+            : button('line', Text('/', textScaler: TextScaler.noScaling, style: play(24)), written.low ? null : () => change(() => written.low = true), says: Strings.writeNowBottom);
     final keys = low
         ? [for (final d in const [1, 2, 3]) number(d), erase, for (final d in const [4, 5, 6]) number(d), line, for (final d in const [7, 8, 9, 0]) number(d)]
         : [for (final d in const [1, 2, 3, 4, 5]) number(d), erase, for (final d in const [6, 7, 8, 9, 0]) number(d), line];
@@ -184,7 +225,7 @@ class WriteCard extends StatelessWidget {
                 children: [
                   Text(round.text, textAlign: TextAlign.center, style: (low ? page.textTheme.bodyMedium : page.textTheme.titleMedium)?.copyWith(height: 1.3)),
                   if (round.math case final line?) PlayLine(line, size: low ? 20 : 24),
-                  if (among case [final a, ...final rest]) PlayLine([a, ...rest].join('   ?   '), size: low ? 20 : 24),
+                  if (work.among case [final a, ...final rest]) PlayLine([a, ...rest].join('   ?   '), size: low ? 20 : 24),
                   if (hint case final hint?) Padding(padding: const EdgeInsets.only(top: 4), child: Text('💡 $hint', textAlign: TextAlign.center, style: page.textTheme.bodyMedium?.copyWith(height: 1.3))),
                   const SizedBox(height: 10),
                   if (low)
@@ -211,10 +252,10 @@ class WriteCard extends StatelessWidget {
                   key: const ValueKey('write-send'),
                   onPressed: written.whole
                       ? onSend
-                      : written.top.isEmpty && written.bottom.isEmpty
+                      : !written.fraction || written.top.isEmpty && written.bottom.isEmpty
                           ? null
                           : () => change(() => written.low = written.bottom.isEmpty),
-                  child: Text(written.whole || written.top.isEmpty && written.bottom.isEmpty ? Strings.writeSend : written.bottom.isEmpty ? Strings.writeNowBottom : Strings.writeNowTop),
+                  child: Text(written.whole || !written.fraction || written.top.isEmpty && written.bottom.isEmpty ? Strings.writeSend : written.bottom.isEmpty ? Strings.writeNowBottom : Strings.writeNowTop),
                 ),
                 FilledButton.tonalIcon(key: const ValueKey('write-how'), onPressed: onExplain, icon: const Icon(Icons.lightbulb_outline), label: Text(size.width < 400 ? Strings.writeHelp : Strings.shopHow)),
                 IconButton(key: const ValueKey('write-close'), tooltip: Strings.writeClose, onPressed: onClose, icon: const Icon(Icons.close)),
@@ -225,6 +266,78 @@ class WriteCard extends StatelessWidget {
       ),
     );
   }
+
+  /// One number, and what is made of it: a line that is as long, an angle that is as open, or a tank that is as full.
+  Widget _number(Widget Function(String, String, String, bool) place, ThemeData page) {
+    final words = switch (work.kind) {
+      WorkKind.bridge => Strings.writeBridge,
+      WorkKind.cannon => Strings.writeCannon,
+      WorkKind.tank => Strings.writeTank,
+      WorkKind.sling => Strings.writeSling,
+    };
+    final note = written.point ? Strings.writePlaces(written.places) : written.over ? Strings.writeMost(written.most!) : null;
+    final level = math.min(1.0, written.number * math.pow(10, work.places) / work.most);
+    final tank = work.kind == WorkKind.tank;
+    Widget drawing(Size size) => ExcludeSemantics(child: CustomPaint(key: const ValueKey('write-drawing'), size: size, painter: _Small(work.kind, level)));
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(words, textAlign: TextAlign.center, style: page.textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Directionality(textDirection: TextDirection.ltr, child: place(written.top, 'number', words, false)),
+              if (note != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(note, textAlign: TextAlign.center, style: page.textTheme.bodyMedium)),
+              if (!tank) ...[
+                const SizedBox(height: 8),
+                drawing(work.kind == WorkKind.cannon ? const Size(128, 68) : const Size(200, 18)),
+                // The two ends of it.
+                if (work.kind != WorkKind.cannon) SizedBox(width: 200, child: Row(textDirection: TextDirection.ltr, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [const Text('0'), Text('${work.most}')])),
+              ],
+            ],
+          ),
+        ),
+        if (tank) ...[const SizedBox(width: 16), drawing(const Size(64, 120))],
+      ],
+    );
+  }
+}
+
+/// What is made, small, from nothing to all of it.
+class _Small extends CustomPainter {
+  const _Small(this.kind, this.level);
+
+  final WorkKind kind;
+  final double level;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final dark = Paint()..color = const Color(0xFF1C1147), lit = Paint()..color = const Color(0xFFFFB640);
+    final edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..color = const Color(0xFF6A55B8);
+    if (kind == WorkKind.cannon) {
+      // From the right, as on the road.
+      final box = Rect.fromCircle(center: Offset(size.width / 2, size.height - 3), radius: size.width / 2 - 2);
+      canvas.drawArc(box, math.pi, math.pi, true, dark);
+      canvas.drawArc(box, 0, -math.pi * level, true, lit);
+      canvas.drawArc(box, math.pi, math.pi, true, edge);
+      return;
+    }
+    final all = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(8));
+    canvas.drawRRect(all, dark);
+    canvas.save();
+    canvas.clipRRect(all);
+    canvas.drawRect(kind == WorkKind.tank ? Rect.fromLTRB(0, size.height * (1 - level), size.width, size.height) : Rect.fromLTWH(0, 0, size.width * level, size.height), lit);
+    canvas.restore();
+    canvas.drawRRect(all, edge);
+  }
+
+  @override
+  bool shouldRepaint(_Small old) => old.kind != kind || old.level != level;
 }
 
 /// The tank of the gate, small: cut by the number under the line, and filled by the one over it.

@@ -13,6 +13,7 @@ import 'package:child_treatment/quest/level.dart';
 import 'package:child_treatment/quest/quest_door.dart';
 import 'package:child_treatment/quest/quest_screen.dart';
 import 'package:child_treatment/quest/world.dart';
+import 'package:child_treatment/quest/write_card.dart';
 import 'package:child_treatment/sky/missions_screen.dart';
 import 'package:child_treatment/strings.dart';
 import 'package:child_treatment/widgets/crisis_button.dart';
@@ -149,6 +150,13 @@ void main() {
     for (var i = 0; i < seconds * 60; i++) {
       await tester.pump(const Duration(microseconds: 16667));
     }
+  }
+
+  /// A star is sent to a block.
+  Future<void> hit(WidgetTester tester, int block) async {
+    final w = game(tester);
+    w.fire(to: w.crystals[block]);
+    await run(tester, 0.7);
   }
 
   /// Puts the hero at the first place where something is asked.
@@ -321,17 +329,17 @@ void main() {
     }
 
     // 5 + 5 + 1 is one of the answers that are known to be met, and its own words come.
-    await press(LogicalKeyboardKey.digit3);
-    await press(LogicalKeyboardKey.digit3);
-    await press(LogicalKeyboardKey.digit2);
+    await hit(tester, 2);
+    await hit(tester, 2);
+    await hit(tester, 1);
     expect(w.work!.length, 11);
-    expect(find.text(Strings.bridgeHowKeys(4)), findsOneWidget);
+    expect(find.text(Strings.bridgeHow), findsOneWidget);
     await press(LogicalKeyboardKey.enter);
     await run(tester, 3.5);
     expect(tester.widget<Text>(key('quest-hint')).data, '💡 ${Strings.bridgeShort} זה 10 ועוד 1.');
     expect(w.level.stops.first.open, isFalse);
-    await press(LogicalKeyboardKey.digit2);
-    await press(LogicalKeyboardKey.digit4);
+    await hit(tester, 1);
+    await hit(tester, 3);
     await run(tester, 3);
     expect(w.level.stops.first.open, isTrue);
     expect(key('quest-told'), findsOneWidget);
@@ -408,8 +416,7 @@ void main() {
     await tester.tap(key('quest-go'));
     await run(tester, 0.2);
     await atFirst(tester);
-    await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
-    await run(tester, 0.7);
+    await hit(tester, 2);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await run(tester, 4);
     // The only step there is holds the answer, so it points to the explanation.
@@ -448,12 +455,12 @@ void main() {
     }
 
     // 10 + 1 + 1 + 1: too far, by one of the answers that are known to be met.
-    for (final k in [LogicalKeyboardKey.digit3, LogicalKeyboardKey.digit2, LogicalKeyboardKey.digit2, LogicalKeyboardKey.digit2, LogicalKeyboardKey.digit5]) {
-      await press(k);
+    for (final block in const [2, 1, 1, 1, 4]) {
+      await hit(tester, block);
     }
     await run(tester, 3.5);
     expect(tester.widget<Text>(key('quest-hint')).data, '💡 ${Strings.cannonHigh} זה 10 ועוד 3.');
-    await press(LogicalKeyboardKey.digit1);
+    await hit(tester, 0);
     await press(LogicalKeyboardKey.enter);
     await run(tester, 2.5);
     expect(w.level.stops.first.open, isTrue);
@@ -544,6 +551,84 @@ void main() {
     expect(w.level.stops.first.open, isTrue);
     expect(recorded, [false]);
     expect(tester.takeException(), isNull);
+  });
+
+  for (final (size, text, turned) in const [(Size(1280, 720), 1.0, false), (Size(320, 568), 1.0, false), (Size(360, 740), 2.0, true), (Size(740, 360), 1.3, true), (Size(740, 360), 1.3, false)]) {
+    testWidgets('a ${turned ? 'angle' : 'length'} is written, by touch and by keyboard, $size with text $text', (tester) async {
+      Scene.animate = true;
+      build = !turned;
+      angle = turned;
+      await open(tester, quest(client()), size: size, text: text);
+      await tester.tap(key('quest-go'));
+      await run(tester, 0.2);
+      await atFirst(tester);
+      final w = game(tester);
+      Future<void> press(String name) async {
+        await tester.ensureVisible(key(name));
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tap(key(name));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      expect(key('quest-how').hitTestable(), findsOneWidget);
+      await tester.tap(key('quest-write-button').hitTestable());
+      await run(tester, 0.6);
+      // 11 is one of the answers that are known to be met.
+      await press('write-1');
+      await press('write-1');
+      await press('write-send');
+      expect((w.work!.length, w.work!.sent), (11, true));
+      await run(tester, 3.6);
+      expect(tester.widget<Text>(key('quest-hint')).data, '💡 ${turned ? Strings.cannonLow : Strings.bridgeShort} זה 10 ועוד 1.');
+      // Far too much: a bridge is seen to be too long, and a cannon says how far it turns.
+      for (final k in const [LogicalKeyboardKey.digit9, LogicalKeyboardKey.digit0, LogicalKeyboardKey.digit0, LogicalKeyboardKey.enter]) {
+        await tester.sendKeyEvent(k);
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      if (turned) {
+        expect(find.text(Strings.writeMost(180)), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      } else {
+        await run(tester, 3.6);
+        expect((w.work!.sent, w.work!.empty), (false, true));
+      }
+      await run(tester, 0.2);
+      for (final k in const [LogicalKeyboardKey.numpad1, LogicalKeyboardKey.numpad2, LogicalKeyboardKey.numpadEnter]) {
+        await tester.sendKeyEvent(k);
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await run(tester, 3);
+      expect(w.level.stops.first.open, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  test('a number is written with a point only where one is asked, and becomes the same blocks', () {
+    final whole = Written();
+    for (final d in const [0, 1, 5, 0]) {
+      whole.digit(d);
+    }
+    whole.dot();
+    expect((whole.top, whole.whole), ('150', true));
+    final tank = Work(const [1, 10], 33, 100, kind: WorkKind.tank, places: 2), point = Written.of(tank);
+    point.digit(0);
+    point.digit(3);
+    expect((point.top, point.whole), ('0', false));
+    point.dot();
+    for (final d in const [3, 3, 3]) {
+      point.digit(d);
+    }
+    expect(point.top, '0.33');
+    tank.measure(point.number);
+    expect((tank.length, tank.label, tank.fits), (33, '0.33', true));
+    tank.measure(0.3);
+    expect((tank.label, tank.short), ('0.3', true));
+    tank.measure(12.5);
+    expect((tank.value, tank.level, tank.short), (12.5, 1.0, false));
+    for (final n in const [1, 9, 10, 57, 354, 900, 1600]) {
+      final bridge = Work(const [1, 10, 100], 354, 500)..measure(n.toDouble());
+      expect(bridge.length, n);
+    }
   });
 
   test('any equal fraction that is written fits, also with more parts than the blocks cut', () {

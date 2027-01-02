@@ -76,7 +76,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
   /// The question is seen large, and everything waits.
   bool _zoom = false;
 
-  /// The fraction that is being written, and everything waits for it too.
+  /// The answer that is being written, and everything waits for it too.
   Written? _written;
   bool _touch = defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
   bool _wantsMore = false, _explained = false;
@@ -613,8 +613,8 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     }
   }
 
-  /// A fraction is asked here, and nothing is on its way yet.
-  bool get _writes => _running && _moves && _game.work is Parts && !_game.work!.sent;
+  /// An answer is made here, and nothing is on its way yet.
+  bool get _writes => _running && _moves && !(_game.work?.sent ?? true);
 
   void _write([int? digit]) {
     if (!_writes) {
@@ -622,7 +622,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     }
     _let();
     setState(() {
-      _written = Written();
+      _written = Written.of(_game.work!);
       if (digit != null) {
         _touch = false;
         _written!.digit(digit);
@@ -637,7 +637,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     _focus.requestFocus();
   }
 
-  /// What was written cuts the tank, fills it, and is sent.
+  /// What was written is made at once, and sent.
   void _sendWritten() {
     final written = _written!, work = _game.work;
     if (!written.whole) {
@@ -646,15 +646,23 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     _unwrite();
     if (work is Parts) {
       work.write(written.some, written.of);
-      _game.send();
+    } else {
+      work?.measure(written.number);
     }
+    _game.send();
   }
 
-  /// The keys while a fraction is written. Null for one that means nothing here.
+  /// The keys while an answer is written. Null for one that means nothing here.
   VoidCallback? _writeKey(KeyEvent event, bool focused) {
     final written = _written!, k = event.logicalKey;
     if (digitOf(event) case final d?) {
       return () => written.digit(d);
+    }
+    if (written.point && isPoint(event)) {
+      return written.dot;
+    }
+    if (!written.fraction && (isLine(event) || k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.arrowUp)) {
+      return () {};
     }
     if (isLine(event) || k == LogicalKeyboardKey.arrowDown) {
       return () => written.low = true;
@@ -669,7 +677,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
       return _unwrite;
     }
     if ((k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter) && focused) {
-      return written.whole ? _sendWritten : () => written.low = written.top.isNotEmpty;
+      return written.whole ? _sendWritten : () => written.low = written.fraction && written.top.isNotEmpty;
     }
     return null;
   }
@@ -984,12 +992,12 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
                     )
                   else if (_play.round case final round? when _zoom && round.picture != null)
                     _card(page, _closer(page, round, size))
-                  else if ((_written, _play.round) case (final written?, final round?))
+                  else if ((_written, _play.round, _game.work) case (final written?, final round?, final work?))
                     _card(
                       page,
                       WriteCard(
                         round: round,
-                        among: _game.work?.among ?? const [],
+                        work: work,
                         written: written,
                         hint: _play.hint,
                         onChange: () {
@@ -1440,13 +1448,13 @@ class _Panel extends StatelessWidget {
       };
 
   static String _make(Work work, bool keys) => work is Parts ? (keys ? Strings.partsHowKeys : Strings.partsHow) : switch ((work.kind, keys)) {
-        (WorkKind.tank, true) => Strings.tankHowKeys(work.blocks),
+        (WorkKind.tank, true) => Strings.tankHowKeys,
         (WorkKind.tank, false) => Strings.tankHow,
-        (WorkKind.bridge, true) => Strings.bridgeHowKeys(work.blocks),
+        (WorkKind.bridge, true) => Strings.bridgeHowKeys,
         (WorkKind.bridge, false) => Strings.bridgeHow,
-        (WorkKind.cannon, true) => Strings.cannonHowKeys(work.blocks),
+        (WorkKind.cannon, true) => Strings.cannonHowKeys,
         (WorkKind.cannon, false) => Strings.cannonHow,
-        (WorkKind.sling, true) => Strings.slingHowKeys(work.blocks),
+        (WorkKind.sling, true) => Strings.slingHowKeys,
         (WorkKind.sling, false) => Strings.slingHow,
       };
 
@@ -1591,17 +1599,17 @@ class _Panel extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 6,
                 children: [
-                  if (!still && game.work is Parts && task == null)
+                  if (!still && game.work != null && task == null)
                     FilledButton(
                       key: const ValueKey('quest-write-button'),
                       style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8FF6FF), foregroundColor: const Color(0xFF2A1E5C), visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 14)),
                       onPressed: onWrite,
-                      child: const Text(Strings.writeFraction),
+                      child: Text(game.work is Parts ? Strings.writeFraction : Strings.writeNumber),
                     ),
                   // On a small screen the drawing may be below what is seen, so the way to it is here too.
                   if (small && round.picture != null)
                     IconButton(key: const ValueKey('quest-zoom-button'), tooltip: Strings.questZoom, visualDensity: VisualDensity.compact, onPressed: onLarge, icon: const Icon(Icons.zoom_in_rounded, color: white))
-                  else if (!still && game.work is! Parts)
+                  else if (!still && game.work == null)
                     ListenableBuilder(
                       listenable: hud,
                       builder: (context, _) => Opacity(
@@ -1622,7 +1630,7 @@ class _Panel extends StatelessWidget {
                     onPressed: () => play.explain(true),
                     icon: const Icon(Icons.lightbulb_outline),
                     // Where there is little room both buttons stand in one row, so the question is seen.
-                    label: Text(play.subject == 'english' ? Strings.playHelp : game.work is Parts && MediaQuery.sizeOf(context).width < 400 ? Strings.writeHelp : Strings.shopHow),
+                    label: Text(play.subject == 'english' ? Strings.playHelp : game.work != null && MediaQuery.sizeOf(context).width < 400 ? Strings.writeHelp : Strings.shopHow),
                   ),
                 ],
               )),

@@ -700,15 +700,15 @@ class Strings {
   static const questBubble = 'בועה הצילה אותך. ממשיכים מכאן 🫧';
   // The gate where the answer is the length of the bridge.
   static const bridgeAsk = '🌉 אורך הגשר הוא התשובה';
-  static const bridgeHow = 'קפיצה כפולה לתוך לבנה, או נגיעה בה, מוסיפה לגשר. 🌉 שולח אותו לדרך';
-  static String bridgeHowKeys(int many) => 'מקישים 1 עד $many במקלדת, או קופצים פעמיים לתוך הלבנים. כשהאורך מוכן: 🌉 או Enter';
+  static const bridgeHow = 'נוגעים ב-✏️ וכותבים את האורך. אפשר גם לקפוץ לתוך הלבנים, ולשלוח ב-🌉';
+  static const bridgeHowKeys = 'מקלידים את האורך במקלדת. אפשר גם לקפוץ לתוך הלבנים, ולשלוח ב-🌉';
   static const bridgeShort = 'קצר מדי, הגשר לא מגיע.';
   static const bridgeLong = 'ארוך מדי, הגשר עובר את הגדה.';
   static const bridgeFits = 'בדיוק! 🌉';
   // The gate where the answer is the angle of a cannon of light.
   static const cannonAsk = '🎯 מסובבים את תותח האור לזווית שבתשובה';
-  static const cannonHow = 'קפיצה כפולה לתוך לבנה, או נגיעה בה, מוסיפה מעלות. 🎯 יורה';
-  static String cannonHowKeys(int many) => 'מקישים 1 עד $many במקלדת, או קופצים פעמיים לתוך הלבנים. כשהזווית מוכנה: 🎯 או Enter';
+  static const cannonHow = 'נוגעים ב-✏️ וכותבים את הזווית. אפשר גם לקפוץ לתוך הלבנים, ולירות ב-🎯';
+  static const cannonHowKeys = 'מקלידים את הזווית במקלדת. אפשר גם לקפוץ לתוך הלבנים, ולירות ב-🎯';
   static const cannonLow = 'הזווית קטנה מדי.';
   static const cannonHigh = 'הזווית גדולה מדי.';
   static const cannonFits = 'בדיוק! 🎯';
@@ -716,11 +716,19 @@ class Strings {
   static const tankAsk = '🔋 ממלאים את הטנק בדיוק לפי התשובה';
   static const partsAsk = '🔋 כותבים את השבר, והוא ממלא את הטנק';
   static const tankBlocks = ['אחורה', 'עוד חלק', 'עוד 5 חלקים', 'למלא חלק'];
-  static const tankHow = 'קפיצה כפולה לתוך לבנה, או נגיעה בה. ⚡ שולח את הכוח';
-  static String tankHowKeys(int many) => 'מקישים 1 עד $many במקלדת, או קופצים פעמיים לתוך הלבנים. כשהטנק מוכן: ⚡ או Enter';
+  static const tankHow = 'נוגעים ב-✏️ וכותבים את המספר. אפשר גם לקפוץ לתוך הלבנים, ולשלוח ב-⚡';
+  static const tankHowKeys = 'מקלידים את המספר במקלדת. אפשר גם לקפוץ לתוך הלבנים, ולשלוח ב-⚡';
   static const partsHow = 'נוגעים ב-✏️ וכותבים את השבר. אפשר גם לקפוץ לתוך הלבנים: לחלק, למלא, ולשלוח ב-⚡';
   static const partsHowKeys = 'מקלידים את השבר במקלדת. אפשר גם לקפוץ לתוך הלבנים: לחלק, למלא, ולשלוח ב-⚡';
   static const writeFraction = '✏️ לכתוב את השבר';
+  static const writeNumber = '✏️ לכתוב את המספר';
+  static const writeBridge = 'אורך הגשר';
+  static const writeCannon = 'הזווית במעלות';
+  static const writeTank = 'כמה ממלאים';
+  static const writeSling = 'המרחק לזריקה';
+  static const writePoint = 'נקודה עשרונית';
+  static String writePlaces(int many) => many == 1 ? 'אחרי הנקודה כותבים ספרה אחת' : 'אחרי הנקודה כותבים עד $many ספרות';
+  static String writeMost(int most) => 'התותח מסתובב עד $most מעלות';
   static const writeTop = 'כמה חלקים ממלאים';
   static const writeBottom = 'לכמה חלקים שווים מחלקים';
   static const writeEmpty = 'עוד לא נכתב';
@@ -735,8 +743,8 @@ class Strings {
   static const tankFits = 'בדיוק! ⚡';
   // The big one: a star is thrown as far as the answer, at the light that feeds its shield.
   static const slingAsk = '🌟 התשובה היא המרחק לזריקה';
-  static const slingHow = 'קפיצה כפולה לתוך לבנה, או נגיעה בה, מוסיפה למרחק. 🌟 זורק';
-  static String slingHowKeys(int many) => 'מקישים 1 עד $many במקלדת, או קופצים פעמיים לתוך הלבנים. כשהמרחק מוכן: 🌟 או Enter';
+  static const slingHow = 'נוגעים ב-✏️ וכותבים את המרחק. אפשר גם לקפוץ לתוך הלבנים, ולזרוק ב-🌟';
+  static const slingHowKeys = 'מקלידים את המרחק במקלדת. אפשר גם לקפוץ לתוך הלבנים, ולזרוק ב-🌟';
   static const slingShort = 'קצר מדי, לפני המטרה.';
   static const slingLong = 'ארוך מדי, אחרי המטרה.';
   static const slingFits = 'בדיוק! 🌟';

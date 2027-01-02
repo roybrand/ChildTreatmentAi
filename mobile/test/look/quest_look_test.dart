@@ -211,6 +211,11 @@ void main() {
     ('phone', 'g8-probability', Size(412, 860)),
     ('small', 'g4-fraction-compare', Size(320, 568)),
     ('low', 'g8-probability', Size(860, 412)),
+    ('long', 'g7-areas-quadrilaterals', Size(1280, 720)),
+    ('angle', 'g7-angles-parallel', Size(412, 860)),
+    ('point', 'g5-decimals', Size(860, 412)),
+    ('percent', 'g6-percent-of', Size(412, 860)),
+    ('little', 'g7-equations-word', Size(320, 568)),
   ]) {
     testWidgets('writing a fraction, $name', skip: skip, (tester) async {
       Scene.animate = true;
@@ -233,7 +238,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('quest-write-button')));
       await wait(1);
       await shot('${name}_w2');
-      for (final name in const ['7', 'bottom', '1', '6']) {
+      for (final name in w.work is Parts ? const ['7', 'bottom', '1', '6'] : w.work!.places > 0 ? const ['dot', '4'] : const ['1', '6']) {
         await tester.tap(find.byKey(ValueKey('write-$name')));
         await wait(0.3);
       }

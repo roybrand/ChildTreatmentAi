@@ -49,11 +49,19 @@ When a question asks for an angle, the learner turns a cannon to it. A ramp was 
 - **Any of the three gates, and the giant, can have one**, and so with the tank. A bridge only the first gate, where the pit is
 - Used for questions that ask "בת כמה מעלות". A question that only mentions a right angle, as in Pythagoras, asks for a length and gets a bridge
 
+## The answer can always be written
+
+Wherever something is made, a bridge, an angle, a tank or a throw, the answer can be written instead of built with the blocks.
+
+- **A digit on the keyboard, or the ✏️ button beside the question,** opens a card with the question and a place for the number, and everything waits. A small drawing beside it follows the number while it is written
+- **What is written is made at once and sent,** so what does not fit is still seen to miss, with the same hints. A bridge that is longer than the line on the road is sent too. A cannon turns up to 180 degrees, and the card says so
+- **The digits write, and do not hit the blocks.** The blocks are for jumping into and for touching. Only where answers hang over the road do digits choose one of them
+
 ## The tank of power
 
 A fraction, a decimal under 1, or a percent of something is how full a tank is.
 
-- **A fraction can simply be written.** A digit on the keyboard, or the ✏️ button beside the question, opens a card with the two numbers of the fraction, and everything waits. Beside them a small tank is cut by the number below and filled by the one above while they are written. Sending it does the same to the big tank. Up to 99 parts can be written, since 28/64 is 7/16 too. Here the digits write, so they do not hit the blocks as they do at the other gates
+- **A fraction can simply be written.** A digit on the keyboard, or the ✏️ button beside the question, opens a card with the two numbers of the fraction, and everything waits. Beside them a small tank is cut by the number below and filled by the one above while they are written. Sending it does the same to the big tank. Up to 99 parts can be written, since 28/64 is 7/16 too.
 - **It can also be made with the blocks, in two steps:** the tank is cut into equal parts, and some of them are filled. Cutting again after filling shows that sixths are smaller than quarters. Any cut that gives the same level is right, so 2/4 opens the gate for 1/2
 - **A decimal** is filled by tenths, hundredths and thousandths
 - **A percent of something:** the whole is a full tank. Once it is right the percent is written beside the number: 16 = 20%

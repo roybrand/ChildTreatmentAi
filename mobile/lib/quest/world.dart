@@ -144,7 +144,7 @@ class Work {
   /// What was made so far: its number, as it is written, and how much of everything it is, from 0 to 1.
   double get value => length / math.pow(10, places);
   String get label => say(length);
-  double get level => length / most;
+  double get level => math.min(1, length / most);
   double get goalLevel => goal / most;
   String say(int n) => places == 0 ? '$n' : '${n / math.pow(10, places)}'.replaceFirst(RegExp(r'\.0$'), '');
 
@@ -158,6 +158,18 @@ class Work {
     }
     laid.add(steps[block - 1]);
     return true;
+  }
+
+  /// The number was written, and it is made of the blocks at once. It may be more than there is room for, and then it is
+  /// seen to miss.
+  void measure(double number) {
+    var left = (number * math.pow(10, places)).round();
+    laid.clear();
+    for (final s in steps.reversed) {
+      for (; left >= s; left -= s) {
+        laid.add(s);
+      }
+    }
   }
 
   /// The same length, to throw instead of to cross.
@@ -1089,7 +1101,10 @@ class World extends ChangeNotifier {
         }
       }
     } else if (!b.fits && comesTo(Work.end)) {
-      // What was laid stays, to add to it or to take from it.
+      // What was laid stays, to add to it or to take from it. What is longer than the line has no place on it.
+      if (b is! Parts && b.length > b.most) {
+        b.laid.clear();
+      }
       b.run = -1;
       onWork?.call(b, false);
     }

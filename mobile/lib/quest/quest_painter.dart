@@ -431,7 +431,7 @@ class QuestPainter extends CustomPainter {
       final q = (falls * 1.9 - (many - 1 - i) / many * 0.9).clamp(0.0, 1.0);
       _in(x0 + i * each + wide / 2, y - q * q * 7, () {
         _c.rotate(q * (i.isEven ? 2.2 : -1.8));
-        final plank = RRect.fromRectAndRadius(Rect.fromLTWH(-wide / 2 + 0.02, 0, wide - 0.04, 0.34), Radius.circular(math.min(0.1, wide / 3)));
+        final plank = RRect.fromRectAndRadius(Rect.fromLTWH(-wide / 2 + 0.02, 0, math.max(0.01, wide - 0.04), 0.34), Radius.circular(math.min(0.1, wide / 3)));
         final main = (i ~/ 5).isEven ? const Color(0xFFFFB347) : const Color(0xFFFF8A5C);
         _c.drawRRect(plank.shift(const Offset(0, 0.07)), _fill(const Color(0xFF8A4B22)));
         _c.drawRRect(plank, _fill(main));
@@ -1241,8 +1241,8 @@ class QuestPainter extends CustomPainter {
           words = _words.of(text, size, Colors.white, wide: room, outline: true);
         }
         words.paint(_c, _v.at(x, y) - Offset(words.width / 2, words.height / 2));
-        // Where a fraction is asked, the numbers of the keyboard write it.
-        if (keys && world.work is! Parts) {
+        // Where the answer is made, the numbers of the keyboard write it.
+        if (keys && world.work == null) {
           // Drawn as a key of the keyboard, so it is not taken for a part of the answer.
           const side = 0.56;
           final low = y - Crystal.high / 2 - 0.12;
