@@ -107,11 +107,13 @@ public sealed record Story(string Place, IReadOnlyList<string> Things)
 /// <param name="Small">The smaller question that goes with <paramref name="Try"/>.</param>
 /// <param name="Decimal">The answer is written with a decimal point, as 1.6 and not as 8/5.</param>
 /// <param name="Figure">A drawing of what is given, from <see cref="Figures"/>. It helps, and the question can be read without it.</param>
+/// <param name="Heard">English that the device says, in a question of listening.</param>
+/// <param name="Writing">What to write, when the answer is words and not a number or a choice.</param>
 public sealed record Question(
     Line Ask, Rational Answer, IReadOnlyList<Line> Steps, Visual? Visual = null, IReadOnlyList<Line>? More = null,
     IReadOnlyList<string>? Choices = null, Visual? Game = null, IReadOnlyList<Slip>? Slips = null, bool OfX = false,
     IReadOnlyList<int>? Of = null, Visual? Picture = null, HelpTry? Try = null, HelpSmall? Small = null,
-    Visual? Figure = null, bool Decimal = false, string? Heard = null)
+    Visual? Figure = null, bool Decimal = false, string? Heard = null, Writing? Writing = null)
 {
     /// <summary>An answer to this question, as the learner writes it.</summary>
     public string Written(Rational value) => Decimal ? value.ToDecimalText() : value.ToString();

@@ -228,7 +228,7 @@ class Strings {
   // Subjects with no content yet. They are shown so the tree is whole, and marked as coming.
   static const subjectsComing = [('🔬', 'מדעים')];
   static const practiceSoon = 'בקרוב';
-  static const practiceDomains = {'algebra': 'אלגברה', 'number': 'מספרים', 'geometry': 'גאומטריה', 'grammar': 'דקדוק', 'vocabulary': 'אוצר מילים', 'reading': 'קריאה', 'listening': 'הקשבה'};
+  static const practiceDomains = {'algebra': 'אלגברה', 'number': 'מספרים', 'geometry': 'גאומטריה', 'grammar': 'דקדוק', 'vocabulary': 'אוצר מילים', 'reading': 'קריאה', 'listening': 'הקשבה', 'writing': 'כתיבה'};
   static const practiceAnswerHint = 'התשובה';
   static const practiceCheck = 'בדיקה';
   static const practiceSame = 'זו התשובה.';
@@ -1022,6 +1022,9 @@ class Strings {
 
   // Reading a question aloud.
   static const readAloud = 'להקריא';
+  static const writeWords = 'נוגעים במילים לפי הסדר. יש גם מילים מיותרות.';
+  static const writeLetters = 'נוגעים באותיות לפי הסדר.';
+  static const writeClear = 'מההתחלה';
   static const listenPlay = 'להקשיב';
   static const listenAgain = 'להקשיב שוב';
   static const listenSlow = 'לאט יותר';

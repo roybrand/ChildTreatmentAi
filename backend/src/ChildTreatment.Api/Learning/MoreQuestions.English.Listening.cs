@@ -7,8 +7,8 @@ public static partial class MoreQuestions
 
     internal static bool IsListening(string subtopicId) => subtopicId.Contains("-listen-", StringComparison.Ordinal);
 
-    /// <summary>A text and what is listened to need quiet and room. They are for practice, and not for the middle of a game.</summary>
-    internal static bool IsForPracticeOnly(string subtopicId) => IsReading(subtopicId) || IsListening(subtopicId);
+    /// <summary>A text, what is listened to and what is written need quiet and room. They are for practice, and not for the middle of a game.</summary>
+    internal static bool IsForPracticeOnly(string subtopicId) => IsReading(subtopicId) || IsListening(subtopicId) || IsWriting(subtopicId);
 
     private static Question Heard(Random r, string said, string ask, string? math, string right, (string, string)[] wrong, string why) =>
         One(r, ask, math, right, wrong, St("זה מה שנאמר:", said), St(why)) with { Heard = said };

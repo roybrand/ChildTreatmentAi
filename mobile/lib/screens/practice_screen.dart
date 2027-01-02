@@ -35,6 +35,7 @@ import '../games/steps_checklist.dart';
 import '../games/tools_sheet.dart';
 import '../widgets/trail.dart';
 import '../widgets/visuals.dart';
+import '../widgets/write_box.dart';
 import '../widgets/my_place.dart';
 import '../widgets/passage.dart';
 import 'arena_screen.dart';
@@ -1582,7 +1583,8 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
     if (question.choices.isNotEmpty && place != null && place >= 0 && place < question.choices.length) {
       return question.choices[place];
     }
-    return check.answer;
+    // English inside a Hebrew line keeps its full stop on its own side.
+    return question.write == null ? check.answer : '\u2066${check.answer}\u2069';
   }
 
   /// The hands-on game of a question, when it has one whose numbers fit a screen. The game checks a number
@@ -1645,7 +1647,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
   /// An easy question carries a mark at the end of its id.
   static bool _isEasy(PracticeQuestion question) => question.id.endsWith(':e');
 
-  static bool _onOneText(PracticeQuestion question) => question.id.contains('-read-') || question.id.contains('-listen-talks');
+  static bool _onOneText(PracticeQuestion question) => question.id.contains('-read-') || question.id.contains('-listen-talks') || question.id.contains('-write-messages');
 
   Future<void> _showHow() async {
     try {
@@ -1832,7 +1834,18 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                   StepsChecklist(key: ValueKey('steps-${question.id}'), steps: question.method),
                   const SizedBox(height: 14),
                 ],
-                if (question.choices.any((c) => c.length > 20))
+                if (question.write case final write?)
+                  WriteBox(
+                    key: ValueKey('write-${question.id}'),
+                    task: write,
+                    solved: solved,
+                    busy: _busy,
+                    onSubmit: (text) {
+                      _answer.text = text;
+                      _submit();
+                    },
+                  )
+                else if (question.choices.any((c) => c.length > 20))
                   // Whole sentences to choose from: one under another, each on as many lines as it needs.
                   for (final (i, choice) in question.choices.indexed)
                     Padding(
@@ -1924,7 +1937,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                   onSubmitted: (_) => _submit(),
                 ),
                 const SizedBox(height: 12),
-                if (!solved && question.choices.isEmpty && !_choosing(question))
+                if (!solved && question.write == null && question.choices.isEmpty && !_choosing(question))
                   FilledButton(
                     onPressed: _busy ? null : _submit,
                     style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),

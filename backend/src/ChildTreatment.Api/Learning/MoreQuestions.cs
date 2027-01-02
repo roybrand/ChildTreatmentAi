@@ -45,7 +45,7 @@ public static partial class MoreQuestions
             Steps = [.. question.Steps.Select(s => s with { Text = Said(s.Text) })],
             Slips = question.Slips?.Select(s => s with { Hint = Said(s.Hint) }).ToList(),
         };
-        if (question.Choices is not null)
+        if (question.Choices is not null || question.Writing is not null)
             return question;
         var told = string.Join(" ", question.Steps.Select(s => s.Math));
         var point = question.Answer.ToDecimalText();

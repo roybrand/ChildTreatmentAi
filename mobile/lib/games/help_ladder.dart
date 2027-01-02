@@ -13,6 +13,7 @@ import '../widgets/sfx.dart';
 import '../widgets/speaker.dart';
 import '../widgets/supports.dart';
 import '../widgets/visuals.dart';
+import '../widgets/write_box.dart';
 import 'help_pictures.dart';
 
 final _hebrew = RegExp('[א-ת]');
@@ -674,12 +675,15 @@ class _SimilarQuestionState extends State<_SimilarQuestion> {
   bool _busy = false;
   String? _hint;
 
-  Future<void> _choose(int index) async {
+  Future<void> _choose(int index) => _send(index, widget.question.choices.isNotEmpty ? '$index' : widget.question.options[index]);
+
+  /// [index]: the place of what was chosen. What was written has one place, which stays open to another try.
+  Future<void> _send(int index, String answer) async {
     final question = widget.question;
     setState(() => _busy = true);
     try {
       // One of the choices is sent as its place. A number is sent as it is.
-      final check = await widget.api.checkAnswer(question.id, question.choices.isNotEmpty ? '$index' : question.options[index]);
+      final check = await widget.api.checkAnswer(question.id, answer);
       if (!mounted) {
         return;
       }
@@ -721,6 +725,9 @@ class _SimilarQuestionState extends State<_SimilarQuestion> {
         if (question.heard case final heard?) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: ListenPanel(heard)),
         if (question.ask.math case final math?) _Math(math),
         const SizedBox(height: 10),
+        if (question.write case final write?)
+          WriteBox(key: ValueKey('help-write-${question.id}'), task: write, solved: _right != null, busy: _busy, onSubmit: (text) => _send(0, text))
+        else
         _Options(options: question.choices.isNotEmpty ? question.choices : question.options, gone: _gone, right: _right, onChosen: _busy ? null : _choose),
         if (_right != null || _hint != null)
           Semantics(

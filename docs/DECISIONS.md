@@ -2,6 +2,13 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2027-01-02: Writing in English is put together from pieces, and not typed freely
+
+- Code can only check a sentence it knows. A free sentence has many right forms, and a child whose good sentence is turned down loses heart. With the words given there are few ways that fit, and each is listed
+- Single words are typed from grade 6, since a word has one spelling. Capital letters and signs do not decide there, and have a kind of question of their own
+- An answer that does not fit yet is told how far it fits and where to look next, and never that it is wrong
+- Free writing is left out for now. Only a person or a model can read it. A model costs money, and what a child writes about themselves is private, so it is the founder's decision
+
 ## 2027-01-02: Listening in English is said by the device, and its words can always be seen
 
 - The voice is the device's own and not a recording: it costs nothing, and every sentence can be changed. How it sounds depends on the device

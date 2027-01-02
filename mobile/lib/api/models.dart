@@ -439,7 +439,11 @@ class PracticeQuestion {
     this.method = const [],
     this.picture,
     this.heard,
+    this.write,
   });
+
+  /// What to write in English. The answer is what was written.
+  final WriteTask? write;
 
   /// English to be said by the device, in a question of listening. It is not written unless asked for.
   final String? heard;
@@ -476,6 +480,29 @@ class PracticeQuestion {
         method: ((json['method'] as List<dynamic>?) ?? const []).cast<String>(),
         picture: _visual(json['picture']),
         heard: json['heard'] as String?,
+        write: json['write'] == null ? null : WriteTask.fromJson(json['write'] as Map<String, dynamic>),
+      );
+}
+
+/// A sentence to put together from its words, or a word from its letters.
+class WriteTask {
+  const WriteTask({required this.kind, required this.pieces, this.before, this.typed = false});
+
+  /// words, or letters.
+  final String kind;
+  final List<String> pieces;
+
+  /// What is already written above, in a message.
+  final String? before;
+
+  /// Typed on a keyboard, unless the learner chose to choose and not to type.
+  final bool typed;
+
+  factory WriteTask.fromJson(Map<String, dynamic> json) => WriteTask(
+        kind: json['kind'] as String,
+        pieces: (json['pieces'] as List<dynamic>).cast<String>(),
+        before: json['before'] as String?,
+        typed: json['typed'] as bool? ?? false,
       );
 }
 

@@ -36,7 +36,8 @@ public class SupportsTests
             foreach (var question in Curriculum.Questions(subtopic, 10, new Random(7), easy: false)!
                          .Concat(Curriculum.Questions(subtopic, 10, new Random(8), easy: true)!))
             {
-                if (question.Choices is not null)
+                // What is chosen from sentences, or written, has no numbers to offer.
+                if (question.Choices is not null || question.Write is not null)
                 {
                     Assert.Null(question.Options);
                     continue;

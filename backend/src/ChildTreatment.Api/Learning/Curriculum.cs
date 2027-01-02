@@ -31,9 +31,10 @@ public sealed record CurriculumFile(string Subject, string Country, CurriculumSo
 /// <param name="Picture">What the question is about, when it has to be seen, such as a graph to read.</param>
 /// <param name="Heard">English to be said aloud by the device, in a question of listening. Each line of a conversation begins
 /// with the name of who says it. The app writes it only when it is asked to, or when the device has no English voice.</param>
+/// <param name="Write">What to write in English. The answer sent back is what was written.</param>
 public sealed record PracticeQuestion(
     string Id, string Text, string? Math, IReadOnlyList<string>? Choices = null, Visual? Game = null, bool Story = false,
-    IReadOnlyList<string>? Options = null, IReadOnlyList<string>? Method = null, Visual? Picture = null, string? Heard = null);
+    IReadOnlyList<string>? Options = null, IReadOnlyList<string>? Method = null, Visual? Picture = null, string? Heard = null, WriteTask? Write = null);
 
 /// <param name="Hint">When the answer is one a known mistake leads to, a hint about that mistake. Never a mark.</param>
 public sealed record PracticeCheck(
@@ -147,7 +148,7 @@ public sealed class Curriculum
     // An easy question says so in its id, so it is rebuilt as an easy one when its answer is checked.
     private static PracticeQuestion Handed(string subtopicId, string generator, int seed, bool easy, Question question, bool story) =>
         new($"{subtopicId}:{seed}{(easy ? ":e" : "")}", question.Ask.Text, question.Ask.Math, question.Choices, question.Game, story,
-            question.Choices is null ? AnswerOptions.Around(question.Answer, seed, question.Decimal) : null, MethodBank.For(generator), Figures.For(generator, question), question.Heard);
+            question.Choices is null && question.Writing is null ? AnswerOptions.Around(question.Answer, seed, question.Decimal) : null, MethodBank.For(generator), Figures.For(generator, question), question.Heard, question.Writing?.Task);
 
     private static bool Told(Subtopic subtopic, Story? story) =>
         story is not null && QuestionBank.WithStory.Contains(subtopic.Generator!);
@@ -161,6 +162,8 @@ public sealed class Curriculum
     {
         if (Rebuild(questionId) is not var (_, question))
             return null;
+        if (question.Writing is { } writing)
+            return new PracticeCheck(writing.Same(answer), writing.Fits[0], question.Steps, null, null, writing.Hint(answer));
         // Asked for the number before x, "4x" says the same as "4".
         if (question.OfX && answer?.Trim() is { Length: > 1 } text && text[^1] is 'x' or 'X')
             answer = answer!.Trim()[..^1].TrimEnd(' ', '·', '*');
@@ -195,7 +198,7 @@ public sealed class Curriculum
             }
             var example = Another().Made;
             // The text is already in sight, so only the other question about it is added.
-            var asked = MoreQuestions.IsReading(id) ? new Line(question.Heard is null ? "שאלה אחרת על אותו טקסט:" : "שאלה אחרת על מה ששמענו:", example.Ask.Math!.Split("\n\n")[^1]) : example.Ask;
+            var asked = MoreQuestions.IsReading(id) && question.Writing is null ? new Line(question.Heard is null ? "שאלה אחרת על אותו טקסט:" : "שאלה אחרת על מה ששמענו:", example.Ask.Math!.Split("\n\n")[^1]) : example.Ask;
             return new Help(question.Ask, question.Try, [asked, .. example.Steps], question.Small, Another().Handed, question.Heard);
         }
         if (!HelpBank.Generators.Contains(generator))

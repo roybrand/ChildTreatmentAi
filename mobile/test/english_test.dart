@@ -16,6 +16,8 @@ import 'package:child_treatment/widgets/passage.dart';
 import 'package:child_treatment/widgets/scene.dart';
 import 'package:child_treatment/widgets/sfx.dart';
 import 'package:child_treatment/widgets/speaker.dart';
+import 'package:child_treatment/widgets/supports.dart';
+import 'package:child_treatment/widgets/write_box.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -175,6 +177,59 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a sentence is put together from its words, and a word goes back with a touch', (tester) async {
+    final sent = <String>[];
+    Widget box({bool solved = false}) => MaterialApp(
+          locale: const Locale('he'),
+          supportedLocales: const [Locale('he')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: Scaffold(
+            body: SizedBox(
+              width: 300,
+              child: WriteBox(task: const WriteTask(kind: 'words', pieces: ['dog.', 'has', 'I', 'have', 'a'], before: 'My pet'), solved: solved, onSubmit: sent.add),
+            ),
+          ),
+        );
+    await tester.pumpWidget(box());
+    expect(find.text('My pet'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('write-check'))).onPressed, isNull);
+    for (final i in [2, 1, 4, 0]) {
+      await tester.tap(find.byKey(ValueKey('write-piece-$i')));
+      await tester.pump();
+    }
+    await tester.tap(find.byKey(const ValueKey('write-check')));
+    await tester.tap(find.byKey(const ValueKey('write-placed-1')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('write-placed-3')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('write-check')));
+    expect(sent, ['I has a dog.', 'I a dog.']);
+    // English is laid from the left.
+    expect(tester.getCenter(find.byKey(const ValueKey('write-placed-0'))).dx, lessThan(tester.getCenter(find.byKey(const ValueKey('write-placed-1'))).dx));
+    await tester.pumpWidget(box(solved: true));
+    expect(find.byKey(const ValueKey('write-check')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a word is typed, or put together from letters by a learner who chose not to type', (tester) async {
+    final sent = <String>[];
+    Widget box(Key key) => MaterialApp(home: Scaffold(body: WriteBox(key: key, task: const WriteTask(kind: 'letters', pieces: ['t', 'c', 'a'], typed: true), onSubmit: sent.add)));
+    await tester.pumpWidget(box(const ValueKey(1)));
+    await tester.enterText(find.byKey(const ValueKey('write-type')), ' cat ');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('write-check')));
+    final before = Support.current.value;
+    addTearDown(() => Support.current.value = before);
+    Support.current.value = {Support.chooseAnswers};
+    await tester.pumpWidget(box(const ValueKey(2)));
+    expect(find.byKey(const ValueKey('write-type')), findsNothing);
+    for (final i in [1, 2, 0]) {
+      await tester.tap(find.byKey(ValueKey('write-piece-$i')));
+      await tester.pump();
+    }
+    await tester.tap(find.byKey(const ValueKey('write-check')));
+    expect(sent, ['cat', 'cat']);
+  });
+
   test('a conversation is said sentence by sentence, in two voices, without the names', () {
     expect(heardParts('Anna: Hi, Tom! Is it big?\nTom: No. It is small.\nAnna: OK.'), [
       (text: 'Hi, Tom!', voice: 1),
@@ -184,6 +239,25 @@ void main() {
       (text: 'OK.', voice: 1),
     ]);
     expect(heardParts('Good morning, class! Today is Monday.'), [(text: 'Good morning, class!', voice: 0), (text: 'Today is Monday.', voice: 0)]);
+  });
+
+  testWidgets('what is written is sent to be checked, and the answer box of numbers is gone', (tester) async {
+    await _open(tester, {
+      ..._own,
+      'questions': [
+        {'id': 'en4-write-sentences:0', 'text': 'איך כותבים באנגלית: יש לי כלב.', 'write': {'kind': 'words', 'pieces': ['dog.', 'I', 'a', 'have', 'has']}},
+      ],
+    }, 'en4-write-sentences', const Size(320, 1800));
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text(Strings.practiceCheck), findsOneWidget);
+    for (final i in [1, 3, 2, 0]) {
+      await tester.tap(find.byKey(ValueKey('write-piece-$i')));
+      await tester.pump();
+    }
+    await tester.tap(find.byKey(const ValueKey('write-check')));
+    await _wait(tester);
+    expect(find.text(Strings.practiceSame), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   test('a word with a missing letter is not said, and a sentence with a missing word is', () {

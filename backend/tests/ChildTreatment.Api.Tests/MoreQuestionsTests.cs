@@ -43,6 +43,8 @@ public class MoreQuestionsTests
                 Assert.InRange((int)(q.Answer.Numerator / q.Answer.Denominator), 0, choices.Count - 1);
                 Assert.Equal(choices.Count - 1, q.Slips!.Count);
             }
+            else if (q.Writing is not null)
+                Assert.NotEmpty(q.Writing.Fits);
             else if (q.Steps.Any(s => s.Math is not null))
             {
                 // The last sum arrives at the answer.
@@ -68,7 +70,7 @@ public class MoreQuestionsTests
             var (handed, made) = all
                 ? Curriculum.Make(subtopic, MoreQuestions.SeedFor(subtopic, 1000 + 37 * turn, kind), easy: easy)!.Value
                 : Curriculum.Make(subtopic, 1000 + 37 * turn, easy: easy, kind: kind)!.Value;
-            Assert.True(Curriculum.Check(handed.Id, made.Answer.ToString())!.Same, handed.Id);
+            Assert.True(Curriculum.Check(handed.Id, made.Writing?.Fits[0] ?? made.Answer.ToString())!.Same, handed.Id);
             Assert.False(Curriculum.Check(handed.Id, made.Answer.Equals(new Rational(0, 1)) ? "1" : "0")!.Same, handed.Id);
             var help = Curriculum.Help(handed.Id, new Random(turn))!;
             Assert.Equal(made.Ask, help.Ask);
@@ -199,6 +201,71 @@ public class MoreQuestionsTests
                 Assert.All(q.Slips!, s => Assert.DoesNotContain($"\u2066{q.Choices![(int)q.Answer.Numerator]}\u2069", s.Hint));
             }
             Assert.True(Enumerable.Range(0, 400).Select(s => MoreQuestions.Make(id, null, s, false).Heard).Distinct().Count() >= 50, id);
+        }
+    }
+
+    [Fact]
+    public void What_is_written_can_be_put_together_from_its_pieces_and_every_way_that_fits_is_taken()
+    {
+        foreach (var id in MoreQuestions.Subtopics.Where(s => s.Contains("-write-")))
+        {
+            for (var seed = 0; seed < 300; seed++)
+            {
+                var (handed, made) = Curriculum.Make(id, seed)!.Value;
+                if (made.Writing is not { } writing)
+                    continue;
+                Assert.Null(handed.Options);
+                Assert.Null(handed.Choices);
+                var words = writing.Task.Kind == "words";
+                string[] Parts(string text) => words ? text.ToLowerInvariant().Replace(".", "").Replace(",", "").Replace("?", "").Split(' ') : [.. text.Select(c => $"{c}")];
+                var pieces = writing.Task.Pieces.SelectMany(Parts).ToList();
+                foreach (var fit in writing.Fits)
+                {
+                    Assert.True(Curriculum.Check(handed.Id, fit)!.Same, fit);
+                    Assert.True(Curriculum.Check(handed.Id, $" {fit.ToUpperInvariant()} ")!.Same, fit);
+                    var left = pieces.ToList();
+                    Assert.All(Parts(fit), p => Assert.True(left.Remove(p), $"{fit}: {p}"));
+                }
+                // The pieces are not handed out in order, the question does not hold the answer, and a part of it is met with how far it fits.
+                Assert.NotEqual(writing.Fits[0], string.Join(words ? " " : "", writing.Task.Pieces));
+                Assert.DoesNotMatch($@"(?<!\w){Regex.Escape(writing.Fits[0])}(?!\w)", $"{handed.Text} {handed.Math} {handed.Write!.Before}");
+                if (words)
+                    Assert.True(writing.Task.Pieces.Count > writing.Fits[0].Split(' ').Length, writing.Fits[0]);
+                var part = words ? writing.Fits[0].Split(' ')[0] : writing.Fits[0][..2];
+                var check = Curriculum.Check(handed.Id, part)!;
+                Assert.False(check.Same);
+                Assert.Contains("עד כאן מתאים", check.Hint);
+                Assert.Null(Curriculum.Check(handed.Id, "")!.Hint);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("I have big a dog.", "I have")]
+    [InlineData("I have a dog big.", "I have a")]
+    [InlineData("Have I a big dog.", "אות גדולה")]
+    [InlineData("I have a big dog has", "מיותרות")]
+    public void A_sentence_that_does_not_fit_yet_is_met_with_how_far_it_fits(string given, string said)
+    {
+        var writing = new Writing(new WriteTask("words", []), ["I have a big dog."]);
+        Assert.False(writing.Same(given));
+        Assert.Contains(said, writing.Hint(given));
+        Assert.DoesNotContain("big dog", writing.Hint(given)!.Replace(given, ""));
+    }
+
+    [Fact]
+    public void A_message_is_written_in_order_and_ends_whole()
+    {
+        foreach (var (id, messages) in MoreQuestions.Messages)
+        {
+            Assert.All(messages, m => Assert.Equal(MoreQuestions.QuestionsPerText, m.Lines.Length));
+            for (var seed = 0; seed < 10; seed++)
+            {
+                var set = Curriculum.Questions(id, 5, new Random(seed), mixed: true)!;
+                Assert.Equal(Enumerable.Range(1, 5), set.Select(q => q.Write!.Before!.Split('\n').Length));
+                for (var i = 1; i < 5; i++)
+                    Assert.Equal(set[i - 1].Write!.Before + "\n" + Curriculum.Check(set[i - 1].Id, "")!.Answer, set[i].Write!.Before);
+            }
         }
     }
 
