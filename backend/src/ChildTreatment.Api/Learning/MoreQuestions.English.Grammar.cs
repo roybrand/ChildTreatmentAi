@@ -334,9 +334,9 @@ public static partial class MoreQuestions
         [
             Fill("before = לפני. after = אחרי. when = כש. first = קודם כול. then = ואז.",
                 "I brush my teeth ___ I go to bed. >> before | after ~ הצחצוח בא קודם, ואז השינה. | then ~ then פותח את מה שבא אחר כך.",
-                "We washed the dishes ___ dinner. >> after | before ~ הכלים מתלכלכים בארוחה. | first ~ dinner לא בא אחרי first.",
+                "We washed the dishes ___ dinner. >> after | then ~ then הוא ואז, ואחריו בא משפט. | first ~ dinner לא בא אחרי first.",
                 "First we bought eggs, and ___ we made a cake. >> then | before ~ העוגה באה אחרי הביצים. | when ~ and then הוא ואז.",
-                "I was happy ___ I saw you. >> when | then ~ then הוא ואז. כאן כתוב מתי שמחתי. | before ~ השמחה באה בגלל הפגישה.",
+                "I was happy ___ I saw you. >> when | then ~ then הוא ואז. כאן כתוב מתי שמחתי. | first ~ first הוא קודם כול. כאן כתוב מתי שמחתי.",
                 "Wash your hands ___ you eat. >> before | after ~ רוחצים ידיים קודם. | then ~ then הוא ואז."),
             Means("before ו-after מראים סדר. מי שבא אחרי before קרה שני. מי שבא אחרי after קרה ראשון.",
                 "After Tom ate, he slept. >> קודם אכל, ואז ישן. | קודם ישן, ואז אכל. ~ מה שכתוב מיד אחרי After קרה ראשון. | אכל וישן באותו זמן. ~ After הוא אחרי.",
