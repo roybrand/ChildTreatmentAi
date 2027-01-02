@@ -6,6 +6,7 @@ import '../api/api_client.dart';
 import '../api/models.dart';
 import '../home/home_hub.dart';
 import '../home/look.dart';
+import '../mission/bridge_screen.dart';
 import '../quest/quest_door.dart';
 import '../quest/quest_screen.dart';
 import '../sky/missions_screen.dart';
@@ -834,6 +835,9 @@ class _PracticeScreenState extends State<PracticeScreen> {
             const SizedBox(height: 14),
             // The adventure is the fastest way in, and it too holds every topic.
             QuestDoorCard(onOpen: _openQuest, onMap: () => _openSky(quest: true)),
+            const SizedBox(height: 8),
+            // One story of fractions and English, without enemies and without running. It calls no server.
+            const BridgeDoorCard(),
             const SizedBox(height: 8),
             // The sky holds every topic of every class, so it comes before the games of one world.
             SkyDoorCard(onOpen: _openSky),

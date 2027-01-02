@@ -1,6 +1,6 @@
 # The bridge that collapsed: a plan for one whole mission
 
-Written and approved by the founder on 2027-01-01, with the three suggested choices at the end. Steps 2 and 3 are built first.
+Written and approved by the founder on 2027-01-01, with the three suggested choices at the end. Steps 2 and 3 are built, and wait for the founder to play them.
 
 **The idea:** one story of about 15 minutes, for grades 5 and 6, in which every step needs the one before it. The mathematics is fractions. The English is what the clue says and what the builder is told. Today the gates in Portal Heroes are separate questions, and most of the English is still choosing an answer.
 
@@ -19,7 +19,7 @@ The bridge into the kingdom fell, and Koko is stuck on the other side. Pip the b
 | 5. **The crossing** | Runs over the bridge with Koko. It stays in the kingdom for good, built as the child built it | |
 | 6. **One more, alone** | Another gap, other numbers, no story and no hints: 1/2 + 1/8 + 1/8 + ? = 1 | Shows if it was understood |
 
-**Three ways to solve step 3, all right:** one plank of 1/4, two of 1/8, or one of 1/8 and two of 1/16. At the end the child sees the other two ways.
+**Four ways to solve step 3, all right:** one plank of 1/4, two of 1/8, one of 1/8 and two of 1/16, or four of 1/16. The plan had the first three, and the code found the fourth. At the end the child sees the other three ways, and a touch lays each of them on the bridge.
 
 **A mistake is seen, and never marked.** A short plank does not reach. If the child writes "Put the new plank next to the red plank", Pip does just that, and the child sees what happens. Nothing is timed, and no hearts are lost here.
 
@@ -34,6 +34,17 @@ A short card on the page that is already there: "compared fractions: alone", "fo
 - **Have:** the bridge, cutting into equal parts, sentences made from words, the kingdom, the explanations, the parent's page
 - **New:** the six connected steps, laying planks freely, Pip who acts out what he is told, pictures for about 15 English words, the parent's card
 - **No model calls.** All the words are written by hand and the numbers are checked by code, so a play costs nothing
+
+## How steps 2 and 3 were built
+
+- **What to do now** is one short line over the picture, and a hand shows where to touch. The founder opened the first version and did not know what to do: the instruction was small text at the side. The hand never points at the answer. Pip, the planks and the question mark can all be touched at the start
+- **To begin,** the child sends Pip over, and Pip stops where the planks end. Only then does Pip say why the eighth was chosen
+- **Comparing:** two planks as long as the bridge are cut, one into 4 and one into 8. One part of each is laid one under the other, and the longer one goes to Pip. So the child sees why an eighth is small, and is not only told
+- **The table and the bridge are of one scale,** and begin at the same place. A part on the table is as long as the same part of the bridge
+- **Too long** is seen too: the plank lies over the far bank, and the part that is too much is marked
+- **The same by touch, by dragging and by keyboard.** After two tries that do not fit, the first hint opens by itself
+- **English:** 22 words have a picture, sound and Hebrew, more than the 15 that were planned. The whole sentence has its Hebrew too
+- **Not kept yet:** leaving in the middle begins the story again
 
 ## Not in this plan
 

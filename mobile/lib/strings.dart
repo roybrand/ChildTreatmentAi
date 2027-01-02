@@ -1051,4 +1051,131 @@ class Strings {
   static const crisisAlsoContact = 'כדאי לפנות בהקדם גם לרופא/ת הילדים, לפסיכולוג/ית או לקופת החולים.';
   static const call = 'חיוג';
   static const crisisOpenScreen = 'למסך העזרה הדחופה';
+
+  // The mission of the bridge that collapsed. Pip speaks English, and what to do is also said in Hebrew.
+  static const bridgeTitle = 'הגשר שנפל';
+  static const bridgeCardBody = 'קוקו בצד השני, והגשר לא מגיע. בודקים מה קרה, חותכים קרשים ומתקנים. שברים ואנגלית, בלי שעון ובלי אויבים';
+  static const bridgeOpen = 'לתקן את הגשר';
+  static const bridgePip = 'פיפ הבנאי';
+  static const bridgeListen = 'לשמוע את פיפ';
+  static const bridgeInHebrew = 'בעברית';
+  static const bridgeWordHow = 'אפשר לגעת במילה עם קו מתחתיה';
+  static const bridgeCross = 'לעבור על הגשר';
+  static const bridgeToTable = 'לבדוק בשולחן העבודה';
+  static const bridgeBack = 'בחזרה לגשר';
+  static const bridgeAgain = 'לתקן שוב, בדרך אחרת';
+  static const bridgeHelp = 'רמז';
+  static String bridgeHelpAt(int i, int of) => 'רמז $i מתוך $of';
+  static String bridgeSawInto(int n) => 'לחתוך ל־$n חלקים שווים';
+  static const bridgeParts = {16: 'קרש שלם', 8: 'חצי', 4: 'רבע', 2: 'שמינית', 1: 'חלק אחד מתוך 16'};
+  static const bridgeColors = {8: 'חצי, אדום', 4: 'רבע, כחול', 2: 'שמינית, ירוק'};
+  static const bridgeOtherWays = 'גם כך אפשר למלא רבע. נוגעים ורואים על הגשר:';
+
+  static const bridgeFell = 'קוקו בצד השני של הנהר. פיפ בנה גשר משלושה קרשים. האם הוא מגיע עד קוקו?';
+  static const bridgeNoReach = 'הקרשים לא מגיעים לצד השני. פיפ היה צריך רבע, ולקח שמינית, כי 8 גדול מ־4. האם שמינית באמת ארוכה מרבע?';
+  static const bridgeCut = 'שני הקרשים ארוכים כמו הגשר. הכחול נחתך ל־4 חלקים שווים, והירוק ל־8.';
+  static const bridgeBeside = 'החלקים יורדים למטה, זה מתחת לזה, וכך אפשר להשוות ביניהם.';
+  static const bridgeWhich = 'פיפ צריך את החלק הארוך.';
+  static const bridgeShorter = 'הירוק מכסה רק חצי מהכחול. פיפ צריך את החלק הארוך.';
+  static const bridgeLearned = 'כשחותכים ליותר חלקים, כל חלק קטן יותר. לכן שמינית קטנה מרבע, אף על פי ש־8 גדול מ־4.';
+  static const bridgeTake = 'פיפ אומר באנגלית מה צבע הקרש. נגיעה במילה מראה מה היא אומרת.';
+  static const bridgeStays = 'הקרש הזה מתאים, והוא נשאר. אפשר לגעת במילה green ולראות איזה קרש פיפ מבקש.';
+  static const bridgeRepair = 'חסר בגשר רבע. כל חלק שעל השולחן ארוך בדיוק כמו אותו חלק בגשר.';
+  static const bridgeMore = 'החלק מונח, ועדיין יש רווח. מה עוד ימלא אותו? נגיעה בקרש החדש מורידה אותו.';
+  static const bridgeStill = 'פיפ עצר: עדיין יש רווח. מה ימלא אותו?';
+  static const bridgeTooLong = 'הקרש ארוך מהרווח: החלק המסומן עולה על הגדה. אפשר לחתוך לחלקים קטנים יותר.';
+  static const bridgeFull = 'הרווח מלא בדיוק. אפשר לעבור!';
+  static const bridgeCrossed = 'הגשר מגיע, ופיפ הגיע אל קוקו!';
+
+  /// The one thing to do now, over the picture. It never gives away what is asked.
+  static const bridgeDo = {
+    'fell': 'נוגעים בפיפ, והוא מנסה לעבור על הגשר',
+    'short': 'הגשר קצר מדי! בודקים למה',
+    'cut': 'נוגעים בכל קרש כדי לחתוך אותו',
+    'cut-2': 'עכשיו נוגעים בקרש הירוק',
+    'cut-4': 'עכשיו נוגעים בקרש הכחול',
+    'beside': 'נוגעים בחלק אחד כחול ובחלק אחד ירוק',
+    'beside-2': 'עכשיו נוגעים בחלק ירוק',
+    'beside-4': 'עכשיו נוגעים בחלק כחול',
+    'which': 'איזה חלק ארוך יותר? נוגעים בו',
+    'learned': 'פיפ הבין! חוזרים לתקן את הגשר',
+    'take': 'נוגעים בקרש שפיפ מבקש להוריד',
+    'saw': 'בוחרים לכמה חלקים לחתוך את הקרש',
+    'repair': 'נוגעים בחלק, והוא עובר לרווח בגשר',
+    'long': 'הקרש ארוך מדי. בוחרים מספר אחר',
+    'full': 'הרווח מלא! שולחים את פיפ לעבור',
+    'crossed': 'הגשר תוקן!',
+  };
+
+  /// One step at a time, and the last one says what to do.
+  static const bridgeHints = {
+    'fell': ['נוגעים בפיפ או בכפתור, ורואים עד איפה הוא מגיע.'],
+    'short': ['רבע הוא חלק אחד מתוך 4 חלקים שווים. שמינית היא חלק אחד מתוך 8.', 'בשולחן העבודה חותכים קרש אחד ל־4 וקרש אחד ל־8, ורואים איזה חלק ארוך יותר.'],
+    'cut': ['הקווים הלבנים מראים איפה הקרש ייחתך.', 'נוגעים בקרש הכחול, ואחריו בקרש הירוק.'],
+    'beside': ['כל חלק כחול הוא רבע מהקרש, וכל חלק ירוק הוא שמינית.', 'נוגעים באחד מהחלקים הכחולים, ואחריו באחד מהירוקים. הם יורדים למטה.'],
+    'which': ['שני החלקים מתחילים באותו מקום. מסתכלים איפה כל אחד מהם נגמר.', 'הכחול נגמר רחוק יותר. נוגעים בו.'],
+    'learned': ['אם מחלקים עוגה ל־8 ילדים במקום ל־4, כל ילד מקבל פחות.'],
+    'take': ['פיפ אמר green. נוגעים במילה ורואים מה היא אומרת.', 'green הוא ירוק. נוגעים בקרש הירוק.'],
+    'repair': [
+      'כמה רווחים כאלה היו ממלאים את כל הגשר?',
+      'ארבעה. לכן הרווח הוא רבע מהגשר. בחיתוך ל־4, כל חלק הוא רבע.',
+      'אפשר לחתוך ל־4 ולהניח חלק אחד. ואפשר לחתוך ל־8 ולהניח שני חלקים.',
+    ],
+    'full': ['נוגעים בכפתור ועוברים.'],
+    'crossed': ['שתי שמיניות הן רבע: 4 חלקים של הגשר, וכל אחד מהם נחתך לשניים.'],
+  };
+
+  /// The hints when a part of the gap is already filled, by the sixteenths that are left.
+  static List<String> bridgeRest(int left) => [
+        'משווים את הרווח שנשאר לחלקים שעל השולחן. איזה חלק באותו אורך, או קצר ממנו?',
+        switch (left) {
+          1 => 'בחיתוך ל־16, כל חלק ארוך בדיוק כמו הרווח שנשאר.',
+          2 => 'נשארה שמינית. היא חלק אחד בחיתוך ל־8, או שני חלקים בחיתוך ל־16.',
+          _ => 'נשארו שלושה חלקים מתוך 16. אפשר שמינית ועוד חלק אחד מתוך 16.',
+        },
+      ];
+
+  /// What Pip says, and the same in Hebrew. A word in brackets can be touched for its picture, its sound and its Hebrew.
+  static const bridgeSays = {
+    'fell': ('I built the [bridge]. Let\'s [cross] it!', 'בניתי את הגשר. בואו נעבור עליו!'),
+    'short': ('I [needed] [one quarter]. I [took] [one eighth], [because] 8 is [bigger] than 4.', 'הייתי צריך רבע. לקחתי שמינית, כי 8 גדול מ־4.'),
+    'cut': ('[Cut] the [blue] [plank] into 4 [parts]. [Cut] the [green] [plank] into 8 [parts].', 'לחתוך את הקרש הכחול ל־4 חלקים. לחתוך את הקרש הירוק ל־8 חלקים.'),
+    'beside': ('Put one [blue] part [next to] one [green] part.', 'להניח חלק כחול אחד ליד חלק ירוק אחד.'),
+    'which': ('Which part is [longer]?', 'איזה חלק ארוך יותר?'),
+    'shorter': ('This part is [shorter].', 'החלק הזה קצר יותר.'),
+    'learned': ('Now I see! More [parts] means [smaller] [parts].', 'עכשיו הבנתי! יותר חלקים פירושם חלקים קטנים יותר.'),
+    'take': ('Please [take away] the [green] [plank].', 'בבקשה להוריד את הקרש הירוק.'),
+    'stays': ('This [plank] is good. Please [take away] the [green] [plank].', 'הקרש הזה טוב. בבקשה להוריד את הקרש הירוק.'),
+    'repair': ('The [gap] is [one quarter]. [Cut] the wood and [fill] the [gap].', 'הרווח הוא רבע. לחתוך את העץ ולמלא את הרווח.'),
+    'more': ('There is still a [gap].', 'עדיין יש רווח.'),
+    'long': ('This [plank] is too [long].', 'הקרש הזה ארוך מדי.'),
+    'full': ('The [gap] is [full]. Let\'s [cross]!', 'הרווח מלא. בואו נעבור!'),
+    'crossed': ('Thank you! Now we can [cross] the [bridge].', 'תודה! עכשיו אפשר לעבור על הגשר.'),
+  };
+
+  /// The Hebrew of each English word, and its picture. A picture that is a number is that part of a plank.
+  static const bridgeWords = <String, (String, Object)>{
+    'bridge': ('גשר', '🌉'),
+    'cross': ('לעבור לצד השני', '🚶'),
+    'needed': ('הייתי צריך', '🤲'),
+    'took': ('לקחתי', '✊'),
+    'one quarter': ('רבע: חלק אחד מתוך 4 חלקים שווים', 4),
+    'one eighth': ('שמינית: חלק אחד מתוך 8 חלקים שווים', 2),
+    'because': ('כי', '💬'),
+    'bigger': ('גדול יותר', '🐘'),
+    'smaller': ('קטן יותר', '🐭'),
+    'cut': ('לחתוך', '✂️'),
+    'plank': ('קרש', '🪵'),
+    'parts': ('חלקים', '🍕'),
+    'blue': ('כחול', '🔵'),
+    'green': ('ירוק', '🟢'),
+    'next to': ('ליד', '👫'),
+    'longer': ('ארוך יותר', '🦒'),
+    'shorter': ('קצר יותר', '🐛'),
+    'long': ('ארוך', '🦒'),
+    'take away': ('להוריד, להרחיק', '👋'),
+    'gap': ('רווח, מקום ריק', '🕳️'),
+    'fill': ('למלא', '🧩'),
+    'full': ('מלא', '🥛'),
+  };
 }
