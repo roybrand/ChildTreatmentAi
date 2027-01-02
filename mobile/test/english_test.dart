@@ -111,8 +111,9 @@ void main() {
     }
   });
 
+  // The screen is narrow as a small phone, and long, so that everything on the page is built and can be found.
   testWidgets('a text is read from the left with its question under it, and its help holds the text too', (tester) async {
-    await _open(tester, _own, 'en5-read-stories', const Size(320, 900));
+    await _open(tester, _own, 'en5-read-stories', const Size(320, 1800));
     expect(find.byType(Passage), findsOneWidget);
     expect(tester.widget<Text>(find.text(_text)).textAlign, TextAlign.left);
     expect(find.text('Who goes with Tom?'), findsOneWidget);
@@ -123,7 +124,7 @@ void main() {
   });
 
   testWidgets('whole sentences to choose from stand one under another, and none is cut on a small phone', (tester) async {
-    await _open(tester, {..._own, 'questions': [(_own['questions']! as List)[1]]}, 'en7-going-to', const Size(320, 900));
+    await _open(tester, {..._own, 'questions': [(_own['questions']! as List)[1]]}, 'en7-going-to', const Size(320, 1800));
     for (var i = 0; i < 3; i++) {
       final text = find.descendant(of: find.byKey(ValueKey('sentence-$i')), matching: find.byType(Text));
       await tester.ensureVisible(text);

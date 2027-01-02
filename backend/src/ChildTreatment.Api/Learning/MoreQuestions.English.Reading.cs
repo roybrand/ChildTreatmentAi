@@ -24,7 +24,10 @@ public static partial class MoreQuestions
     }
 
     /// <summary>The texts are our own. They use the structures and the words of their class.</summary>
-    internal static readonly IReadOnlyDictionary<string, EnglishText[]> Texts = new Dictionary<string, EnglishText[]>
+    internal static readonly IReadOnlyDictionary<string, EnglishText[]> Texts =
+        FirstTexts().Concat(MoreTexts()).GroupBy(t => t.Key).ToDictionary(g => g.Key, g => g.SelectMany(t => t.Value).ToArray());
+
+    private static Dictionary<string, EnglishText[]> FirstTexts() => new()
     {
         ["en4-read-short"] =
         [

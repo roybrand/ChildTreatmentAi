@@ -10,9 +10,9 @@ public static class EnglishBank
     private const string Choose = "בחרו את המילה שמשלימה את המשפט.";
 
     /// <summary>A verb with its forms written out, and something that can follow it.</summary>
-    private sealed record Verb(string Base, string S, string Ing, string Past, string Participle, string After);
+    internal sealed record Verb(string Base, string S, string Ing, string Past, string Participle, string After);
 
-    private static readonly Verb[] Verbs =
+    internal static readonly Verb[] Verbs =
     [
         new("play", "plays", "playing", "played", "played", "football"),
         new("eat", "eats", "eating", "ate", "eaten", "an apple"),
@@ -37,7 +37,7 @@ public static class EnglishBank
         ("The cake", Verbs[2]), ("The letter", Verbs[3]), ("Dinner", Verbs[12]),
     ];
 
-    private static readonly (string Word, bool Third, bool Plural)[] Subjects =
+    internal static readonly (string Word, bool Third, bool Plural)[] Subjects =
     [
         ("I", false, false), ("You", false, true), ("He", true, false), ("She", true, false),
         ("We", false, true), ("They", false, true), ("Dana", true, false), ("My brother", true, false),
