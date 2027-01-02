@@ -23,7 +23,8 @@ class Speaker {
 
   /// Speaks after anything already being said, a little slower than usual.
   /// [language] is a BCP 47 tag such as he-IL or en-US.
-  static void speak(String text, {String language = 'he-IL'}) {
+  /// [voice] is 1 for the woman in a conversation, and is told apart by its pitch.
+  static void speak(String text, {String language = 'he-IL', bool slowly = false, int voice = 0}) {
     if (!available || text.trim().isEmpty) {
       return;
     }
@@ -35,18 +36,19 @@ class Speaker {
       try {
         if (!_ready) {
           await _tts.awaitSpeakCompletion(true);
-          await _tts.setSpeechRate(0.45);
           // The word being said, so the text on screen can light it up.
           _tts.setProgressHandler((text, start, end, word) => readingNow.value = ReadingAt(text, start, end));
           _tts.setCompletionHandler(() => readingNow.value = null);
           _ready = true;
         }
-        final voice = await _tts.isLanguageAvailable(language);
+        final has = await _tts.isLanguageAvailable(language);
         // Android answers true, iOS answers 1.
-        if (voice != true && voice != 1) {
+        if (has != true && has != 1) {
           return;
         }
         await _tts.setLanguage(language);
+        await _tts.setSpeechRate(slowly ? 0.28 : 0.45);
+        await _tts.setPitch(voice == 1 ? 1.35 : 1);
         await _tts.speak(text);
       } catch (_) {
         // A voice that fails must never interrupt the learner.

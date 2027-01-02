@@ -190,7 +190,7 @@ public static class PlaySets
         for (var attempt = 0; rounds.Count < count && attempt < 60 * count; attempt++)
         {
             // A text needs quiet and room. It is read in practice, and not in the middle of a game.
-            if (MoreQuestions.IsReading(id))
+            if (MoreQuestions.IsForPracticeOnly(id))
                 break;
             if (game == Lab)
             {

@@ -26,7 +26,7 @@ public sealed record HelpSmall(string Text, string? Math, string Answer, IReadOn
 /// words of the question are explained by the app, from its glossary.
 /// </summary>
 /// <param name="More">A second explanation, told another way, when the question has one.</param>
-public sealed record Help(Line Ask, HelpTry? Try, IReadOnlyList<Line>? More, HelpSmall? Small, PracticeQuestion Similar);
+public sealed record Help(Line Ask, HelpTry? Try, IReadOnlyList<Line>? More, HelpSmall? Small, PracticeQuestion Similar, string? Heard = null);
 
 /// <summary>
 /// The help for each kind of question, made from the numbers of the very question the learner is on. Written by

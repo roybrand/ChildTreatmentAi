@@ -29,9 +29,11 @@ public sealed record CurriculumFile(string Subject, string Country, CurriculumSo
 /// person of the world who asks it say who they are: a shop role asking a bare equation would be beside the point.</param>
 /// <param name="Method">The steps of the method, with no numbers, to tick while working. Null for one-step questions.</param>
 /// <param name="Picture">What the question is about, when it has to be seen, such as a graph to read.</param>
+/// <param name="Heard">English to be said aloud by the device, in a question of listening. Each line of a conversation begins
+/// with the name of who says it. The app writes it only when it is asked to, or when the device has no English voice.</param>
 public sealed record PracticeQuestion(
     string Id, string Text, string? Math, IReadOnlyList<string>? Choices = null, Visual? Game = null, bool Story = false,
-    IReadOnlyList<string>? Options = null, IReadOnlyList<string>? Method = null, Visual? Picture = null);
+    IReadOnlyList<string>? Options = null, IReadOnlyList<string>? Method = null, Visual? Picture = null, string? Heard = null);
 
 /// <param name="Hint">When the answer is one a known mistake leads to, a hint about that mistake. Never a mark.</param>
 public sealed record PracticeCheck(
@@ -140,12 +142,12 @@ public sealed class Curriculum
 
     /// <summary>What tells one question from another. Some are asked in the same words, and differ in their answers or their picture.</summary>
     internal static string SameAs(Question question) =>
-        question.Ask.Text + question.Ask.Math + string.Join('|', (question.Choices ?? []).Order(StringComparer.Ordinal)) + string.Join(',', question.Picture?.Numbers ?? []);
+        question.Ask.Text + question.Ask.Math + question.Heard + string.Join('|', (question.Choices ?? []).Order(StringComparer.Ordinal)) + string.Join(',', question.Picture?.Numbers ?? []);
 
     // An easy question says so in its id, so it is rebuilt as an easy one when its answer is checked.
     private static PracticeQuestion Handed(string subtopicId, string generator, int seed, bool easy, Question question, bool story) =>
         new($"{subtopicId}:{seed}{(easy ? ":e" : "")}", question.Ask.Text, question.Ask.Math, question.Choices, question.Game, story,
-            question.Choices is null ? AnswerOptions.Around(question.Answer, seed, question.Decimal) : null, MethodBank.For(generator), Figures.For(generator, question));
+            question.Choices is null ? AnswerOptions.Around(question.Answer, seed, question.Decimal) : null, MethodBank.For(generator), Figures.For(generator, question), question.Heard);
 
     private static bool Told(Subtopic subtopic, Story? story) =>
         story is not null && QuestionBank.WithStory.Contains(subtopic.Generator!);
@@ -181,20 +183,20 @@ public sealed class Curriculum
         {
             // These kinds have no picture to move. What helps is the same kind with gentle numbers: once solved step by
             // step, and once for the learner to try.
-            var known = new HashSet<Line> { question.Ask };
+            var known = new HashSet<(Line, string?)> { (question.Ask, question.Heard) };
             (PracticeQuestion Handed, Question Made) Another()
             {
                 for (var turns = 0; ; turns++)
                 {
                     var other = Make(id, generator == MoreQuestions.Only ? MoreQuestions.Like(id, questionId, random) : random.Next(), easy: true, kind: kind)!.Value;
-                    if (known.Add(other.Made.Ask) || turns > 20)
+                    if (known.Add((other.Made.Ask, other.Made.Heard)) || turns > 20)
                         return other;
                 }
             }
             var example = Another().Made;
             // The text is already in sight, so only the other question about it is added.
-            var asked = MoreQuestions.IsReading(id) ? new Line("שאלה אחרת על אותו טקסט:", example.Ask.Math!.Split("\n\n")[^1]) : example.Ask;
-            return new Help(question.Ask, question.Try, [asked, .. example.Steps], question.Small, Another().Handed);
+            var asked = MoreQuestions.IsReading(id) ? new Line(question.Heard is null ? "שאלה אחרת על אותו טקסט:" : "שאלה אחרת על מה ששמענו:", example.Ask.Math!.Split("\n\n")[^1]) : example.Ask;
+            return new Help(question.Ask, question.Try, [asked, .. example.Steps], question.Small, Another().Handed, question.Heard);
         }
         if (!HelpBank.Generators.Contains(generator))
             return null;

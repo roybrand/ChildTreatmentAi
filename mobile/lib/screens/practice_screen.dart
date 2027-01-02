@@ -17,6 +17,7 @@ import '../widgets/crisis_button.dart';
 import '../widgets/cartoon.dart';
 import '../widgets/errors.dart';
 import '../widgets/read_aloud_button.dart';
+import '../widgets/listen_panel.dart';
 import '../widgets/reading_text.dart';
 import '../widgets/responsive.dart';
 import '../widgets/scene.dart';
@@ -263,7 +264,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
   List<_TopicGame> _gamesOn(Subtopic subtopic) {
     // A text is read in practice only.
     final (s, g, t) = _places[subtopic.id]!;
-    if (!subtopic.hasQuestions || _subjects![s].grades[g].topics[t].domain == 'reading') {
+    if (!subtopic.hasQuestions || practiceOnlyDomains.contains(_subjects![s].grades[g].topics[t].domain)) {
       return const [];
     }
     final subject = _subjects![_places[subtopic.id]!.$1].subject == 'english' ? 'english' : 'math';
@@ -1523,7 +1524,8 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
           // The set ends the usual way.
         }
       }
-    } else if (!gotIt && !_isEasy(question)) {
+      // Questions about one text stay together, without one about another text between them.
+    } else if (!gotIt && !_isEasy(question) && !_onOneText(question)) {
       try {
         final easier = await _fetch(count: 1, easy: true);
         questions = [...questions.sublist(0, _index + 1), ...easier, ...questions.sublist(_index + 1)];
@@ -1642,6 +1644,8 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
 
   /// An easy question carries a mark at the end of its id.
   static bool _isEasy(PracticeQuestion question) => question.id.endsWith(':e');
+
+  static bool _onOneText(PracticeQuestion question) => question.id.contains('-read-') || question.id.contains('-listen-talks');
 
   Future<void> _showHow() async {
     try {
@@ -1764,7 +1768,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Text(
-                      _reassure ? '${Strings.practiceNotSureReply} ${Strings.practiceEasier}' : Strings.practiceEasier,
+                      [if (_reassure) Strings.practiceNotSureReply, _english ? Strings.practiceSimilar : Strings.practiceEasier].join(' '),
                       style: theme.textTheme.labelLarge?.copyWith(color: scheme.primary),
                       textAlign: TextAlign.center,
                     ),
@@ -1787,6 +1791,10 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                       answer: !solved ? null : question.choices.isEmpty ? _answer.text : question.choices.elementAtOrNull(int.tryParse(_answer.text) ?? -1),
                     ),
                   ),
+                ],
+                if (question.heard case final heard?) ...[
+                  const SizedBox(height: 16),
+                  ListenPanel(heard, key: ValueKey('listen-${question.id}')),
                 ],
                 if (question.ask.math != null) ...[
                   const SizedBox(height: 16),

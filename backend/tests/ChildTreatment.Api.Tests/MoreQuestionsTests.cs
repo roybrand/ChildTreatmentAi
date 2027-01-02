@@ -146,4 +146,67 @@ public class MoreQuestionsTests
             }
         }
     }
+
+    [Fact]
+    public void A_talk_holds_what_its_answers_quote_and_its_words_are_sent_to_be_heard()
+    {
+        foreach (var (id, talks) in MoreQuestions.Talks)
+        {
+            foreach (var talk in talks)
+            {
+                Assert.Equal(MoreQuestions.QuestionsPerText, talk.Questions.Length);
+                Assert.DoesNotMatch(@"\d", talk.Text);
+                // Two who speak, and one of them is a woman the app knows, so that their voices differ.
+                var people = Regex.Matches(talk.Text, "^([A-Z][a-z]+): ", RegexOptions.Multiline).Select(m => m.Groups[1].Value).Distinct().ToList();
+                Assert.True(people.Count is 0 or 2, talk.Text);
+                if (people.Count == 2)
+                    Assert.Single(people.Intersect(["Anna", "Ruth", "Emma", "Lily", "Maya"]));
+                Assert.All(talk.Questions, q => Assert.True(q.Split(" >> ") is [_, _, var quote, _] && talk.Text.Contains(quote), q));
+            }
+            for (var seed = 0; seed < 10; seed++)
+            {
+                var set = Curriculum.Questions(id, 5, new Random(seed), mixed: true)!;
+                Assert.Single(set.Select(q => q.Heard).Distinct());
+                Assert.Equal(5, set.Select(q => q.Math).Distinct().Count());
+                // What is said is not written in the question, and help brings another question on the same talk.
+                Assert.All(set, q => Assert.DoesNotContain(q.Heard!.Split('\n')[0], q.Text + q.Math));
+                var help = Curriculum.Help(set[0].Id, new Random(seed))!;
+                Assert.Equal(set[0].Heard, help.Heard);
+                Assert.Equal(set[0].Heard, help.Similar.Heard);
+                Assert.NotEqual(set[0].Math, help.Similar.Math);
+            }
+        }
+    }
+
+    [Fact]
+    public void A_sentence_that_is_heard_fits_one_answer_and_is_not_written_before_it()
+    {
+        var all = MoreQuestions.Subtopics.Where(s => s.EndsWith("-listen-sentences", StringComparison.Ordinal)).ToList();
+        Assert.Equal(6, all.Count);
+        foreach (var id in all)
+        {
+            for (var seed = 0; seed < 400; seed++)
+            {
+                var q = MoreQuestions.Make(id, null, seed, easy: false);
+                Assert.NotNull(q.Heard);
+                Assert.DoesNotMatch(@"\d", q.Heard);
+                Assert.DoesNotContain(q.Heard!, q.Ask.Text + q.Ask.Math);
+                Assert.Equal(q.Heard, q.Steps[0].Math);
+                // A word that is missing from the sentence is the one that is said.
+                if (q.Ask.Math is { } gap)
+                    Assert.Equal(q.Heard, gap.Replace("___", q.Choices![(int)q.Answer.Numerator]));
+                // No hint says the answer.
+                Assert.All(q.Slips!, s => Assert.DoesNotContain($"\u2066{q.Choices![(int)q.Answer.Numerator]}\u2069", s.Hint));
+            }
+            Assert.True(Enumerable.Range(0, 400).Select(s => MoreQuestions.Make(id, null, s, false).Heard).Distinct().Count() >= 50, id);
+        }
+    }
+
+    [Theory]
+    [InlineData(7, "seven")]
+    [InlineData(13, "thirteen")]
+    [InlineData(30, "thirty")]
+    [InlineData(47, "forty-seven")]
+    [InlineData(350, "three hundred and fifty")]
+    public void A_number_is_said_in_words(int number, string said) => Assert.Equal(said, MoreQuestions.InWords(number));
 }

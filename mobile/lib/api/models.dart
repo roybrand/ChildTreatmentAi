@@ -438,7 +438,11 @@ class PracticeQuestion {
     this.options = const [],
     this.method = const [],
     this.picture,
+    this.heard,
   });
+
+  /// English to be said by the device, in a question of listening. It is not written unless asked for.
+  final String? heard;
 
   /// What has to be seen to answer, such as a graph. Its caption says the same in words.
   final SolutionVisual? picture;
@@ -471,6 +475,7 @@ class PracticeQuestion {
         options: ((json['options'] as List<dynamic>?) ?? const []).cast<String>(),
         method: ((json['method'] as List<dynamic>?) ?? const []).cast<String>(),
         picture: _visual(json['picture']),
+        heard: json['heard'] as String?,
       );
 }
 
@@ -1025,7 +1030,10 @@ class HelpSmall {
 
 /// Other kinds of help for one question, for after its solution did not make it clear.
 class Help {
-  const Help({required this.ask, this.move, this.more = const [], this.small, required this.similar});
+  const Help({required this.ask, this.move, this.more = const [], this.small, required this.similar, this.heard});
+
+  /// What was listened to in the question.
+  final String? heard;
 
   final MathLine ask;
   final HelpTry? move;
@@ -1039,6 +1047,7 @@ class Help {
         more: _each(json['more'], MathLine.fromJson),
         small: json['small'] == null ? null : HelpSmall.fromJson(json['small'] as Map<String, dynamic>),
         similar: PracticeQuestion.fromJson(json['similar'] as Map<String, dynamic>),
+        heard: json['heard'] as String?,
       );
 }
 

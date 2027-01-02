@@ -74,7 +74,7 @@ public class PlaySetsTests
             {
                 var set = PlaySets.Make(Curriculum, WorldGuide.Default, PlaySets.Sky, PlaySets.Math, 3, new Random(seed), topic: topic.Id);
                 // A text is read in practice only.
-                Assert.Equal(topic.Generator is not null && !MoreQuestions.IsReading(topic.Id), set is not null);
+                Assert.Equal(topic.Generator is not null && !MoreQuestions.IsForPracticeOnly(topic.Id), set is not null);
                 if (set is null)
                     continue;
                 Assert.Equal(topic.Id, set.SubtopicId);

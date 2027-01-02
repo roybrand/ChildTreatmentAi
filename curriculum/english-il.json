@@ -1,5 +1,5 @@
 {
-  "_about": "English as a foreign language in Israel, grades 4 to 9, as a skill map: grammar, vocabulary and reading. The grammatical structures are taken from the tables of structures in the Ministry of Education's English Curriculum 2020, for elementary school (grades 4 to 6) and for junior high school (grades 7 to 9). The junior high document names which structures are new in each of grades 7, 8, and 9, and we follow it. The elementary document gives the structures as stages across three years, so which of them sit under which grade here is our own split. Most of the words are in the Ministry's word lists (Pre-Band I, Band I, Band II), grouped by subject by us: each group is a small selection, and not the whole list. The sentences and the texts are our own. Listening, speaking, and writing are in the curriculum and not in this file. Hours are 0 because the curriculum gives none per structure. Sub-topic titles are ours.",
+  "_about": "English as a foreign language in Israel, grades 4 to 9, as a skill map: grammar, vocabulary, reading and listening. The grammatical structures are taken from the tables of structures in the Ministry of Education's English Curriculum 2020, for elementary school (grades 4 to 6) and for junior high school (grades 7 to 9). The junior high document names which structures are new in each of grades 7, 8, and 9, and we follow it. The elementary document gives the structures as stages across three years, so which of them sit under which grade here is our own split. Most of the words are in the Ministry's word lists (Pre-Band I, Band I, Band II), grouped by subject by us: each group is a small selection, and not the whole list. The sentences and the texts are our own. What is listened to is our own too, and is said by the voice of the device. Speaking and writing are in the curriculum and not in this file. Hours are 0 because the curriculum gives none per structure. Sub-topic titles are ours.",
   "subject": "english",
   "country": "IL",
   "source": {
@@ -38,6 +38,13 @@
           "title": "קריאה", "title_en": "Reading",
           "subtopics": [
             { "id": "en4-read-short", "title": "טקסטים קצרים", "title_en": "Short texts", "generator": "more" }
+          ]
+        },
+        {
+          "id": "en4-listening", "domain": "listening", "round": 1, "hours": 0, "title": "הקשבה", "title_en": "Listening",
+          "subtopics": [
+            { "id": "en4-listen-sentences", "title": "מילים, מספרים ומשפטים", "title_en": "Words, numbers and sentences", "generator": "more" },
+            { "id": "en4-listen-talks", "title": "שיחות והודעות", "title_en": "Conversations and announcements", "generator": "more" }
           ]
         }
       ]
@@ -97,6 +104,13 @@
             { "id": "en5-read-messages", "title": "הודעות", "title_en": "Messages", "generator": "more" },
             { "id": "en5-read-stories", "title": "סיפורים קצרים", "title_en": "Short stories", "generator": "more" }
           ]
+        },
+        {
+          "id": "en5-listening", "domain": "listening", "round": 1, "hours": 0, "title": "הקשבה", "title_en": "Listening",
+          "subtopics": [
+            { "id": "en5-listen-sentences", "title": "מילים, מספרים ומשפטים", "title_en": "Words, numbers and sentences", "generator": "more" },
+            { "id": "en5-listen-talks", "title": "שיחות והודעות", "title_en": "Conversations and announcements", "generator": "more" }
+          ]
         }
       ]
     },
@@ -152,6 +166,13 @@
           "subtopics": [
             { "id": "en6-read-information", "title": "מידע והוראות", "title_en": "Information and instructions", "generator": "more" },
             { "id": "en6-read-stories", "title": "סיפורים", "title_en": "Stories", "generator": "more" }
+          ]
+        },
+        {
+          "id": "en6-listening", "domain": "listening", "round": 1, "hours": 0, "title": "הקשבה", "title_en": "Listening",
+          "subtopics": [
+            { "id": "en6-listen-sentences", "title": "מילים, מספרים ומשפטים", "title_en": "Words, numbers and sentences", "generator": "more" },
+            { "id": "en6-listen-talks", "title": "שיחות והודעות", "title_en": "Conversations and announcements", "generator": "more" }
           ]
         }
       ]
@@ -214,6 +235,13 @@
             { "id": "en7-read-messages", "title": "מודעות והודעות", "title_en": "Notices and messages", "generator": "more" },
             { "id": "en7-read-stories", "title": "סיפורים", "title_en": "Stories", "generator": "more" }
           ]
+        },
+        {
+          "id": "en7-listening", "domain": "listening", "round": 1, "hours": 0, "title": "הקשבה", "title_en": "Listening",
+          "subtopics": [
+            { "id": "en7-listen-sentences", "title": "מילים, מספרים ומשפטים", "title_en": "Words, numbers and sentences", "generator": "more" },
+            { "id": "en7-listen-talks", "title": "שיחות והודעות", "title_en": "Conversations and announcements", "generator": "more" }
+          ]
         }
       ]
     },
@@ -264,6 +292,13 @@
             { "id": "en8-read-information", "title": "טקסטים של מידע", "title_en": "Information texts", "generator": "more" },
             { "id": "en8-read-stories", "title": "סיפורים", "title_en": "Stories", "generator": "more" }
           ]
+        },
+        {
+          "id": "en8-listening", "domain": "listening", "round": 1, "hours": 0, "title": "הקשבה", "title_en": "Listening",
+          "subtopics": [
+            { "id": "en8-listen-sentences", "title": "מילים, מספרים ומשפטים", "title_en": "Words, numbers and sentences", "generator": "more" },
+            { "id": "en8-listen-talks", "title": "שיחות והודעות", "title_en": "Conversations and announcements", "generator": "more" }
+          ]
         }
       ]
     },
@@ -311,6 +346,13 @@
           "subtopics": [
             { "id": "en9-read-opinions", "title": "טקסטים של דעה", "title_en": "Opinion texts", "generator": "more" },
             { "id": "en9-read-information", "title": "טקסטים של מידע", "title_en": "Information texts", "generator": "more" }
+          ]
+        },
+        {
+          "id": "en9-listening", "domain": "listening", "round": 1, "hours": 0, "title": "הקשבה", "title_en": "Listening",
+          "subtopics": [
+            { "id": "en9-listen-sentences", "title": "מילים, מספרים ומשפטים", "title_en": "Words, numbers and sentences", "generator": "more" },
+            { "id": "en9-listen-talks", "title": "שיחות והודעות", "title_en": "Conversations and announcements", "generator": "more" }
           ]
         }
       ]

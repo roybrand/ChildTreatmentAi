@@ -31,10 +31,10 @@ A child's difficulty has many possible causes. The app does not ask which, and h
 | Lessons | Fractions with the Mixer game, set by the Tutor in the learner's world | Built |
 | Practice | The Israeli curriculum for grades 7 to 9 by grade, topic, and sub-topic, with practice questions made and checked by code and a step-by-step solution for each | Built for 42 of 72 sub-topics |
 | Practice | Questions set in the learner's world, word problems, and questions about graphs and shapes | Next |
-| Practice | English for grades 4 to 9: grammar in several kinds of question, 214 words by subject, and short texts with questions | Built: 90 sub-topics. Needs an English teacher's reading |
+| Practice | English for grades 4 to 9: grammar in several kinds of question, 214 words by subject, short texts with questions, and listening | Built: 102 sub-topics. Needs an English teacher's reading |
 | Practice | First English words from the learner's world, in three circles that widen as the learner grows comfortable | Built |
 | Home | Named people of the learner's world who greet and ask, and a word of the day | Built |
-| Practice | English listening and writing, and grammar set in the learner's world | Next |
+| Practice | English writing, and grammar set in the learner's world | Next |
 | Practice | Foundations of grades 3 and 4: adding and subtracting to 1000, the times table, division facts, two-digit times one-digit, comparing fractions, a fraction of an amount. Adding and subtracting fractions in grade 5 | Built, our own grade placement, not read by a teacher |
 | Start | "Where do I start?" on any sub-topic that builds on others: a few unmarked questions that go back only where an answer did not hold, ending in a path and what the learner already has | Built |
 | Calm | A learner-started breathing pause with no timer, an honest "not clear to me yet" answer, and one gentle offer of a pause after two hard questions in a row | Built |

@@ -25,6 +25,29 @@ class SpokenLine {
   int get hashCode => Object.hash(text, language);
 }
 
+/// The language of what is listened to.
+const listeningLanguage = 'en-US';
+
+final _speaks = RegExp(r'^([A-Z][a-z]+): ');
+final _sentenceEnd = RegExp(r'(?<=[.!?])\s+');
+
+/// The women of the conversations. Each conversation is between one of them and a man, so their voices differ.
+const _women = {'Anna', 'Ruth', 'Emma', 'Lily', 'Maya'};
+
+/// What is listened to, sentence by sentence, with the voice that says each: 1 for a woman in a conversation, and 0.
+/// The name before what someone says is for the written words, and is not said. Short pieces also keep a browser
+/// from falling silent in the middle of a long text.
+List<({String text, int voice})> heardParts(String heard) {
+  return [
+    for (final line in heard.split('\n'))
+      ...() {
+        final name = _speaks.firstMatch(line);
+        final voice = _women.contains(name?[1]) ? 1 : 0;
+        return [for (final part in line.substring(name?.end ?? 0).split(_sentenceEnd)) (text: part, voice: voice)];
+      }(),
+  ];
+}
+
 final _hebrew = RegExp('[א-ת]');
 final _letterMissing = RegExp(r'(^|[A-Za-z ])_([A-Za-z ]|$)');
 final _speakable = RegExp('[A-Za-z0-9א-ת]');

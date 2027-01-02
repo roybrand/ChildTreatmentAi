@@ -2,6 +2,13 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2027-01-02: Listening in English is said by the device, and its words can always be seen
+
+- The voice is the device's own and not a recording: it costs nothing, and every sentence can be changed. How it sounds depends on the device
+- The learner listens as often as wanted, and can slow it down. Nothing plays by itself, and nothing counts how many times
+- The words are one touch away, before an answer too, and looking at them changes nothing in what is recorded. It fits a learner who hears with difficulty, and using a help should never cost the learner anything. The price is that a success here may have been by reading
+- With no English voice, the words are written and the page says so, instead of a button that does nothing
+
 ## 2027-01-02: English is grammar, words and reading, from grade 4, written by hand
 
 - The founder asked for every topic of the subject, as in mathematics. The topics come from the Ministry's English Curriculum 2020 and its word lists. The sentences and the texts are ours

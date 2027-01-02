@@ -11,6 +11,7 @@ import 'package:child_treatment/main.dart';
 import 'package:child_treatment/home/look.dart';
 import 'package:child_treatment/screens/practice_screen.dart';
 import 'package:child_treatment/strings.dart';
+import 'package:child_treatment/widgets/listen_panel.dart';
 import 'package:child_treatment/widgets/passage.dart';
 import 'package:child_treatment/widgets/scene.dart';
 import 'package:child_treatment/widgets/sfx.dart';
@@ -137,6 +138,54 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('what is heard is written where there is no English voice, and the help holds it too', (tester) async {
+    const heard = 'Anna: Is it big?\nTom: No. It is small.';
+    await _open(tester, {
+      ..._own,
+      'questions': [
+        {'id': 'en4-listen-talks:0', 'text': 'מקשיבים, ועונים על השאלה.', 'math': 'Is it big?', 'heard': heard, 'choices': ['No', 'Yes', 'It is red']},
+      ],
+      'help': {..._own['help']! as Map, 'heard': heard},
+    }, 'en4-listen-talks', const Size(320, 1800));
+    expect(find.byType(ListenPanel), findsOneWidget);
+    // The tests have no voice.
+    expect(find.text(Strings.listenNoVoice), findsOneWidget);
+    expect(tester.widget<Text>(find.text(heard)).textAlign, TextAlign.left);
+    await tester.tap(find.text(Strings.practiceShowHow));
+    await _wait(tester);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the words of what is heard wait until they are asked for', (tester) async {
+    ListenPanel.voiceInTest = true;
+    addTearDown(() => ListenPanel.voiceInTest = null);
+    Widget panel(String heard) => MaterialApp(home: Scaffold(body: Center(child: SizedBox(width: 280, child: ListenPanel(heard)))));
+    await tester.pumpWidget(panel('I have two books.'));
+    expect(find.text('I have two books.'), findsNothing);
+    await tester.tap(find.text(Strings.listenPlay));
+    await tester.pump();
+    expect(find.text(Strings.listenAgain), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('listen-slow')));
+    await tester.tap(find.byKey(const ValueKey('listen-words')));
+    await tester.pump();
+    expect(find.text('I have two books.'), findsOneWidget);
+    // The words of the next question wait again.
+    await tester.pumpWidget(panel('It is red.'));
+    expect(find.text('It is red.'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('a conversation is said sentence by sentence, in two voices, without the names', () {
+    expect(heardParts('Anna: Hi, Tom! Is it big?\nTom: No. It is small.\nAnna: OK.'), [
+      (text: 'Hi, Tom!', voice: 1),
+      (text: 'Is it big?', voice: 1),
+      (text: 'No.', voice: 0),
+      (text: 'It is small.', voice: 0),
+      (text: 'OK.', voice: 1),
+    ]);
+    expect(heardParts('Good morning, class! Today is Monday.'), [(text: 'Good morning, class!', voice: 0), (text: 'Today is Monday.', voice: 0)]);
+  });
+
   test('a word with a missing letter is not said, and a sentence with a missing word is', () {
     expect(spokenLine('איזו אות חסרה?', 'do_', english: true), hasLength(1));
     expect(spokenLine('איזו אות חסרה?', 'A _ C', english: true), hasLength(1));
@@ -144,6 +193,8 @@ void main() {
   });
 
   testWidgets('how English looks on a phone', skip: _sets == null, (tester) async {
+    ListenPanel.voiceInTest = true;
+    addTearDown(() => ListenPanel.voiceInTest = null);
     for (final file in Directory(_sets!).listSync().whereType<File>().where((f) => f.path.endsWith('.json') && f.uri.pathSegments.last.startsWith('en'))) {
       final id = file.uri.pathSegments.last.replaceAll('.json', '');
       final set = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;

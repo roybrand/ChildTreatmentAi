@@ -111,7 +111,7 @@ public sealed record Question(
     Line Ask, Rational Answer, IReadOnlyList<Line> Steps, Visual? Visual = null, IReadOnlyList<Line>? More = null,
     IReadOnlyList<string>? Choices = null, Visual? Game = null, IReadOnlyList<Slip>? Slips = null, bool OfX = false,
     IReadOnlyList<int>? Of = null, Visual? Picture = null, HelpTry? Try = null, HelpSmall? Small = null,
-    Visual? Figure = null, bool Decimal = false)
+    Visual? Figure = null, bool Decimal = false, string? Heard = null)
 {
     /// <summary>An answer to this question, as the learner writes it.</summary>
     public string Written(Rational value) => Decimal ? value.ToDecimalText() : value.ToString();

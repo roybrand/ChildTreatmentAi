@@ -73,14 +73,16 @@ Asked for by the founder, who found the explanations vague and the questions dul
 - **Help for the added kinds** is another example solved step by step, and then a similar question. They have no picture to move and few have a drawing, which the plain kinds do have
 - **Also:** pages that scroll show a scroll bar, and the topic list shows each game that a topic can be played in
 - **Not done:** grades 1, 2 and 10 to 12 have nothing
-- **English, grades 4 to 9.** There are now 90 sub-topics where there were 28, and grade 4 is new. The files are `MoreQuestions.English*.cs`
+- **English, grades 4 to 9.** There are now 102 sub-topics where there were 28, and grade 4 is new. The files are `MoreQuestions.English*.cs`
   - Grammar: 55 sub-topics. 27 of them are new, from the Ministry's tables and can-do statements. Each has at least two kinds of question, most of them three or four: fill in, judge a sentence, say a Hebrew sentence in English, answer, find the question, and tell what a sentence says
   - Vocabulary: 24 groups with 214 words, each word with its meaning, its own sentence, and its spelling. Most of the words are in the Ministry's word lists, and the groups are a small selection of them
   - Reading: 11 sub-topics with 44 short texts, four for each, and five questions on each, one after another. Every answer quotes the line that holds it. Texts are read in practice only, and not in the games
   - Every wrong answer has a hint. In practice, an English question now has the help button too: another example, and a similar question
+  - **Listening, the same day.** Each class has two sub-topics, 12 in all. One is single sentences: a word told from one that sounds like it, a number, an hour, a price or a date, what the sentence says, and what to answer. The other is conversations and announcements, two for each class with five questions on each. The words are ours (`MoreQuestions.English.Listening.cs`), and the voice is the device's own, so nothing is recorded and no model is called. The learner listens as many times as wanted, at the usual pace or slowly, and can see the words at any time. A conversation has two voices. On a device with no English voice the words are written and the page says why. It is for practice and not in the games. **Seen:** pictures of the screens; in Edge, a check that the sentences reach two English voices in order. **Not heard by anyone yet**, and not tried on a phone
+  - A question missed in the middle of a text is no longer followed by one about another text, and an English question is no longer announced as having smaller numbers
   - **More questions, the same day.** 27 grammar sub-topics got one or two added kinds each. Most are put together by code from short lists, so a sub-topic that had 9 to 16 different questions now has between 20 and several hundred. They are in `MoreQuestions.English.Made.cs`, and the added texts in `MoreQuestions.English.Texts.cs`
-  - **Limits:** four grammar sub-topics whose questions are written by hand still have only about 20 to 25 different questions (greetings, connectors, if and when, adverbs), and a reading sub-topic has four texts, so they repeat after several sets. No listening, speaking or writing. The games ask only the questions with short answers. **Not checked:** an English teacher, a child
-- 2,200 backend tests and 222 app tests pass
+  - **Limits:** four grammar sub-topics whose questions are written by hand still have only about 20 to 25 different questions (greetings, connectors, if and when, adverbs), and a reading sub-topic has four texts, so they repeat after several sets. No speaking or writing. The games ask only the questions with short answers. **Not checked:** an English teacher, a child
+- 2,375 backend tests and 225 app tests pass
 - **Not checked:** no mathematics teacher has read the questions, the Hebrew, or the split into sub-topics, and no child has tried them
 
 ## Built on 2027-01-01: Portal Heroes, and questions for every topic
@@ -386,7 +388,7 @@ Spending:
 1. Founder plays the lesson and goes through the profile interview, and says what feels wrong
 2. Run the evaluations of the two agents that are switched on, `learner-profile` and `tutor`. Needs the founder's go-ahead; about $0.50 for both on the testing models, about $1 on the production models
 3. A mathematics teacher reads the practice questions and solutions, a sample from each sub-topic
-4. English: listening and writing
+4. English: writing
 5. A record of what each learner practised, and a progress view for the parent
 6. A second game template, a balance for equations, tied to its sub-topic in the skill map
 7. The learner's own sign-in

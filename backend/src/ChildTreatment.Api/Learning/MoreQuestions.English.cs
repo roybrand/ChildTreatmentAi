@@ -74,7 +74,7 @@ public static partial class MoreQuestions
     };
 
     private static Dictionary<string, Func<Random, Question>[]> English() =>
-        new Dictionary<string, Func<Random, Question>[]>([.. EnglishGrammar(), .. EnglishMoreGrammar(), .. EnglishWords(), .. EnglishReading()])
+        new Dictionary<string, Func<Random, Question>[]>([.. EnglishGrammar(), .. EnglishMoreGrammar(), .. EnglishWords(), .. EnglishReading(), .. EnglishListening()])
             .Concat(EnglishMade()).GroupBy(k => k.Key).ToDictionary(g => g.Key, g => g.SelectMany(k => k.Value).ToArray());
 
     /// <summary>More kinds for the sub-topics whose plain question is in <see cref="EnglishBank"/>.</summary>

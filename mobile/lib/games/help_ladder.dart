@@ -5,6 +5,7 @@ import '../api/models.dart';
 import '../learning/glossary.dart';
 import '../strings.dart';
 import '../widgets/errors.dart';
+import '../widgets/listen_panel.dart';
 import '../widgets/passage.dart';
 import '../widgets/read_aloud_button.dart';
 import '../widgets/reading_text.dart';
@@ -242,6 +243,7 @@ class _HelpWindowState extends State<_HelpWindow> {
         if (way != _Way.similar) ...[
           if (widget.example) Text(Strings.helpExample, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
           _Asked(help.ask),
+          if (help.heard case final heard?) Padding(padding: const EdgeInsets.only(bottom: 12), child: ListenPanel(heard)),
         ],
         KeyedSubtree(
           key: ValueKey(way),
@@ -716,6 +718,7 @@ class _SimilarQuestionState extends State<_SimilarQuestion> {
         const SizedBox(height: 6),
         ReadingText(question.ask.text, textAlign: TextAlign.center, style: theme.textTheme.titleMedium?.copyWith(height: 1.4)),
         if (question.picture case final picture?) Center(child: QuestionPicture(picture)),
+        if (question.heard case final heard?) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: ListenPanel(heard)),
         if (question.ask.math case final math?) _Math(math),
         const SizedBox(height: 10),
         _Options(options: question.choices.isNotEmpty ? question.choices : question.options, gone: _gone, right: _right, onChosen: _busy ? null : _choose),

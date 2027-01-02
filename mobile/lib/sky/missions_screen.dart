@@ -9,7 +9,7 @@ import '../home/landscape.dart';
 import '../home/look.dart';
 import '../quest/quest_book.dart';
 import '../quest/quest_screen.dart';
-import '../screens/topic_map.dart' show curriculumDomains;
+import '../screens/topic_map.dart' show curriculumDomains, practiceOnlyDomains;
 import '../strings.dart';
 import '../widgets/crisis_button.dart';
 import '../widgets/responsive.dart';
@@ -104,7 +104,7 @@ class _MissionsScreenState extends State<MissionsScreen> {
       for (final domain in curriculumDomains)
         for (final topic in topics)
           // A text is read in practice, and not in the middle of a game.
-          if (topic.domain == domain && domain != 'reading')
+          if (topic.domain == domain && !practiceOnlyDomains.contains(domain))
             for (final sub in topic.subtopics)
               if (sub.hasQuestions) Mission(topic: sub.id, title: sub.title, sign: signOf(sub.id, _english), subject: _english ? 'english' : 'math', been: _wasAt(sub.id), stars: _stars(sub.id)),
     ];

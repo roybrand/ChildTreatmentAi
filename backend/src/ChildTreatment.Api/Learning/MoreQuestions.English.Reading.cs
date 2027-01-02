@@ -8,7 +8,8 @@ public static partial class MoreQuestions
     /// <summary>How many questions each text has. A set for practice asks them one after another, so a text is read once.</summary>
     internal const int QuestionsPerText = 5;
 
-    internal static bool IsReading(string subtopicId) => Texts.ContainsKey(subtopicId);
+    /// <summary>Whether the questions come five to a text, one that is read or one that is heard.</summary>
+    internal static bool IsReading(string subtopicId) => Texts.ContainsKey(subtopicId) || Talks.ContainsKey(subtopicId);
 
     private static Dictionary<string, Func<Random, Question>[]> EnglishReading() => Texts.ToDictionary(
         t => t.Key,

@@ -228,7 +228,7 @@ class Strings {
   // Subjects with no content yet. They are shown so the tree is whole, and marked as coming.
   static const subjectsComing = [('🔬', 'מדעים')];
   static const practiceSoon = 'בקרוב';
-  static const practiceDomains = {'algebra': 'אלגברה', 'number': 'מספרים', 'geometry': 'גאומטריה', 'grammar': 'דקדוק', 'vocabulary': 'אוצר מילים', 'reading': 'קריאה'};
+  static const practiceDomains = {'algebra': 'אלגברה', 'number': 'מספרים', 'geometry': 'גאומטריה', 'grammar': 'דקדוק', 'vocabulary': 'אוצר מילים', 'reading': 'קריאה', 'listening': 'הקשבה'};
   static const practiceAnswerHint = 'התשובה';
   static const practiceCheck = 'בדיקה';
   static const practiceSame = 'זו התשובה.';
@@ -264,6 +264,7 @@ class Strings {
   static const parentWordsGroup = 'אנגלית · המילים של העולם';
   static const practiceNotYet = 'זו עוד לא התשובה. אפשר לנסות שוב, או לראות איך פותרים.';
   static const practiceShowHow = 'להראות לי איך';
+  static const practiceSimilar = 'שאלה דומה.';
   static const practiceEasier = 'שאלה דומה, עם מספרים קטנים יותר.';
   static const practiceComeBackTitle = 'כדאי לחזור אליהם';
   static const practiceComeBackWhy = 'נושאים שעוד לא התיישבו. אין לחץ: אפשר לנסות שוב מתי שרוצים.';
@@ -1021,6 +1022,12 @@ class Strings {
 
   // Reading a question aloud.
   static const readAloud = 'להקריא';
+  static const listenPlay = 'להקשיב';
+  static const listenAgain = 'להקשיב שוב';
+  static const listenSlow = 'לאט יותר';
+  static const listenShowWords = 'לראות את המילים';
+  static const listenHideWords = 'להסתיר את המילים';
+  static const listenNoVoice = 'במכשיר הזה אין קול שמדבר אנגלית, ולכן המילים כתובות כאן.';
   static const readAloudStop = 'להפסיק';
 
   // The explanation of a step. Every number is passed in by code.
