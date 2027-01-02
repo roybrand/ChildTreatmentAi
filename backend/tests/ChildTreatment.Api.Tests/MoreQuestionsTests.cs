@@ -253,6 +253,18 @@ public class MoreQuestionsTests
         Assert.DoesNotContain("big dog", writing.Hint(given)!.Replace(given, ""));
     }
 
+    [Theory]
+    [InlineData("it rained while we were cooking")]
+    [InlineData("we will stay home if it rains")]
+    [InlineData("please open the window")]
+    [InlineData("she stayed home because she was ill")]
+    [InlineData("because she was ill she stayed home")]
+    public void The_other_order_of_a_sentence_fits_too(string other)
+    {
+        var all = Enumerable.Range(4, 6).SelectMany(g => Enumerable.Range(0, 800).Select(s => MoreQuestions.Make($"en{g}-write-sentences", 0, s, false)));
+        Assert.Contains(all, q => q.Writing!.Same(other));
+    }
+
     [Fact]
     public void A_message_is_written_in_order_and_ends_whole()
     {

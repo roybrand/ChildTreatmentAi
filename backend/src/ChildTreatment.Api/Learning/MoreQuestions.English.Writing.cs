@@ -87,17 +87,35 @@ public static partial class MoreQuestions
         };
     }
 
+    /// <summary>A sentence, and the same one with its two parts the other way round: what comes after If, When or While can also
+    /// come last, and please can open a sentence or end it. Capital letters and signs do not decide, so they stay as they were.</summary>
+    private static IEnumerable<string> Turned(string sentence)
+    {
+        yield return sentence;
+        if (Regex.Match(sentence, "^((?:If|When|While|Although|As soon as) [^,]+), ([^,]+)$") is { Success: true } two)
+            yield return $"{two.Groups[2].Value} {two.Groups[1].Value}";
+        if (Regex.Match(sentence, "^(.+), please[.]$") is { Success: true } last)
+            yield return $"Please {last.Groups[1].Value}.";
+        if (Regex.Match(sentence, "^Please (.+)[.]$") is { Success: true } first)
+            yield return $"{first.Groups[1].Value}, please.";
+    }
+
     /// <summary>A sentence to build: "in Hebrew >> in English // another way that fits >> words that are not needed >> why".</summary>
     private static Question Built(Random r, string item, string about, string? before)
     {
         var parts = item.Split(" >> ");
         var fits = parts[1].Split(" // ");
+        fits = [.. fits.SelectMany(Turned).Distinct()];
         var words = fits[0].Split(' ');
         var pieces = Mixed(r, [.. words, .. parts[2].Split(' ', StringSplitOptions.RemoveEmptyEntries)]);
         return Write(new WriteTask("words", pieces, before), fits, about + parts[0], null, St(parts[3]), St("המשפט המלא:", fits[0]));
     }
 
-    private static Func<Random, Question> Build(params string[] items) => r => Built(r, items[r.Next(items.Length)], "איך כותבים באנגלית: ", null);
+    private static Func<Random, Question> Build(int grade, params string[] items)
+    {
+        string[] all = [.. items, .. MoreSentences(grade)];
+        return r => Built(r, all[r.Next(all.Length)], "איך כותבים באנגלית: ", null);
+    }
 
     /// <summary>Capital letters, signs and apostrophes: one sentence of three is written as it should be.</summary>
     private static Func<Random, Question> Signs(params string[] items) => r =>
@@ -117,7 +135,7 @@ public static partial class MoreQuestions
     private static Dictionary<string, Func<Random, Question>[]> EnglishWriting() =>
         new[]
         {
-            (4, Build(
+            (4, Build(4,
                 "יש לי כלב קטן. >> I have a small dog. >> has >> התואר small בא לפני הדבר, ואחרי I בא have.",
                 "זה החבר שלי. >> This is my friend. >> are me >> This הוא לאחד, ולכן is.",
                 "הכדור מתחת לכיסא. >> The ball is under the chair. >> are on >> under הוא מתחת, והוא בא לפני המקום.",
@@ -133,7 +151,7 @@ public static partial class MoreQuestions
                 "Tom and I can swim. ~ המילה I נכתבת תמיד באות גדולה. | Tom and i can swim. ~ כדאי לבדוק איך כותבים את המילה אני. | tom and I can swim. ~ שם, וגם תחילת משפט, באות גדולה.",
                 "We play on Sunday. ~ ימים בשבוע נכתבים באות גדולה. | We play on sunday. ~ באנגלית ימים נכתבים באות גדולה. | We Play on Sunday. ~ פועל באמצע משפט נכתב באות קטנה.",
                 "I can't see the cat. ~ הגרש בא במקום האות שנעלמה: cannot, can't. | I cant see the cat. ~ חסר סימן במקום האות שנעלמה. | I can't see the Cat. ~ חיה היא לא שם של אדם, ולכן באות קטנה.")),
-            (5, Build(
+            (5, Build(5,
                 "היא לא אוהבת מרק. >> She doesn't like soup. >> don't likes >> עם She בא doesn't, והפועל אחריו בלי s.",
                 "אבא מבשל ביום שישי. >> My father cooks on Friday. >> cook at >> מדברים על אחד, ולכן cooks. לפני יום בא on.",
                 "איפה הם גרים? >> Where do they live? >> does lives >> קודם מילת השאלה, אחריה do, ואחריה מי.",
@@ -149,8 +167,8 @@ public static partial class MoreQuestions
                 "I need bread, milk and eggs. ~ בין דברים ברשימה בא פסיק. | I need bread milk and eggs. ~ חסר סימן בין שני הדברים הראשונים. | I need, bread milk and eggs. ~ הפסיק בא בין הדברים, ולא לפניהם.",
                 "My birthday is in May. ~ חודשים נכתבים באות גדולה. | My birthday is in may. ~ באנגלית חודשים נכתבים באות גדולה. | my birthday is in May. ~ תחילת משפט היא באות גדולה.",
                 "He doesn't speak English. ~ שפות נכתבות באות גדולה, והגרש בא במקום האות שנעלמה. | He doesn't speak english. ~ שפות נכתבות באות גדולה. | He doesnt speak English. ~ חסר סימן במקום האות שנעלמה.")),
-            (6, Build(
-                "עכשיו הם משחקים בחוץ. >> They are playing outside now. // Now they are playing outside. >> play is >> זה קורה עכשיו, ולכן are ו-ing.",
+            (6, Build(6,
+                "עכשיו הם משחקים בחוץ. >> They are playing outside now. // Now they are playing outside. // They are now playing outside. >> play is >> זה קורה עכשיו, ולכן are ו-ing.",
                 "אתמול ראינו סרט מצחיק. >> We saw a funny film yesterday. // Yesterday we saw a funny film. >> see >> yesterday הוא אתמול, ולכן saw.",
                 "היא תמיד שותה תה בבוקר. >> She always drinks tea in the morning. // In the morning she always drinks tea. >> drink on >> always בא לפני הפועל.",
                 "האופניים של תום חדשים. >> Tom's bike is new. >> are of >> קודם של מי, עם 's, ואחר כך הדבר.",
@@ -165,14 +183,14 @@ public static partial class MoreQuestions
                 "I was tired, but I didn't sleep. ~ פסיק לפני but, וגרש במקום האות שנעלמה. | I was tired, but i didn't sleep. ~ המילה I נכתבת תמיד באות גדולה. | I was tired but, I didn't sleep. ~ הפסיק בא לפני but, ולא אחריו.",
                 "They're at the beach. ~ They're הוא They are. | Their at the beach. ~ Their הוא שלהם, וכאן צריך הם נמצאים. | Theyre at the beach. ~ חסר סימן במקום האות שנעלמה.",
                 "What time is it? ~ שאלה מתחילה באות גדולה ונגמרת בסימן שאלה. | What time is it! ~ כדאי לבדוק את הסימן שבסוף. | what time is it? ~ תחילת משפט היא באות גדולה.")),
-            (7, Build(
+            (7, Build(7,
                 "מחר נבקר את סבא. >> We are going to visit Grandpa tomorrow. // Tomorrow we are going to visit Grandpa. >> visiting is >> תוכנית לעתיד: are going to, ואחריו הבסיס.",
                 "הטלפון הזה יקר יותר מהשני. >> This phone is more expensive than the other one. >> most then >> בהשוואה בין שניים: more, ואחריו than.",
                 "כדאי לך לשתות יותר מים. >> You should drink more water. >> to much >> אחרי should הפועל בצורת הבסיס, בלי to.",
                 "לא חייבים לחכות לי. >> You don't have to wait for me. >> mustn't waiting >> don't have to הוא לא חייבים.",
                 "אפשר לעזור לי עם התיק הזה? >> Could you help me with this bag? >> to helps >> אחרי Could you הפועל בצורת הבסיס.",
                 "הוא מדבר בשקט. >> He speaks quietly. >> quiet speak >> איך מדברים? לתואר נוסף ly.",
-                "היא סיימה לפני שהגענו. >> She finished before we arrived. >> after arrive >> before הוא לפני.",
+                "היא סיימה לפני שהגענו. >> She finished before we arrived. // Before we arrived she finished. >> after arrive >> before הוא לפני.",
                 "אין הרבה זמן. >> There isn't much time. >> many aren't >> זמן אי אפשר לספור, ולכן much.",
                 "זה הבניין הכי גבוה בעיר. >> It's the tallest building in the city. >> taller most >> הכי גבוה: the tallest."),
               Signs(
@@ -181,7 +199,7 @@ public static partial class MoreQuestions
                 "First, open the box. ~ אחרי First בתחילת משפט בא פסיק. | First open, the box. ~ הפסיק בא מיד אחרי First. | First, open the Box. ~ שם של דבר רגיל נכתב באות קטנה.",
                 "You shouldn't run here. ~ הגרש בא במקום האות o של not. | You should'nt run here. ~ הגרש בא במקום האות שנעלמה, בין n ל-t. | You shouldnt run here. ~ חסר סימן במקום האות שנעלמה.",
                 "The children's books are new. ~ children הם כבר רבים, ולכן מוסיפים 's. | The childrens books are new. ~ חסר סימן שאומר של מי הספרים. | The children's Books are new. ~ שם של דבר רגיל נכתב באות קטנה.")),
-            (8, Build(
+            (8, Build(8,
                 "אף פעם לא טסתי במטוס. >> I have never flown on a plane. >> has flew >> אחרי have באה הצורה השלישית: flown.",
                 "היא גרה כאן כבר שלוש שנים. >> She has lived here for three years. >> since have >> for בא לפני אורך של זמן.",
                 "ישנתי כשהטלפון צלצל. >> I was sleeping when the phone rang. // When the phone rang I was sleeping. >> were ring >> מה שהיה באמצע: was ו-ing. מה שקטע אותו: rang.",
@@ -197,13 +215,13 @@ public static partial class MoreQuestions
                 "It's wagging its tail. ~ It's הוא It is, ו-its בלי גרש הוא שלו. | Its wagging it's tail. ~ It's הוא It is. כדאי לבדוק איפה זה מתאים. | It's wagging it's tail. ~ שלו כותבים בלי גרש.",
                 "Have you ever been to Rome? ~ שם של מקום באות גדולה, וסימן שאלה בסוף. | Have you ever been to rome? ~ שם של מקום מתחיל באות גדולה. | Have you ever been to Rome. ~ זו שאלה. כדאי לבדוק את הסימן שבסוף.",
                 "My brother, who is ten, plays chess. ~ תוספת באמצע משפט מקבלת פסיק משני הצדדים. | My brother, who is ten plays chess. ~ חסר פסיק בסוף התוספת. | My brother who, is ten, plays chess. ~ הפסיק הראשון בא לפני who.")),
-            (9, Build(
+            (9, Build(9,
                 "אם יירד גשם, נישאר בבית. >> If it rains, we will stay home. >> will rain >> אחרי If בא הווה, וה-will בא בחלק השני.",
                 "אם היה לנו זמן, היינו לומדים לנגן. >> If we had time, we would learn to play. >> have will >> מצב דמיוני: had בחלק הראשון, would בשני.",
                 "פעם הוא פחד מכלבים. >> He used to be afraid of dogs. >> use was >> used to הוא פעם, ואחריו הבסיס.",
                 "למרות הגשם המשכנו ללכת. >> Although it was raining, we kept walking. >> because walk >> Although הוא אף על פי. אחרי kept בא פועל עם ing.",
-                "הבניין כבר תוקן. >> The building has already been repaired. >> have repair >> has been והצורה השלישית: זה נעשה, ולא כתוב על ידי מי.",
-                "לא נגיע בזמן אלא אם נמהר. >> We won't arrive on time unless we hurry. >> if will >> unless הוא אלא אם, ואחריו הווה.",
+                "הבניין כבר תוקן. >> The building has already been repaired. // The building has been repaired already. >> have repair >> has been והצורה השלישית: זה נעשה, ולא כתוב על ידי מי.",
+                "לא נגיע בזמן אלא אם נמהר. >> We won't arrive on time unless we hurry. // Unless we hurry we won't arrive on time. >> if will >> unless הוא אלא אם, ואחריו הווה.",
                 "עדיף לי להישאר כאן. >> I'd rather stay here. >> to staying >> אחרי would rather בא הבסיס, בלי to.",
                 "הרכבת יוצאת מחר בתשע. >> The train leaves at nine tomorrow. // The train leaves tomorrow at nine. // Tomorrow the train leaves at nine. >> leave on >> לוח זמנים נאמר בהווה.",
                 "אתקשר כשאגיע הביתה. >> I'll call you when I get home. // When I get home I'll call you. >> will if >> אחרי when אין will."),
@@ -218,7 +236,10 @@ public static partial class MoreQuestions
         .Concat(Messages.ToDictionary(m => m.Key, m => m.Value.SelectMany(Steps).ToArray()))
         .ToDictionary(k => k.Key, k => k.Value);
 
-    internal static readonly IReadOnlyDictionary<string, EnglishMessage[]> Messages = new Dictionary<string, EnglishMessage[]>
+    internal static readonly IReadOnlyDictionary<string, EnglishMessage[]> Messages =
+        FirstMessages().Concat(MoreMessages()).GroupBy(m => m.Key).ToDictionary(g => g.Key, g => g.SelectMany(m => m.Value).ToArray());
+
+    private static Dictionary<string, EnglishMessage[]> FirstMessages() => new()
     {
         ["en4-write-messages"] =
         [
@@ -303,7 +324,7 @@ public static partial class MoreQuestions
                 "סליחה שלא עניתי לך. >> I'm sorry I didn't answer you. >> answered >> אחרי didn't הפועל בצורת הבסיס.",
                 "הייתי באימון כשהתקשרת. >> I was at practice when you called. // When you called I was at practice. >> were >> אחרי I בא was.",
                 "עוד לא סיימתי את הפרויקט שלנו. >> I haven't finished our project yet. >> hasn't finish >> אחרי haven't באה הצורה השלישית.",
-                "עבדתי עליו מאז יום ראשון. >> I have worked on it since Sunday. >> for >> since בא לפני הרגע שבו זה התחיל.",
+                "עבדתי עליו מאז יום ראשון. >> I have worked on it since Sunday. // Since Sunday I have worked on it. >> for >> since בא לפני הרגע שבו זה התחיל.",
                 "אפשר לסיים אותו יחד מחר? >> Can we finish it together tomorrow? >> finishing >> אחרי Can we הפועל בצורת הבסיס.",
             ]),
             new("ביקורת על בית קפה.", "The Blue Cafe",
@@ -319,7 +340,7 @@ public static partial class MoreQuestions
         [
             new("טקסט של דעה על שיעורי בית.", "Should homework be shorter?",
             [
-                "לדעתי שיעורי הבית צריכים להיות קצרים יותר. >> In my opinion, homework should be shorter. >> more is >> אחרי should בא be.",
+                "לדעתי שיעורי הבית צריכים להיות קצרים יותר. >> In my opinion, homework should be shorter. // Homework should be shorter in my opinion. >> more is >> אחרי should בא be.",
                 "אם היה לנו יותר זמן, היינו ישנים טוב יותר. >> If we had more time, we would sleep better. >> have slept >> מצב דמיוני: had בחלק הראשון, would בשני.",
                 "מצד שני, תרגול עוזר לזכור. >> On the other hand, practice helps us remember. >> help >> practice הוא דבר אחד, ולכן helps.",
                 "לכן כדאי שמורים ייתנו פחות שאלות. >> Therefore, teachers should give fewer questions. >> less giving >> שאלות אפשר לספור, ולכן fewer.",
@@ -328,9 +349,9 @@ public static partial class MoreQuestions
             new("פנייה להתנדבות.", "Dear Sir or Madam,",
             [
                 "קראתי שאתם מחפשים מתנדבים. >> I read that you are looking for volunteers. >> look at >> לחפש הוא look for, וכאן זה קורה עכשיו.",
-                "עזרתי בספרייה מאז השנה שעברה. >> I have helped at the library since last year. >> for has >> since בא לפני הרגע שבו זה התחיל.",
+                "עזרתי בספרייה מאז השנה שעברה. >> I have helped at the library since last year. // Since last year I have helped at the library. >> for has >> since בא לפני הרגע שבו זה התחיל.",
                 "פעם התביישתי לדבר עם אנשים. >> I used to be shy with people. >> use am >> used to הוא פעם, ואחריו הבסיס.",
-                "היום זה החלק האהוב עליי. >> Now it is my favorite part. >> most are >> favorite הוא כבר האהוב ביותר, ולכן בלי most.",
+                "היום זה החלק האהוב עליי. >> Now it is my favorite part. // It is my favorite part now. // It is now my favorite part. >> most are >> favorite הוא כבר האהוב ביותר, ולכן בלי most.",
                 "אשמח לשמוע מכם. >> I look forward to hearing from you. >> hear of >> אחרי look forward to בא פועל עם ing.",
             ]),
         ],
