@@ -57,7 +57,7 @@ class Revive {
 
 /// The card of a [Revive].
 class ReviveCard extends StatelessWidget {
-  const ReviveCard({super.key, required this.revive, required this.english, required this.keys, required this.seen, required this.onChoose, required this.onShow, required this.onGo});
+  const ReviveCard({super.key, required this.revive, required this.english, required this.keys, required this.seen, required this.onChoose, required this.onShow, required this.onGo, this.hearts = World.fullHearts, this.ask = Strings.reviveAsk});
 
   final Revive revive;
   final bool english;
@@ -69,6 +69,10 @@ class ReviveCard extends StatelessWidget {
   final Widget? seen;
   final ValueChanged<int> onChoose;
   final VoidCallback onShow, onGo;
+
+  /// How many hearts there are in this game, and what one answer does.
+  final int hearts;
+  final String ask;
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +96,7 @@ class ReviveCard extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        for (var i = 0; i < World.fullHearts; i++)
+                        for (var i = 0; i < hearts; i++)
                           AnimatedScale(
                             scale: full ? 1.15 : 0.9,
                             duration: Duration(milliseconds: 260 + 160 * i),
@@ -104,7 +108,7 @@ class ReviveCard extends StatelessWidget {
                   ),
                   Semantics(
                     liveRegion: true,
-                    child: Text(full ? Strings.reviveFull : Strings.reviveAsk, textAlign: TextAlign.center, style: play(21, color: scheme.primary)),
+                    child: Text(full ? Strings.reviveFull : ask, textAlign: TextAlign.center, style: play(21, color: scheme.primary)),
                   ),
                   const SizedBox(height: 8),
                   Text(round.text, textAlign: TextAlign.center, style: theme.textTheme.titleMedium?.copyWith(height: 1.35)),

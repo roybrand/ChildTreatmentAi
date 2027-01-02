@@ -16,6 +16,7 @@ import 'package:child_treatment/sky/missions_screen.dart';
 import 'package:child_treatment/sky/sky_screen.dart';
 import 'package:child_treatment/widgets/scene.dart';
 import 'package:child_treatment/widgets/sfx.dart';
+import 'package:child_treatment/sky/storm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -68,7 +69,7 @@ void main() {
         }),
       );
 
-  Future<void> pump(WidgetTester tester, Widget Function(ApiClient) page, Size size, {LookKind look = LookKind.meadow, List<IslandPiece> island = const []}) async {
+  Future<void> pump(WidgetTester tester, Widget Function(ApiClient) page, Size size, {LookKind look = LookKind.meadow, List<IslandPiece> island = const [], bool settle = true}) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
@@ -84,7 +85,9 @@ void main() {
       builder: (context, child) => DefaultTextStyle.merge(style: const TextStyle(fontFamilyFallback: ['LookEmoji']), child: child!),
       home: page(client(island)),
     ));
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    }
   }
 
   Future<void> tap(WidgetTester tester, String key) async {
@@ -137,6 +140,60 @@ void main() {
       await shot('solved_$name');
     }
   });
+
+  for (final (name, topic, size) in const [('phone', 'g7-areas-triangle', phone), ('wide', 'g7-equations-solve', wide), ('low', 'en7-comparative', Size(860, 412))]) {
+    testWidgets('the storm, $name', skip: skip, timeout: const Timeout(Duration(minutes: 2)), (tester) async {
+      Scene.animate = true;
+      addTearDown(() => Scene.animate = false);
+      await pump(tester, (api) => ride(api, topic, english: topic.startsWith('en')), size, look: LookKind.values[name.length], settle: false);
+      Future<void> fly(double seconds) async {
+        for (var i = 0; i < seconds * 30; i++) {
+          await tester.pump(const Duration(milliseconds: 33));
+        }
+      }
+
+      await fly(1);
+      await tester.ensureVisible(find.byKey(const ValueKey('play-start')));
+      await tester.tap(find.byKey(const ValueKey('play-start')));
+      await fly(1);
+      await shot('storm_${name}_1');
+      await tester.tap(find.byKey(const ValueKey('storm-go')));
+      final screen = tester.state(find.byType(SkyScreen)) as dynamic;
+      final storm = screen.storm as Storm;
+      await fly(3.2);
+      await shot('storm_${name}_2');
+      Future<void> until(bool Function() there) async {
+        for (var i = 0; i < 1500 && !there(); i++) {
+          storm.safe = 1;
+          await tester.pump(const Duration(milliseconds: 33));
+        }
+      }
+
+      await until(() => !storm.chasing);
+      await fly(1.2);
+      await shot('storm_${name}_3');
+      if (find.byKey(const ValueKey('sky-pass')).evaluate().isNotEmpty) {
+        await tester.tap(find.byKey(const ValueKey('sky-pass')));
+        await fly(1.2);
+        await shot('storm_${name}_3b');
+      }
+      final set = jsonDecode(_read(topic)) as Map<String, dynamic>;
+      await tester.tap(find.byKey(ValueKey('sky-gate-${(set['rounds'][0]['answers'] as List).indexWhere((a) => a['right'] == true)}')));
+      await fly(1.6);
+      await shot('storm_${name}_4');
+      await tester.ensureVisible(find.byKey(const ValueKey('play-next')));
+      await tester.tap(find.byKey(const ValueKey('play-next')));
+      await until(() => storm.bolts.isNotEmpty && storm.bolts.first.t > 0.7);
+      await shot('storm_${name}_5');
+      await until(() => storm.bolts.isNotEmpty && storm.bolts.first.struck);
+      await shot('storm_${name}_6');
+      await until(() => storm.phase == StormPhase.charge && storm.charged > 0.55);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await fly(0.2);
+      await shot('storm_${name}_7');
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 
   testWidgets('a flight over shapes', skip: skip, (tester) async {
     for (final (name, size) in [('phone', phone), ('wide', wide), ('short', const Size(860, 400))]) {

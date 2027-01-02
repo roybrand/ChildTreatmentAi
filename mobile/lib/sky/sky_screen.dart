@@ -9,6 +9,7 @@ import '../api/models.dart';
 import '../games/help_ladder.dart' show MovePicture;
 import '../games/play_learning.dart';
 import '../home/look.dart';
+import '../quest/revive.dart';
 import '../strings.dart';
 import '../widgets/calm_break.dart';
 import '../widgets/crisis_button.dart';
@@ -26,6 +27,8 @@ import 'island_art.dart';
 import 'island_screen.dart';
 import 'ride.dart';
 import 'rider.dart';
+import 'storm.dart';
+import 'storm_art.dart';
 
 /// How a round is asked: gates with answers, a picture that unlocks them, or a sentence that lights one.
 enum _Ask { gates, picture, words }
@@ -55,7 +58,7 @@ class _Flight {
   bool hit = false;
 }
 
-class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMixin {
+class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final _play = PlayLearning(widget.api, widget.child.id, 'sky')..addListener(_changed);
   final _ride = Ride(Look.current);
   final _clock = ValueNotifier(8.0);
@@ -82,11 +85,40 @@ class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMix
   bool _landed = false;
   int _flights = 0;
 
+  /// The storm that is flown after, and whether its story is still told. A calm flight has none.
+  Storm? _storm;
+  bool _brief = false, _calmly = false;
+  bool _paused = false;
+
+  /// What is asked to mend the board, when no hearts are left.
+  Revive? _revive;
+  int _revived = 0;
+  final _past = <PlayRound>[];
+  String? _shout;
+  double _shoutFor = 0, _music = 0;
+  int _bar = 0;
+
+  @visibleForTesting
+  Storm? get storm => _storm;
+  @visibleForTesting
+  Ride get flight => _ride;
+  @visibleForTesting
+  Revive? get revive => _revive;
+
+  bool get _chasing => _storm?.chasing ?? false;
+
+  /// The questions step aside: for the story, for the chase, and for the mending.
+  bool get _held => _brief || _chasing || _revive != null;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _ride.onStar = (i) {
       Sfx.star(i);
+      if (_storm case final storm? when storm.chasing) {
+        setState(() => storm.stars++);
+      }
       if (_stage case final stage?) {
         _sparks.burst(SkyView(stage.size).riderAt(_ride) - const Offset(0, 50), count: 7, speed: 150);
       }
@@ -103,12 +135,24 @@ class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMix
       _ticker.start();
     } else if (!_moves && _ticker.isActive) {
       _ticker.stop();
+      _storm = null;
+      _brief = false;
+      _revive = null;
+      _ride.chasing = false;
       _still();
     }
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      _pause(true);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
     _play.dispose();
     _ride.dispose();
@@ -128,13 +172,176 @@ class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMix
     if (dt <= 0) {
       return;
     }
+    if (_chasing) {
+      if (!_paused && !(ModalRoute.of(context)?.isCurrent ?? true)) {
+        // Something was opened over the chase: a break, the boards, or the way to urgent help.
+        _pause(true);
+      }
+      if (_paused || _revive != null) {
+        return;
+      }
+    }
     _clock.value += math.min(dt, 0.05);
+    if (_storm case final storm?) {
+      _blow(storm, math.min(dt, 0.05));
+    }
     _near = math.min(1, _near + math.min(dt, 0.05) / 0.8);
     if (_flight case final flight?) {
       _fly(flight, math.min(dt, 0.05));
     }
     _ride.step(dt);
     _sparks.step(dt);
+  }
+
+  // ---- The storm ----
+
+  void _blow(Storm storm, double dt) {
+    storm.chasing ? storm.step(dt, _ride) : storm.rest(dt);
+    if (_shoutFor > 0 && (_shoutFor -= dt) <= 0) {
+      setState(() => _shout = null);
+    }
+    if (storm.chasing && (_music -= dt) <= 0) {
+      final mood = storm.phase == StormPhase.charge ? MusicMood.rush : MusicMood.run;
+      Sfx.music(_bar++, mood);
+      _music = Sfx.bar(mood);
+    }
+  }
+
+  void _say(String words, [double seconds = 1.7]) {
+    _shout = words;
+    _shoutFor = seconds;
+  }
+
+  void _beat(StormBeat beat) {
+    final storm = _storm!;
+    switch (beat) {
+      case StormBeat.stones:
+        Sfx.whoosh();
+      case StormBeat.lightning:
+        Sfx.tip();
+        _say(Strings.stormLightning);
+      case StormBeat.warn:
+        Sfx.tick();
+      case StormBeat.strike:
+        Sfx.slam();
+      case StormBeat.dodge:
+        Sfx.jump();
+      case StormBeat.hurt:
+        Sfx.oof();
+        _sparkAt(const [Colors.white, Color(0xFFFF7A8C)], 24);
+      case StormBeat.charge:
+        Sfx.pour(1);
+        _say(Strings.stormCharge, 2.6);
+      case StormBeat.threw:
+        Sfx.zap();
+      case StormBeat.hit:
+        Sfx.caught(4);
+        _say(Strings.stormNeed(storm.need), 1);
+      case StormBeat.missed:
+        _say(Strings.stormAim, 1.2);
+      case StormBeat.burst:
+        Sfx.cheer(0.7);
+        _say(Strings.stormBurst);
+        _sparkAt(const [Color(0xFFFFF27A), Color(0xFF7DF0FF), Colors.white], 70);
+      case StormBeat.slam:
+        Sfx.slam();
+        _say(Strings.stormSlam);
+      case StormBeat.caught:
+        Sfx.success();
+        _say(Strings.stormCaught, 1.2);
+    }
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _sparkAt(List<Color> colors, int count) {
+    if (_stage case final stage?) {
+      _sparks.burst(SkyView(stage.size).riderAt(_ride) - const Offset(0, 50), count: count, speed: 320, colors: colors);
+    }
+  }
+
+  /// The story was told. The first part of the chase comes before the first question.
+  void _begin({required bool calm}) {
+    setState(() {
+      _brief = false;
+      if (calm) {
+        _calmly = true;
+        _storm = null;
+        _near = 0;
+      }
+    });
+    _focus.requestFocus();
+    if (!calm) {
+      _chase(0);
+    }
+  }
+
+  void _chase(int stretch) {
+    final storm = _storm!;
+    final more = storm.ahead > 0;
+    storm.start(stretch);
+    _ride
+      ..chasing = true
+      ..free = true;
+    _music = 0;
+    setState(() => _say(more ? Strings.stormFar : Strings.stormStones, 2));
+    _focus.requestFocus();
+  }
+
+  void _caught() {
+    _ride
+      ..chasing = false
+      ..free = false
+      ..aim = 0;
+    setState(() {
+      _shout = null;
+      _near = 0;
+    });
+  }
+
+  /// From a round that was solved into the chase, and the next question waits at its end.
+  void _after() {
+    _play.next();
+    if (_storm != null && !_play.finished) {
+      _chase(_play.turn);
+    }
+  }
+
+  void _mend() {
+    final round = Revive.pick(_play.set!, now: _play.round, before: _past, times: _revived);
+    if (round == null) {
+      _storm!.repair();
+      return;
+    }
+    setState(() {
+      _revived++;
+      _revive = Revive(round);
+    });
+  }
+
+  void _mended() {
+    _storm!.repair();
+    setState(() {
+      _revive = null;
+      _say(Strings.reviveGo);
+    });
+    _focus.requestFocus();
+  }
+
+  void _pause(bool on) {
+    if (on && !_chasing || on == _paused) {
+      return;
+    }
+    setState(() => _paused = on);
+    if (!on) {
+      _focus.requestFocus();
+    }
+  }
+
+  void _steps(double to) {
+    final at = Storm.lanes.indexed.reduce((a, b) => (a.$2 - _ride.aim).abs() <= (b.$2 - _ride.aim).abs() ? a : b).$1;
+    _ride.aim = Storm.lanes[(at + to.toInt()).clamp(0, 2)];
   }
 
   void _fly(_Flight flight, double dt) {
@@ -208,8 +415,16 @@ class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMix
         ..next = _nextLook()
         ..speed = Ride.rush
         ..doTrick();
+      if (_play.round case final round?) {
+        _past.add(round);
+      }
+      if (_storm case final storm?) {
+        storm.broken++;
+        _say(Strings.stormLock);
+      }
       _play.solve();
     } else {
+      _storm?.ahead++;
       // It was only a cloud.
       Sfx.tip();
       _sparks.burst(_ride.flyTo, count: 26, speed: 190, colors: const [Colors.white, Color(0xFFE3EBFF)]);
@@ -234,6 +449,13 @@ class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMix
 
   void _changed() {
     final round = _play.round;
+    if (round != null && _moves && _storm == null && !_calmly && !Support.on(Support.calm)) {
+      // Another friend each time, and never the one on the board.
+      final others = [for (var i = 0; i < LookKind.values.length; i++) if (LookKind.values[i] != Look.chosen.value) i];
+      final seed = widget.topic.codeUnits.fold(0, (a, b) => a + b) + _flights;
+      _storm = Storm(seed: seed, friend: others[seed % others.length], beat: _beat, onCaught: _caught, onEmpty: _mend);
+      _brief = true;
+    }
     if (round != null && round != _seen) {
       _seen = round;
       // The next question may come while the world behind the gate is still opening.
@@ -268,7 +490,7 @@ class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMix
         _sparks.confetti(stage.size);
       }
     }
-    _ride.free = _play.set != null && !_play.teaching && !_play.asking;
+    _ride.free = _chasing || _play.set != null && !_play.teaching && !_play.asking;
     if (!_moves) {
       _ride.fun = _ride.free ? 1 : 0;
     }
@@ -325,6 +547,8 @@ class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMix
     setState(() {
       _landed = false;
       _flights++;
+      _storm = null;
+      _calmly = false;
     });
     _play.load(subject: widget.subject, topic: widget.topic);
   }
@@ -339,7 +563,7 @@ class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMix
     return box == null || stage == null ? null : box.localToGlobal(box.size.center(Offset.zero), ancestor: stage).dx;
   }
 
-  bool get _gatesUp => _play.asking && _ask == _Ask.gates;
+  bool get _gatesUp => !_held && _play.asking && _ask == _Ask.gates;
 
   void _steer(Offset at) {
     final stage = _stage;
@@ -356,13 +580,22 @@ class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMix
   }
 
   KeyEventResult _key(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent || _play.set == null || _play.teaching || _play.explaining || _play.finished) {
+    if (event is KeyUpEvent || _play.set == null || _play.teaching || _play.explaining || _play.finished || _brief || _revive != null) {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
+    if (_chasing && event is KeyDownEvent && (key == LogicalKeyboardKey.escape || event.physicalKey == PhysicalKeyboardKey.keyP)) {
+      _pause(!_paused);
+      return KeyEventResult.handled;
+    }
+    if (_paused) {
+      return KeyEventResult.ignored;
+    }
     final side = key == LogicalKeyboardKey.arrowRight ? 1 : key == LogicalKeyboardKey.arrowLeft ? -1 : 0;
     if (side != 0) {
-      if (_gatesUp) {
+      if (_chasing) {
+        _steps(side.toDouble());
+      } else if (_gatesUp) {
         final gates = _open..sort((a, b) => (_gateX(a) ?? 0).compareTo(_gateX(b) ?? 0));
         final at = gates.indexOf(_aimed);
         setState(() => _aimed = gates[(at < 0 ? 0 : at + side).clamp(0, gates.length - 1)]);
@@ -376,14 +609,30 @@ class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMix
     }
     if (key == LogicalKeyboardKey.arrowUp || (key == LogicalKeyboardKey.space && node.hasPrimaryFocus) || (key == LogicalKeyboardKey.enter && node.hasPrimaryFocus)) {
       if (event is KeyDownEvent) {
-        _gatesUp && _open.contains(_aimed) ? _go(_aimed) : _trick();
+        if (_gatesUp && _open.contains(_aimed)) {
+          _go(_aimed);
+        } else if (key == LogicalKeyboardKey.enter && _storm != null && !_held && _play.solved && _flight == null) {
+          _after();
+        } else {
+          _trick();
+        }
       }
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
   }
 
+  /// The one thing that is done with a touch: a jump, and a star while the storm is charged.
   void _trick() {
+    if (_paused || _brief || _revive != null) {
+      return;
+    }
+    if (_storm case final storm? when storm.phase == StormPhase.charge) {
+      if (storm.throwStar(_ride.x)) {
+        setState(() {});
+      }
+      return;
+    }
     if (_moves && _ride.free && _flight == null && _ride.trick >= 1) {
       Sfx.whoosh();
       _ride.doTrick();
@@ -397,8 +646,8 @@ class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMix
     final page = Theme.of(context);
     final set = _play.set;
     final explain = set != null && (_play.teaching || _play.explaining);
-    final lock = _play.asking && _ask == _Ask.picture && !_play.explaining;
-    final overlay = explain || lock || _play.finished || (set == null);
+    final lock = !_held && _play.asking && _ask == _Ask.picture && !_play.explaining;
+    final overlay = explain || lock || _play.finished || _paused || _brief || _revive != null || (set == null);
     return ListenableBuilder(
       listenable: Support.current,
       builder: (context, _) => Theme(
@@ -413,15 +662,23 @@ class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMix
             // A phone has no room for the name of a topic here, and it is said on the card before the flight.
             title: Text(MediaQuery.sizeOf(context).width < 620 ? Strings.skyTitle : set?.title ?? Strings.skyTitle, style: play(20, color: Colors.white)),
             actions: [
+              if (_chasing)
+                IconButton(
+                  key: const ValueKey('sky-pause'),
+                  tooltip: _paused ? Strings.questResume : Strings.questPaused,
+                  icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
+                  onPressed: () => _pause(!_paused),
+                ),
               // On the smallest phones the board is changed from the map alone.
-              if (MediaQuery.sizeOf(context).width >= 400) IconButton(
+              if (MediaQuery.sizeOf(context).width >= 400 && !_chasing) IconButton(
                 key: const ValueKey('sky-garage'),
                 tooltip: Strings.skyGarage,
                 icon: const Icon(Icons.skateboarding),
                 // On the page's own light colours, like every other sheet.
                 onPressed: () => openGarage(this.context, _clock, look: _ride.look),
               ),
-              IconButton(
+              // The pause takes its place where there is little room.
+              if (!_chasing || MediaQuery.sizeOf(context).width >= 400) IconButton(
                 tooltip: Sfx.muted ? Strings.soundOn : Strings.soundOff,
                 icon: Icon(Sfx.muted ? Icons.volume_off_outlined : Icons.volume_up_outlined),
                 onPressed: () => setState(() => Sfx.muted = !Sfx.muted),
@@ -442,6 +699,8 @@ class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMix
             child: Listener(
               onPointerHover: (e) => _steer(e.localPosition),
               onPointerMove: (e) => _steer(e.localPosition),
+              // In the chase a touch is also the place to fly to.
+              onPointerDown: (e) => _chasing ? _steer(e.localPosition) : null,
               child: Stack(
                 key: _stageKey,
                 fit: StackFit.expand,
@@ -453,14 +712,42 @@ class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMix
                       _focus.requestFocus();
                       _trick();
                     },
-                    child: ExcludeSemantics(child: RepaintBoundary(child: CustomPaint(painter: RidePainter(_ride, SkyStyle.chosen)))),
+                    child: ExcludeSemantics(child: RepaintBoundary(child: CustomPaint(painter: RidePainter(_ride, SkyStyle.chosen, storm: _storm)))),
                   ),
-                  if (_play.round != null && !lock) SafeArea(child: ExcludeFocus(excluding: overlay, child: _asked())),
+                  if (_storm case final storm? when !_brief && !_play.finished && !explain && !lock)
+                    SafeArea(child: Align(alignment: Alignment.topCenter, child: _hud(storm))),
+                  if (_play.round != null && !lock && !_held) SafeArea(child: ExcludeFocus(excluding: overlay, child: _asked())),
                   IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: SparklesPainter(_sparks)))),
                   if (explain) ...[
                     const ModalBarrier(dismissible: false, color: Color(0x66000000)),
                     _card(page, PlayExplain(key: ValueKey((set, _play.teaching, _play.turn)), play: _play, world: widget.world)),
                   ],
+                  if (_chasing && _storm!.phase == StormPhase.charge) SafeArea(child: Align(alignment: const Alignment(0, 0.25), child: IgnorePointer(child: _charging(_storm!)))),
+                  if (_shout case final shout? when !overlay && _storm != null)
+                    SafeArea(child: Align(alignment: Alignment(0, _chasing ? 0.05 : 0.25), child: IgnorePointer(child: _Call(shout, key: ValueKey(shout))))),
+                  if (_brief || _paused || _revive != null) const ModalBarrier(dismissible: false, color: Color(0x66000000)),
+                  if (_brief && !explain)
+                    _card(page, _story())
+                  else if (_paused)
+                    _card(page, _break())
+                  else if (_revive case final revive?)
+                    _card(
+                      page,
+                      ReviveCard(
+                        key: ObjectKey(revive),
+                        revive: revive,
+                        english: _play.subject == 'english',
+                        keys: false,
+                        seen: null,
+                        hearts: Storm.fullHearts,
+                        ask: Strings.stormRepair,
+                        onChoose: (i) {
+                          setState(() => revive.choose(i) ? Sfx.success() : Sfx.tip());
+                        },
+                        onShow: () => setState(() => revive.shown = true),
+                        onGo: _mended,
+                      ),
+                    ),
                   if (lock) _card(page, _lock()),
                   if (_play.finished) _card(page, _gift()),
                   if (set == null)
@@ -508,6 +795,8 @@ class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMix
           final short = box.maxHeight < 430;
           final banner = PlayBanner(
             play: _play,
+            onNext: _storm == null ? null : _after,
+            next: _storm == null ? null : Strings.stormNext,
             tint: const Color(0xE61C1147),
             accent: const Color(0xFF8FE3FF),
             ask: _ask == _Ask.words ? Strings.skyBuild : _built ? Strings.skyOneGate : null,
@@ -532,7 +821,7 @@ class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMix
                 alignment: const Alignment(0, 0.2),
                 child: IgnorePointer(
                   // Said once, after the first gate.
-                  child: _moves && _play.turn == 0 && _flights == 0
+                  child: _moves && _storm == null && _play.turn == 0 && _flights == 0
                       ? Container(
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
                           decoration: BoxDecoration(color: const Color(0x99120B38), borderRadius: BorderRadius.circular(18)),
@@ -543,7 +832,7 @@ class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMix
               ),
           };
           return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: EdgeInsets.fromLTRB(10, _storm == null ? 6 : 48, 10, 6),
             child: short
                 ? Row(
                     children: [
@@ -681,6 +970,164 @@ class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMix
     );
   }
 
+  // ---- What is said about the storm ----
+
+  Widget _portrait(int friend, double size) => ExcludeSemantics(child: CustomPaint(size: Size.square(size), painter: _FriendPainter(friend, _clock)));
+
+  /// Who is saved, how many locks are left, the hearts, and the stars to throw.
+  Widget _hud(Storm storm) {
+    final locks = math.max(storm.broken, storm.broken + _play.turns - _play.turn - (_play.solved ? 1 : 0));
+    return Semantics(
+      label: Strings.stormHud(storm.hearts, storm.stars, storm.broken, locks),
+      excludeSemantics: true,
+      child: IgnorePointer(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+          child: Container(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(color: const Color(0xB3120B38), borderRadius: BorderRadius.circular(20)),
+            child: FittedBox(
+              child: Row(
+                textDirection: TextDirection.ltr,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < Storm.fullHearts; i++) Icon(Icons.favorite, size: 22, color: i < storm.hearts ? const Color(0xFFFF4D6D) : const Color(0x44FFFFFF)),
+                  const SizedBox(width: 10),
+                  const Icon(Icons.star_rounded, size: 24, color: Color(0xFFFFD23F)),
+                  Text('${storm.stars}', textScaler: TextScaler.noScaling, style: play(18, color: Colors.white)),
+                  const SizedBox(width: 12),
+                  for (var i = 0; i < locks; i++) Icon(i < storm.broken ? Icons.lock_open_rounded : Icons.lock_rounded, size: 19, color: i < storm.broken ? const Color(0xFF8CFFC0) : const Color(0xFFB9C7FF)),
+                  const SizedBox(width: 6),
+                  _portrait(storm.friend, 32),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// How full the big strike is. It is seen only in the chase, and never beside a question.
+  Widget _charging(Storm storm) => ListenableBuilder(
+        listenable: _clock,
+        builder: (context, _) => Container(
+          width: 250,
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+          decoration: BoxDecoration(color: const Color(0xCC120B38), borderRadius: BorderRadius.circular(18)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('⚡ ${Strings.stormNeed(storm.need)}', textAlign: TextAlign.center, style: play(17, color: const Color(0xFFFFF0A8))),
+              const SizedBox(height: 4),
+              ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: storm.charged, minHeight: 10, color: const Color(0xFFFFC53D), backgroundColor: const Color(0x40FFFFFF))),
+            ],
+          ),
+        ),
+      );
+
+  Widget _story() {
+    final theme = Theme.of(context), scheme = theme.colorScheme;
+    final storm = _storm!;
+    return Card(
+      key: const ValueKey('sky-story'),
+      margin: EdgeInsets.zero,
+      elevation: 16,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _portrait(storm.friend, 96),
+                  Text(Strings.stormBrief(Strings.stormFriends[storm.friend]), textAlign: TextAlign.center, style: play(25, color: scheme.primary)),
+                  const SizedBox(height: 6),
+                  Text(Strings.stormMission(_play.turns), textAlign: TextAlign.center, style: theme.textTheme.titleMedium?.copyWith(height: 1.3)),
+                  const SizedBox(height: 10),
+                  for (final rule in Strings.stormRules)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Align(alignment: AlignmentDirectional.centerStart, child: Text(rule, style: theme.textTheme.bodyLarge?.copyWith(height: 1.3))),
+                    ),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: BorderRadius.circular(16)),
+                    child: Text('❄️ ${Strings.stormStill}', textAlign: TextAlign.center, style: theme.textTheme.bodyLarge?.copyWith(color: scheme.onPrimaryContainer, height: 1.3)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                FilledButton.icon(
+                  key: const ValueKey('storm-go'),
+                  autofocus: true,
+                  onPressed: () => _begin(calm: false),
+                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 16), textStyle: play(19)),
+                  icon: const Icon(Icons.bolt_rounded),
+                  label: const Text(Strings.stormGo),
+                ),
+                TextButton(key: const ValueKey('storm-calm'), onPressed: () => _begin(calm: true), child: const Text(Strings.stormCalm)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _break() => Card(
+        key: const ValueKey('sky-paused'),
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(Strings.questPaused, style: play(26, color: Theme.of(context).colorScheme.primary)),
+              const SizedBox(height: 14),
+              FilledButton.icon(key: const ValueKey('sky-resume'), autofocus: true, onPressed: () => _pause(false), icon: const Icon(Icons.play_arrow_rounded), label: const Text(Strings.questResume)),
+            ],
+          ),
+        ),
+      );
+
+  /// The last lock broke, and the friend goes to live on the island.
+  Widget _freed(Storm storm) {
+    final theme = Theme.of(context);
+    final name = Strings.stormFriends[storm.friend];
+    return Column(
+      children: [
+        Text(Strings.stormFreed(name), textAlign: TextAlign.center, style: play(25, color: theme.colorScheme.primary)),
+        const SizedBox(height: 8),
+        _portrait(storm.friend, 150),
+        const SizedBox(height: 8),
+        Text(Strings.stormHome(name), textAlign: TextAlign.center, style: theme.textTheme.titleMedium),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          key: const ValueKey('storm-home'),
+          autofocus: true,
+          onPressed: () => _build(islandKinds + storm.friend),
+          style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 16), textStyle: play(19)),
+          icon: const Icon(Icons.favorite_rounded),
+          label: const Text(Strings.stormBring),
+        ),
+      ],
+    );
+  }
+
   /// The end of a flight: one of three things to build, in a fixed order, so nothing here is a matter of luck.
   Widget _gift() {
     final theme = Theme.of(context);
@@ -696,6 +1143,7 @@ class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMix
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (!_landed && _storm != null) _freed(_storm!) else ...[
             Text(_landed ? Strings.playSetDone(_play.set!.title) : Strings.skyGift, textAlign: TextAlign.center, style: play(24, color: theme.colorScheme.primary)),
             const SizedBox(height: 14),
             if (!_landed)
@@ -742,9 +1190,54 @@ class _SkyScreenState extends State<SkyScreen> with SingleTickerProviderStateMix
                   FilledButton.tonalIcon(key: const ValueKey('sky-map'), onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.map_outlined), label: const Text(Strings.skyMap)),
                 ],
               ),
+            ],
           ],
         ),
       ),
     );
   }
+}
+
+/// A friend as a picture, glad to be seen.
+class _FriendPainter extends CustomPainter {
+  _FriendPainter(this.friend, this.clock) : super(repaint: clock);
+
+  final int friend;
+  final ValueNotifier<double> clock;
+
+  @override
+  bool shouldRepaint(_FriendPainter old) => old.friend != friend;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.translate(size.width / 2, size.height);
+    canvas.scale(size.height / 112);
+    paintFriend(canvas, friend, clock.value);
+  }
+}
+
+/// Large words over the road, for a moment.
+class _Call extends StatelessWidget {
+  const _Call(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder(
+        tween: Tween(begin: 0.4, end: 1.0),
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutBack,
+        builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
+        child: Semantics(
+          liveRegion: true,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              text,
+              textAlign: TextAlign.center,
+              style: play(MediaQuery.sizeOf(context).height < 480 ? 22 : 30, color: const Color(0xFFFFF0A8), height: 1.15).copyWith(shadows: const [Shadow(color: Color(0xFF1C1147), blurRadius: 4, offset: Offset(0, 3)), Shadow(color: Color(0xFF6C2BD9), blurRadius: 14)]),
+            ),
+          ),
+        ),
+      );
 }

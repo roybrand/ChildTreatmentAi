@@ -4,9 +4,13 @@ import 'package:flutter/material.dart';
 
 import '../home/landscape.dart';
 import 'rider.dart' show rainbow;
+import 'storm_art.dart' show paintFriend;
 
 /// How many different things can stand on the island. Each keeps its number, which is what the server holds.
 const islandKinds = 18;
+
+/// After them come the friends who were freed from the storm, one for each look.
+const islandAll = islandKinds + 6;
 
 Paint _fill(Color c) => Paint()..color = c;
 Paint _line(Color c, double wide) => Paint()
@@ -32,6 +36,10 @@ void _tower(Canvas canvas, double half, double tall, Color c) {
 /// One thing of the island, about 100 high, standing on the middle of the canvas.
 void paintPiece(Canvas canvas, int kind, double t) {
   canvas.drawOval(const Rect.fromLTRB(-36, -8, 36, 8), _fill(const Color(0x33000000)));
+  if (kind >= islandKinds) {
+    paintFriend(canvas, kind - islandKinds, t);
+    return;
+  }
   switch (kind) {
     case 0:
       _tower(canvas, 30, 42, const Color(0xFFFFE9C9));

@@ -205,7 +205,7 @@ class PlayLine extends StatelessWidget {
 
 /// The question of the round, over the game: what is asked, what was learned from a miss, and the way on.
 class PlayBanner extends StatelessWidget {
-  const PlayBanner({super.key, required this.play, required this.tint, required this.accent, this.how, this.below, this.instead, this.ask});
+  const PlayBanner({super.key, required this.play, required this.tint, required this.accent, this.how, this.below, this.instead, this.ask, this.onNext, this.next});
 
   final PlayLearning play;
   final Color tint;
@@ -222,6 +222,10 @@ class PlayBanner extends StatelessWidget {
 
   /// What the game asks for after a round that was solved, in place of the button to the next one.
   final String? instead;
+
+  /// The way on after a round that was solved, and its words, when the game has its own.
+  final VoidCallback? onNext;
+  final String? next;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) => _panel(context, box.biggest));
@@ -299,9 +303,9 @@ class PlayBanner extends StatelessWidget {
                   Text(instead, key: const ValueKey('play-instead'), textAlign: TextAlign.center, style: const TextStyle(color: white, fontSize: 17, fontWeight: FontWeight.w800))
                 else FilledButton.icon(
                   key: const ValueKey('play-next'),
-                  onPressed: play.next,
+                  onPressed: onNext ?? play.next,
                   icon: const Icon(Icons.arrow_forward),
-                  label: Text(play.turn + 1 < play.turns ? Strings.playNext : Strings.playFinish),
+                  label: Text(play.turn + 1 < play.turns ? next ?? Strings.playNext : Strings.playFinish),
                 ),
               ] else ...[
                 _Beside(

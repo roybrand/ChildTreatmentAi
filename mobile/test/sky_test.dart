@@ -12,6 +12,8 @@ import 'package:child_treatment/sky/missions_screen.dart';
 import 'package:child_treatment/sky/ride.dart';
 import 'package:child_treatment/sky/rider.dart';
 import 'package:child_treatment/sky/sky_screen.dart';
+import 'package:child_treatment/sky/storm.dart';
+import 'package:child_treatment/quest/revive.dart';
 import 'package:child_treatment/strings.dart';
 import 'package:child_treatment/widgets/scene.dart';
 import 'package:child_treatment/widgets/sfx.dart';
@@ -251,6 +253,9 @@ void main() {
     await fly(tester, 1);
     await tester.tap(key('play-start'));
     await fly(tester, 1.2);
+    // Without the storm the road is as calm as before.
+    await tester.tap(key('storm-calm'));
+    await fly(tester, 1.2);
 
     Ride flight() => (tester.widget<CustomPaint>(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is RidePainter)).painter as RidePainter).ride;
     expect(flight().free, isFalse);
@@ -293,6 +298,122 @@ void main() {
     expect(key('sky-gate-1'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final (size, text) in const [(Size(320, 568), 1.0), (Size(360, 640), 1.25), (Size(740, 360), 1.25), (Size(1280, 760), 1.0)]) {
+    testWidgets('a storm is flown after from the first lock to the last, $size', timeout: const Timeout(Duration(minutes: 2)), (tester) async {
+      Scene.animate = true;
+      await open(tester, ride(client()), size: size, text: text);
+      await fly(tester, 0.5);
+      await tester.ensureVisible(key('play-start'));
+      await tester.tap(key('play-start'));
+      await fly(tester, 0.6);
+      final screen = tester.state(find.byType(SkyScreen)) as dynamic;
+      final storm = screen.storm as Storm, flight = screen.flight as Ride;
+      expect(key('sky-story'), findsOneWidget);
+      // Nothing begins by itself.
+      expect(storm.chasing, isFalse);
+      await tester.tap(key('storm-go').hitTestable());
+      await fly(tester, 0.3);
+      expect(storm.chasing, isTrue);
+      expect(key('sky-gate-1'), findsNothing);
+
+      // A pause stops all of it.
+      await tester.tap(key('sky-pause'));
+      await fly(tester, 0.2);
+      final left = storm.left;
+      await fly(tester, 1);
+      expect(storm.left, left);
+      await tester.tap(key('sky-resume'));
+
+      // The last heart: one answer mends the board, and it is not written down.
+      storm
+        ..hearts = 1
+        ..safe = 0
+        ..stones.add(Stone(flight.d + SkyView.riderZ + 0.6, 1));
+      flight
+        ..x = 0
+        ..aim = 0
+        ..trick = 1;
+      await fly(tester, 0.4);
+      expect(find.text(Strings.stormRepair), findsOneWidget);
+      final right = (screen.revive as Revive).round.answers.indexWhere((a) => a.right);
+      await tester.ensureVisible(key('revive-answer-$right'));
+      await tester.tap(key('revive-answer-$right'));
+      await fly(tester, 0.3);
+      await tester.tap(key('revive-go'));
+      await fly(tester, 0.1);
+      expect(storm.hearts, Storm.fullHearts);
+      expect(recorded, isEmpty);
+
+      for (var turn = 0; turn < 6; turn++) {
+        for (var i = 0; i < 1600 && storm.chasing; i++) {
+          storm.safe = 1;
+          storm.stars = 9;
+          flight.aim = storm.x;
+          if (storm.phase == StormPhase.charge && (flight.x - storm.x).abs() < 0.2) {
+            await tester.sendKeyEvent(LogicalKeyboardKey.space);
+          }
+          await tester.pump(const Duration(milliseconds: 33));
+        }
+        await fly(tester, 1);
+        // While something is asked nothing moves on, and no heart is at stake.
+        expect(storm.phase, StormPhase.away);
+        final hearts = storm.hearts;
+        if (turn == 1) {
+          await fly(tester, 5);
+          await tester.tap(key('sky-gate-0').hitTestable());
+          await fly(tester, 1.2);
+          expect((storm.hearts, storm.ahead), (hearts, 1));
+        }
+        await tester.tap(key('sky-gate-1').hitTestable());
+        await fly(tester, 1.4);
+        expect(storm.broken, turn + 1);
+        await tester.ensureVisible(key('play-next'));
+        await tester.tap(key('play-next').hitTestable());
+        await fly(tester, 0.2);
+        expect(tester.takeException(), isNull);
+      }
+      expect(recorded, [true, false, true, true, true, true]);
+      await fly(tester, 0.6);
+      expect(find.text(Strings.stormFreed(Strings.stormFriends[storm.friend])), findsOneWidget);
+      await tester.ensureVisible(key('storm-home'));
+      await tester.tap(key('storm-home'));
+      await fly(tester, 1);
+      expect(find.byType(IslandScreen), findsOneWidget);
+      expect((saved!.single as Map)['kind'], islandKinds + storm.friend);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('a break that is opened in the middle of a chase stops it until the learner goes on', (tester) async {
+    Scene.animate = true;
+    await open(tester, ride(client()));
+    await fly(tester, 0.5);
+    await tester.tap(key('play-start'));
+    await fly(tester, 0.6);
+    await tester.tap(key('storm-go'));
+    await fly(tester, 0.5);
+    final storm = (tester.state(find.byType(SkyScreen)) as dynamic).storm as Storm;
+    await tester.tap(key('calm-break'));
+    await fly(tester, 1);
+    final left = storm.left;
+    await fly(tester, 3);
+    Navigator.of(tester.element(find.byType(SkyScreen, skipOffstage: false))).pop();
+    await fly(tester, 2);
+    expect(storm.left, left);
+    await tester.tap(key('sky-resume'));
+    await fly(tester, 0.5);
+    expect(storm.left, lessThan(left));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  test('the words of the storm blame nobody and hurry no thinking', () {
+    for (final text in [Strings.stormBrief('גלי'), Strings.stormMission(6), ...Strings.stormRules, Strings.stormStill, Strings.stormFar, Strings.stormCharge, Strings.stormSlam, Strings.stormRepair, Strings.stormNeed(1), Strings.stormNeed(3), Strings.stormAim]) {
+      expect(text, isNot(matches(RegExp('טעות|לא נכון|הפסד|מהר|זמן|נכשל'))), reason: text);
+    }
+    expect(Strings.stormFriends, hasLength(islandAll - islandKinds));
   });
 
   testWidgets('everything fits a small phone with large text, and a calm screen stands still', (tester) async {

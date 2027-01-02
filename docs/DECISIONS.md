@@ -2,6 +2,13 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2027-01-02: Sky Riders has a storm with dangers, hearts and a clock, and none of them touches a question
+
+- The founder found the flight boring and its mission unclear, and asked for risk, a time limit, and five strikes with a small task to come back. They agreed to two limits: the clock runs only on the flying, and a heart is lost only by a crash
+- A clock on a question teaches guessing, and hearts that are lost by answers take the most from whoever needs the practice most. The safety rule that nothing is marked wrong, timed or ranked is kept for everything that is learned. The flying is play, as in Portal Heroes
+- This replaces the earlier decision that the flight has no danger and nothing that hurries. That flight is still offered before every mission, for whoever wants it
+- The storm pulling ahead after an answer that was not it is felt in the next chase, and not at once, so the hint can be read and used
+
 ## 2027-01-02: English words are asked inside a sentence
 
 - The founder preferred a sentence to complete over "how do you say X". A bare word tests only translation, and a sentence shows how the word is used

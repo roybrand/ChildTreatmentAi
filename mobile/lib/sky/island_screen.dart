@@ -180,7 +180,7 @@ class _IslandScreenState extends State<IslandScreen> {
                       },
                       child: Semantics(
                         image: true,
-                        label: [Strings.skyIsland, if (pieces != null) for (final p in pieces) Strings.skyPieces[p.kind % islandKinds]].join(', '),
+                        label: [Strings.skyIsland, if (pieces != null) for (final p in pieces) Strings.skyPieceName(p.kind % islandAll)].join(', '),
                         child: pieces == null
                             ? Center(child: _failed ? FilledButton(key: const ValueKey('sky-retry'), onPressed: _load, child: const Text(Strings.skyTryAgain)) : const CircularProgressIndicator())
                             : RepaintBoundary(
@@ -290,7 +290,7 @@ class IslandPainter extends CustomPainter {
       canvas.save();
       canvas.translate(at.dx, at.dy);
       canvas.scale(s);
-      paintPiece(canvas, pieces[i].kind % islandKinds, t + i);
+      paintPiece(canvas, pieces[i].kind % islandAll, t + i);
       canvas.restore();
     }
     // The friend lives here, and strolls along the front.

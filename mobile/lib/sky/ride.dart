@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../home/landscape.dart';
 import '../home/look.dart';
 import 'rider.dart';
+import 'storm.dart';
+import 'storm_art.dart';
 
 /// The flight itself: where the rider is, how fast, and through which world. It knows nothing of questions.
 ///
@@ -21,7 +23,10 @@ class Ride extends ChangeNotifier {
   Offset revealAt = Offset.zero;
 
   double t = 8, d = 0, speed = glide;
-  static const glide = 7.0, play = 12.0, rush = 34.0;
+  static const glide = 7.0, play = 12.0, chase = 16.0, rush = 34.0;
+
+  /// After the storm, which is faster than playing on the road.
+  bool chasing = false;
 
   /// Left to right, from -1 to 1: where the rider is, and where they are going.
   double x = 0, aim = 0;
@@ -52,7 +57,7 @@ class Ride extends ChangeNotifier {
     dt = math.min(dt, 0.05);
     t += dt;
     d += speed * dt;
-    speed += ((free ? play : glide) - speed) * math.min(1, dt * 1.6);
+    speed += ((chasing ? chase : free ? play : glide) - speed) * math.min(1, dt * 1.6);
     final before = x;
     x += (aim - x) * math.min(1, dt * 7);
     lean += (((x - before) / dt * 0.32).clamp(-1.0, 1.0) - lean) * math.min(1, dt * 9);
@@ -144,14 +149,15 @@ class SkyView {
 
 /// The whole flight, drawn: sky, islands, road, stars, and the friend on the board.
 class RidePainter extends CustomPainter {
-  RidePainter(this.ride, this.style, {this.rider = true}) : super(repaint: Listenable.merge([ride, style]));
+  RidePainter(this.ride, this.style, {this.rider = true, this.storm}) : super(repaint: Listenable.merge([ride, style]));
 
   final Ride ride;
   final ValueNotifier<SkyStyle> style;
   final bool rider;
+  final Storm? storm;
 
   @override
-  bool shouldRepaint(RidePainter old) => old.ride != ride;
+  bool shouldRepaint(RidePainter old) => old.ride != ride || old.storm != storm;
 
   Paint _fill(Color c) => Paint()..color = c;
 
@@ -160,6 +166,12 @@ class RidePainter extends CustomPainter {
     final view = SkyView(size);
     canvas.save();
     canvas.clipRect(Offset.zero & size);
+    if (storm case final storm? when storm.shake > 0) {
+      // A little larger while it shakes, so no edge is seen.
+      canvas.translate(size.width / 2 + math.sin(storm.t * 71) * 16 * storm.shake, size.height / 2 + math.sin(storm.t * 53) * 12 * storm.shake);
+      canvas.scale(1 + 0.11 * storm.shake);
+      canvas.translate(-size.width / 2, -size.height / 2);
+    }
     _world(canvas, view, ride.look);
     if (ride.next case final next? when ride.reveal > 0) {
       final r = Curves.easeIn.transform(ride.reveal) * size.longestSide * 1.25;
@@ -175,8 +187,12 @@ class RidePainter extends CustomPainter {
           ..color = color);
       }
     }
+    if (storm case final storm? when ride.reveal == 0) {
+      paintStorm(canvas, view, ride, storm);
+    }
     _rush(canvas, view);
-    if (rider) {
+    // After a crash it blinks, and nothing else can hit.
+    if (rider && ((storm?.safe ?? 0) <= 0 || (storm!.t * 9).floor().isEven)) {
       _trail(canvas, view);
       final s = view.rider * (1 - 0.45 * ride.fly);
       final at = view.riderAt(ride);
@@ -189,6 +205,9 @@ class RidePainter extends CustomPainter {
       canvas.scale(s);
       paintRider(canvas, ride.look, style.value, ride.t, lean: ride.lean, trick: ride.trick, kind: ride.trickKind);
       canvas.restore();
+    }
+    if (storm case final storm?) {
+      paintStormNear(canvas, view, ride, storm);
     }
     canvas.restore();
   }
