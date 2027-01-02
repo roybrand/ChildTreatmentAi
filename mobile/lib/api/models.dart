@@ -416,13 +416,16 @@ class CurriculumSubject {
 
 /// A sentence, with an optional line of mathematics shown left to right under it.
 class MathLine {
-  const MathLine({required this.text, this.math});
+  const MathLine({required this.text, this.math, this.at});
 
   final String text;
   final String? math;
 
+  /// In a solution: the place its moving picture has reached when this step is told. Then the step has its own picture.
+  final int? at;
+
   factory MathLine.fromJson(Map<String, dynamic> json) =>
-      MathLine(text: json['text'] as String, math: json['math'] as String?);
+      MathLine(text: json['text'] as String, math: json['math'] as String?, at: json['at'] as int?);
 }
 
 class PracticeQuestion {

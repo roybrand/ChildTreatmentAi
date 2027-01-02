@@ -1,6 +1,6 @@
 # The bridge that collapsed: a plan for one whole mission
 
-Written and approved by the founder on 2027-01-01, with the three suggested choices at the end. Steps 2 and 3 are built, and wait for the founder to play them.
+Written and approved by the founder on 2027-01-01, with the three suggested choices at the end. Steps 1 to 5 are built, and wait for the founder to play them from beginning to end. Step 6 and the parent's card are not.
 
 **The idea:** one story of about 15 minutes, for grades 5 and 6, in which every step needs the one before it. The mathematics is fractions. The English is what the clue says and what the builder is told. Today the gates in Portal Heroes are separate questions, and most of the English is still choosing an answer.
 
@@ -35,7 +35,17 @@ A short card on the page that is already there: "compared fractions: alone", "fo
 - **New:** the six connected steps, laying planks freely, Pip who acts out what he is told, pictures for about 15 English words, the parent's card
 - **No model calls.** All the words are written by hand and the numbers are checked by code, so a play costs nothing
 
+## How steps 1, 4 and 5 were built
+
+- **The clue:** the three planks are tied in bundles of one size, so only their colour is seen. How long each one is, only the English note says. In another place a plank is seen to be too long or too short, and the child still holds it
+- **The instruction:** seven tiles make a sentence, such as "Put the new wood next to the blue plank". It says "wood" and not "plank", because the gap may be filled with two planks or more. Pip also does what does not help: on, under, or next to the red one. A sentence with a part missing gets "Sorry, I don't understand". After two tries the first hint writes the Hebrew under every tile
+- **The crossing:** the learner's own friend runs plank by plank, and a circle over its head shows how much of the bridge is behind: 1/2, 3/4, 7/8, 1
+- **The kingdom** keeps the bridge with the same planks, on this device only
+- **To repair in another way** begins at the gap, and Pip needs no second instruction
+
 ## How steps 2 and 3 were built
+
+- **A question is asked only where it can be answered.** The founder read "is an eighth really longer than a quarter?" at the side and found no way to answer. Now two buttons under the bridge take what the child thinks, and the planks on the table show it. The side text asks nothing, and a test checks that
 
 - **What to do now** is one short line over the picture, and a hand shows where to touch. The founder opened the first version and did not know what to do: the instruction was small text at the side. The hand never points at the answer. Pip, the planks and the question mark can all be touched at the start
 - **To begin,** the child sends Pip over, and Pip stops where the planks end. Only then does Pip say why the eighth was chosen

@@ -53,11 +53,22 @@ public readonly record struct Rational
         return true;
     }
 
+    /// <summary>As a decimal when it has one that ends, and as a fraction when it does not.</summary>
+    public string ToDecimalText()
+    {
+        var places = 0;
+        for (BigInteger power = 1; power % Denominator != 0; power *= 10)
+            if (++places > 6)
+                return ToString();
+        return ((decimal)Numerator / (decimal)Denominator).ToString("0.######", CultureInfo.InvariantCulture);
+    }
+
     public override string ToString() => Denominator.IsOne ? Numerator.ToString() : $"{Numerator}/{Denominator}";
 }
 
 /// <summary>A sentence in Hebrew, with an optional line of mathematics shown left to right under it.</summary>
-public sealed record Line(string Text, string? Math = null);
+/// <param name="At">In a solution: the place its moving picture has reached when this step is told. Then each step has its own picture.</param>
+public sealed record Line(string Text, string? Math = null, int? At = null);
 
 /// <summary>
 /// The learner's world, for telling a question as a story: the place, and the things made or sold there
@@ -94,12 +105,17 @@ public sealed record Story(string Place, IReadOnlyList<string> Things)
 /// says the same in words, for a learner who listens.</param>
 /// <param name="Try">The picture to move for help, when the question was made together with it.</param>
 /// <param name="Small">The smaller question that goes with <paramref name="Try"/>.</param>
+/// <param name="Decimal">The answer is written with a decimal point, as 1.6 and not as 8/5.</param>
 /// <param name="Figure">A drawing of what is given, from <see cref="Figures"/>. It helps, and the question can be read without it.</param>
 public sealed record Question(
     Line Ask, Rational Answer, IReadOnlyList<Line> Steps, Visual? Visual = null, IReadOnlyList<Line>? More = null,
     IReadOnlyList<string>? Choices = null, Visual? Game = null, IReadOnlyList<Slip>? Slips = null, bool OfX = false,
     IReadOnlyList<int>? Of = null, Visual? Picture = null, HelpTry? Try = null, HelpSmall? Small = null,
-    Visual? Figure = null);
+    Visual? Figure = null, bool Decimal = false)
+{
+    /// <summary>An answer to this question, as the learner writes it.</summary>
+    public string Written(Rational value) => Decimal ? value.ToDecimalText() : value.ToString();
+}
 
 /// <summary>
 /// A known mistake: the wrong answer it leads to, and a hint about that step. The hint points to the step and
@@ -209,6 +225,8 @@ public static class QuestionBank
     /// <summary>Marks a question as an easy one. Every range a generator draws from is narrowed to its low end.</summary>
     private sealed class EasyRandom(int seed) : Random(seed);
 
+    internal static Random From(int seed, bool easy) => easy ? new EasyRandom(seed) : new Random(seed);
+
     /// <summary>The generators whose questions can be told as a story from the learner's world.</summary>
     public static readonly IReadOnlySet<string> WithStory = new HashSet<string>
     {
@@ -233,6 +251,20 @@ public static class QuestionBank
     /// <summary>A number as a term after the first: "+ 5" or "− 5".</summary>
     private static string Plus(int n) => n < 0 ? $"{M} {-n}" : $"+ {n}";
     /// <summary>A number that may be negative, in brackets when it is.</summary>
+    /// <summary>A number as an answer is written: a minus with no brackets around it.</summary>
+    private static string Bare(int n) => n < 0 ? $"{M}{-n}" : $"{n}";
+
+    /// <summary>The way to a percentage through a part that is easy to find: a tenth of the amount, or a quarter of it.</summary>
+    private static Line[] PercentSteps(int p, int n)
+    {
+        var (unit, parts, name) = p % 10 == 0 ? (10, 10, "עשירית") : (25, 4, "רבע");
+        var times = p / unit;
+        List<Line> steps = [new($"{unit}% הם {name} מהכול, כי {parts} פעמים {unit}% הם 100%. אז מחלקים ב-{parts}:", $"{n} : {parts} = {n / parts}")];
+        if (times > 1)
+            steps.Add(new Line($"{p}% הם {times} פעמים {unit}%. אז מכפילים ב-{times}:", $"{times}·{n / parts} = {n * p / 100}"));
+        return [.. steps];
+    }
+
     private static string N(int n) => n < 0 ? $"({M}{-n})" : $"{n}";
     private static string Sup(int n) => string.Concat(n.ToString().Select(c => c == '-' ? '⁻' : "⁰¹²³⁴⁵⁶⁷⁸⁹"[c - '0']));
     private static Question Q(string ask, string? math, Rational answer, params Line[] steps) =>
@@ -332,8 +364,9 @@ public static class QuestionBank
             var n = b * k;
             // The number of groups that went is given after a colon, so no word has to agree with it.
             return Q([n, b, a, k], $"בכיתה {n} ילדים. מחלקים אותם ל-{b} קבוצות שוות. מספר הקבוצות שיצאו לטיול: {a}. כמה ילדים יצאו לטיול?", null, a * k,
-                new Line($"קודם מחלקים את {n} ל-{b} קבוצות שוות.", $"{n} : {b} = {k}"),
-                new Line("זה הגודל של כל קבוצה. עכשיו מכפילים במספר הקבוצות ששואלים עליהן.", $"{a}·{k} = {a * k}")) with { Visual = new Visual("groups", [n, b, a]) };
+                new Line("מחפשים קודם כמה ילדים יש בקבוצה אחת, ואז כמה יש בכל הקבוצות שיצאו."),
+                new Line($"מחלקים את {n} הילדים ל-{b} קבוצות שוות:", $"{n} : {b} = {k}"),
+                new Line($"בכל קבוצה יש {k} ילדים. מספר הקבוצות שיצאו הוא {a}, אז מכפילים:", $"{a}·{k} = {a * k}")) with { Visual = new Visual("groups", [n, b, a]) };
         },
         ["compare-fractions"] = (r, w) =>
         {
@@ -371,9 +404,13 @@ public static class QuestionBank
             return new Question(
                 new Line("איזה שבר גדול יותר?"), answer,
                 [
+                    new Line("המספר שלמטה, המכנה, אומר לכמה חלקים שווים חתכו את השלם. המספר שלמעלה, המונה, אומר כמה חלקים לקחו."),
                     new Line(sameDenominator
-                        ? "במכנה אותו מספר, כלומר החלקים באותו גודל. כשיש יותר חלקים, יש יותר."
-                        : "במונה אותו מספר. כשמחלקים לחלקים רבים יותר, כל חלק קטן יותר, ולכן השבר קטן יותר.", why),
+                        ? "כאן המכנים שווים. השלם נחתך לאותו מספר של חלקים, ולכן כל החלקים באותו גודל."
+                        : "כאן המונים שווים. לקחו אותו מספר של חלקים, אבל החלקים לא באותו גודל: ככל שחותכים ליותר חלקים, כל חלק קטן יותר."),
+                    new Line(sameDenominator
+                        ? "לכן גדול יותר השבר שבו לקחו יותר חלקים:"
+                        : "לכן גדול יותר השבר שבו חתכו לפחות חלקים:", why),
                 ],
                 Choices: choices,
                 Of: [.. choices.SelectMany(c => c.Split('/').Select(int.Parse))],
@@ -397,18 +434,23 @@ public static class QuestionBank
             var total = add ? xn + yn : xn - yn;
             var answer = new Rational(total, common);
 
-            var steps = new List<Line>();
+            List<Line> steps =
+            [
+                new(x.Den == y.Den
+                    ? $"המכנה אומר באיזה גודל החלקים. כאן שני המכנים הם {common}, אז כל החלקים באותו גודל ואפשר {(add ? "לחבר" : "לחסר")} אותם."
+                    : $"אפשר {(add ? "לחבר" : "לחסר")} רק חלקים באותו גודל. לכן רוצים שבשני השברים המכנה יהיה {common}."),
+            ];
             foreach (var (num, den, expanded) in new[] { (x.Num, x.Den, xn), (y.Num, y.Den, yn) })
             {
                 if (den != common)
-                    steps.Add(new Line($"כדי שיהיה מכנה משותף, מרחיבים את {num}/{den} כך שהמכנה יהיה {common}.",
+                    steps.Add(new Line($"חותכים כל חלק של {num}/{den} ל-{common / den}. אז כופלים ב-{common / den} גם את המונה וגם את המכנה:",
                         $"{num}/{den} = {expanded}/{common}"));
             }
             steps.Add(new Line(
-                add ? "המכנים שווים, אז מחברים את המונים. המכנה נשאר." : "המכנים שווים, אז מחסרים את המונים. המכנה נשאר.",
+                add ? "מחברים את המונים, כלומר סופרים כמה חלקים יש יחד. הגודל של כל חלק לא השתנה, אז המכנה נשאר:" : "מחסרים את המונים, כלומר סופרים כמה חלקים נשארו. הגודל של כל חלק לא השתנה, אז המכנה נשאר:",
                 $"{xn}/{common} {sign} {yn}/{common} = {total}/{common}"));
             if (answer.Numerator != total || answer.Denominator != common)
-                steps.Add(new Line("אם אפשר, מצמצמים.", $"{total}/{common} = {answer}"));
+                steps.Add(new Line($"אפשר לכתוב את זה קצר יותר: מחלקים גם את המונה וגם את המכנה ב-{common / (int)answer.Denominator}.", $"{total}/{common} = {answer}"));
             var verb = add ? "מחברים" : "מחסרים";
             return Q([xn, yn, common, add ? 1 : 0], "חשבו. אפשר לכתוב את התשובה כשבר.", $"{x.Num}/{x.Den} {sign} {y.Num}/{y.Den}", answer, [.. steps])
                 with
@@ -427,8 +469,9 @@ public static class QuestionBank
         {
             int b = R(r, 2, 8), a = R(r, 1, b - 1), k = R(r, 2, 6);
             return Q([a, b, k], "השלימו כך שיתקבלו שברים שווים. מהו x?", $"{a}/{b} = x/{b * k}", a * k,
-                new Line($"המכנה הוכפל ב-{k}.", $"{b}·{k} = {b * k}"),
-                new Line("כדי שהשבר יישאר שווה, מכפילים גם את המונה באותו מספר.", $"x = {a}·{k} = {a * k}")) with
+                new Line("שברים שווים הם אותו חלק מהשלם, רק חתוך לחלקים קטנים יותר. בודקים לכמה חלקים נחתך כל חלק."),
+                new Line($"מסתכלים על המכנים, {b} ו-{b * k}. פי כמה גדל המכנה?", $"{b * k} : {b} = {k}"),
+                new Line($"אז כל חלק נחתך ל-{k} חלקים קטנים. גם החלקים שלקחנו נחתכו, ולכן גם המונה גדל פי {k}:", $"x = {a}·{k} = {a * k}")) with
             {
                 Visual = new Visual("fraction-split", [a, b, k]),
                 Slips = Slips(a * k,
@@ -442,21 +485,26 @@ public static class QuestionBank
         {
             int a = R(r, 2, 6), b = R(r, 1, 9), k = R(r, 5, 12);
             return Q([a, b, k], $"בסדרה, האיבר במקום ה-n נתון בביטוי שלמטה. מהו האיבר במקום ה-{k}?", $"{a}·n + {b}", a * k + b,
-                new Line($"מציבים n = {k} בביטוי.", $"{a}·{k} + {b} = {a * k} + {b} = {a * k + b}"));
+                new Line($"האות n היא מספר המקום בסדרה. מחפשים את המקום ה-{k}, אז כותבים {k} במקום n.", $"{a}·{k} + {b}"),
+                new Line("קודם מחשבים את הכפל:", $"{a}·{k} = {a * k}"),
+                new Line($"ואז מוסיפים {b}:", $"{a * k} + {b} = {a * k + b}"));
         },
         ["substitute"] = (r, w) =>
         {
             int a = R(r, 2, 9), b = R(r, -9, 9), x = R(r, 2, 8);
             return Q([a, b, x], $"מהו ערך הביטוי כאשר x = {x}?", $"{a}·x {Plus(b)}", a * x + b,
-                new Line($"מציבים {x} במקום x.", $"{a}·{x} {Plus(b)}"),
-                new Line("קודם כפל, ואחר כך חיבור או חיסור.", $"{a * x} {Plus(b)} = {a * x + b}"));
+                new Line($"האות x שומרת מקום למספר. כאן המספר הוא {x}, אז כותבים {x} במקום x.", $"{a}·{x} {Plus(b)}"),
+                new Line("קודם מחשבים את הכפל:", $"{a}·{x} = {a * x}"),
+                new Line($"ואז {(b < 0 ? "מחסרים" : "מוסיפים")} {Math.Abs(b)}:", $"{a * x} {Plus(b)} = {Bare(a * x + b)}"));
         },
         ["like-terms"] = (r, w) =>
         {
             int a = R(r, 2, 9), b = R(r, 2, 9), c = R(r, 1, a + b - 1);
             return Q([a, b, c], "אוספים את כל ה-x יחד. איזה מספר כופל את x בתוצאה?", $"{a}·x + {b}·x {M} {c}·x", a + b - c,
-                new Line("לכל האיברים אותו משתנה, אז מחברים ומחסרים את המקדמים.", $"{a} + {b} {M} {c} = {a + b - c}"),
-                new Line("הביטוי המכונס:", $"{a + b - c}·x")) with { OfX = true };
+                new Line($"חושבים על x כמו על שקית סגורה: בכל השקיות יש אותו מספר. בהתחלה יש {a} שקיות.", $"{a}·x"),
+                new Line($"מוסיפים עוד {b} שקיות:", $"{a}·x + {b}·x = {a + b}·x"),
+                new Line($"ומורידים {c}:", $"{a + b}·x {M} {c}·x = {a + b - c}·x"),
+                new Line("המספר שכופל את x הוא מספר השקיות שנשארו:", $"{a} + {b} {M} {c} = {a + b - c}")) with { OfX = true };
         },
         ["order-of-operations"] = (r, w) =>
         {
@@ -466,21 +514,30 @@ public static class QuestionBank
                     ? "חשבו לפי סדר פעולות החשבון."
                     : $"ב{w.Place}: בקופה {a} שקלים. נכנסו {b} הזמנות של {c} שקלים כל אחת, ויצאו {d} שקלים על חומרים. כמה שקלים יש בקופה עכשיו?",
                 $"{a} + {b}·{c} {M} {d}", a + b * c - d,
-                new Line("כפל קודם לחיבור ולחיסור.", $"{b}·{c} = {b * c}"),
-                new Line("עכשיו משמאל לימין.", $"{a} + {b * c} {M} {d} = {a + b * c - d}"));
+                new Line("קודם בודקים אילו פעולות יש בתרגיל. כפל מחשבים לפני חיבור ולפני חיסור, גם כשהוא כתוב באמצע."),
+                new Line("לכן מתחילים מהכפל:", $"{b}·{c} = {b * c}"),
+                new Line("כותבים את התוצאה במקום הכפל:", $"{a} + {b * c} {M} {d}"),
+                new Line("נשארו חיבור וחיסור. מחשבים אותם לפי הסדר, משמאל לימין:", $"{a} + {b * c} = {a + b * c}\n{a + b * c} {M} {d} = {a + b * c - d}"));
         },
         ["power"] = (r, w) =>
         {
             int b = R(r, 2, 5), n = R(r, 2, b <= 3 ? 4 : 3);
             var value = (int)Math.Pow(b, n);
             return Q([b, n], "חשבו את החזקה.", $"{b}{Sup(n)}", value,
-                new Line($"חזקה היא כפל חוזר: {b} כפול עצמו {n} פעמים.", $"{string.Join("·", Enumerable.Repeat(b, n))} = {value}"));
+                // The base and then the exponent: ShopTopics reads them from here.
+                new Line($"המספר הגדול, {b}, הוא המספר שכופלים. המספר הקטן שלמעלה, {n}, אומר כמה פעמים כותבים אותו."),
+                new Line("כותבים את זה ככפל ארוך:", $"{b}{Sup(n)} = {string.Join("·", Enumerable.Repeat(b, n))}"),
+                new Line($"כופלים צעד אחרי צעד, בכל פעם בעוד {b}:",
+                    string.Join("\n", Enumerable.Range(1, n - 1).Select(i => $"{(int)Math.Pow(b, i)}·{b} = {(int)Math.Pow(b, i + 1)}"))));
         },
         ["square-root"] = (r, w) =>
         {
             int n = R(r, 2, 15);
             return Q([n], "חשבו את השורש הריבועי.", $"√{n * n}", n,
-                new Line("מחפשים מספר חיובי שכפול עצמו נותן את המספר שמתחת לשורש.", $"{n}·{n} = {n * n}"));
+                new Line($"שורש ריבועי שואל: איזה מספר חיובי, כפול עצמו, נותן {n * n}?"),
+                new Line($"מנסים מספרים לפי הסדר, עד שמגיעים ל-{n * n}:",
+                    string.Join("\n", Enumerable.Range(Math.Max(1, n - 2), n - Math.Max(1, n - 2) + 1).Select(i => $"{i}·{i} = {i * i}"))),
+                new Line("זה המספר שחיפשנו:", $"√{n * n} = {n}"));
         },
         ["rectangle-area"] = (r, w) =>
         {
@@ -490,7 +547,9 @@ public static class QuestionBank
                     ? $"מלבן שאורכו {a} ס\"מ ורוחבו {b} ס\"מ. מהו שטחו בסמ\"ר?"
                     : $"מכינים שלט מלבני ל{w.Place}: אורכו {a} ס\"מ ורוחבו {b} ס\"מ. מהו שטח השלט בסמ\"ר?",
                 null, a * b,
-                new Line("שטח מלבן הוא אורך כפול רוחב.", $"{a}·{b} = {a * b}")) with
+                new Line("שטח אומר כמה ריבועים קטנים, של 1 ס\"מ על 1 ס\"מ, ממלאים את המלבן."),
+                new Line($"לאורך המלבן נכנסת שורה של {a} ריבועים. הרוחב הוא {b} ס\"מ, אז יש {b} שורות כאלה."),
+                new Line($"{b} שורות, ובכל שורה {a} ריבועים. לכן שטח מלבן הוא אורך כפול רוחב:", $"{a}·{b} = {a * b}")) with
             {
                 Visual = new Visual("grid", [a, b]),
                 Slips = Slips(a * b,
@@ -506,15 +565,19 @@ public static class QuestionBank
                     ? $"תיבה שממדיה {a} ס\"מ, {b} ס\"מ ו-{c} ס\"מ. מהו נפחה בסמ\"ק?"
                     : $"קופסת משלוח של {w.Thing(a)} מ{w.Place}: ממדיה {a} ס\"מ, {b} ס\"מ ו-{c} ס\"מ. מהו נפח הקופסה בסמ\"ק?",
                 null, a * b * c,
-                new Line("נפח תיבה הוא מכפלת שלושת הממדים.", $"{a}·{b}·{c} = {a * b * c}"));
+                new Line("נפח אומר כמה קוביות קטנות, של 1 ס\"מ לכל צד, ממלאות את התיבה. ממלאים אותה שכבה אחרי שכבה."),
+                new Line($"בשכבה שעל הרצפה יש {b} שורות, ובכל שורה {a} קוביות:", $"{a}·{b} = {a * b}"),
+                new Line($"הגובה הוא {c} ס\"מ, אז יש {c} שכבות כאלה, זו על זו:", $"{a * b}·{c} = {a * b * c}"));
         },
         ["box-surface"] = (r, w) =>
         {
             int a = R(r, 2, 8), b = R(r, 2, 6), c = R(r, 2, 5);
             var area = 2 * (a * b + b * c + a * c);
             return Q([a, b, c], $"תיבה שממדיה {a} ס\"מ, {b} ס\"מ ו-{c} ס\"מ. מהו שטח הפנים שלה בסמ\"ר?", null, area,
-                new Line("לתיבה שלושה זוגות של פאות שוות.", $"{a}·{b} = {a * b},  {b}·{c} = {b * c},  {a}·{c} = {a * c}"),
-                new Line("מחברים את שלוש הפאות ומכפילים בשתיים.", $"2·({a * b} + {b * c} + {a * c}) = {area}")) with
+                new Line("שטח הפנים הוא השטח של כל הצדדים יחד, כמו הנייר שעוטף את התיבה. לתיבה יש 6 צדדים, וכל אחד מהם מלבן."),
+                new Line("הצדדים באים בזוגות שווים: למעלה ולמטה, מלפנים ומאחור, מימין ומשמאל. מחשבים אחד מכל זוג:", $"{a}·{b} = {a * b}\n{b}·{c} = {b * c}\n{a}·{c} = {a * c}"),
+                new Line("מחברים את שלושת השטחים:", $"{a * b} + {b * c} + {a * c} = {area / 2}"),
+                new Line("מול כל אחד מהם יש עוד צד שווה לו, אז מכפילים ב-2:", $"2·{area / 2} = {area}")) with
             {
                 Slips = Slips(area,
                     (area / 2, "אלה שלוש פאות. לכל פאה יש פאה שווה מולה, אז יש עוד שלוש."),
@@ -530,8 +593,9 @@ public static class QuestionBank
                     // Packing into boxes, and not a price: a unit price of a few shekels would be absurd.
                     : $"ב{w.Place} אורזים {w.Thing(a)} למשלוח: {a} קופסאות מלאות, ועוד {b} מחוץ לקופסאות, יחד {a * x + b}. כמה יש בכל קופסה? במשוואה, x הוא המספר בכל קופסה.",
                 $"{a}·x + {b} = {a * x + b}", x,
-                new Line($"מחסרים {b} משני האגפים.", $"{a}·x = {a * x}"),
-                new Line($"מחלקים את שני האגפים ב-{a}.", $"x = {x}")) with
+                new Line("רוצים למצוא כמה הוא x, אז משאירים אותו לבד בצד אחד. משוואה היא כמו מאזניים: כשעושים אותו דבר בשני הצדדים, הם נשארים שווים."),
+                new Line($"קודם נפטרים מה-{b}. מחסרים {b} משני האגפים, כלומר משני הצדדים:", $"{a}·x + {b} {M} {b} = {a * x + b} {M} {b}\n{a}·x = {a * x}"),
+                new Line($"עכשיו יש {a} פעמים x. כדי להישאר עם x אחד, מחלקים את שני האגפים ב-{a}:", $"x = {a * x} : {a} = {x}")) with
             {
                 Game = new Visual("balance", [a, b, a * x + b]),
                 Slips = Slips(x,
@@ -547,7 +611,11 @@ public static class QuestionBank
             int a = R(r, 2, 15), b = R(r, 2, 15);
             return Pick(r, 0, 1) == 0
                 ? Q([0, a, b], "חשבו.", $"({M}{a}) + {b}", b - a,
-                    new Line($"על ציר המספרים: מתחילים ב-{M}{a} וזזים {b} צעדים ימינה.", $"({M}{a}) + {b} = {N(b - a)}")) with
+                    new Line($"מתחילים על ציר המספרים ב-{M}{a}. זה {a} צעדים משמאל לאפס."),
+                    new Line($"מוסיפים {b}, אז זזים {b} צעדים ימינה, לכיוון האפס. עד האפס יש {a} צעדים."),
+                    new Line(b == a ? "אז נעצרים בדיוק באפס:"
+                        : b > a ? $"עברנו את האפס, ונשארו עוד {b - a} צעדים ימינה. התוצאה חיובית:"
+                        : $"לא הגענו לאפס: חסרים עוד {a - b} צעדים. התוצאה שלילית:", $"({M}{a}) + {b} = {Bare(b - a)}")) with
                 {
                     Visual = new Visual("thermometer", [-a, b]),
                     Slips = Slips(b - a,
@@ -556,7 +624,9 @@ public static class QuestionBank
                         (-(a + b), $"כשמוסיפים {b}, זזים ימינה, לכיוון האפס, ולא שמאלה.")),
                 }
                 : Q([1, a, b], "חשבו.", $"{a} {M} ({M}{b})", a + b,
-                    new Line("לחסר מספר שלילי זה כמו לחבר את המספר הנגדי לו.", $"{a} {M} ({M}{b}) = {a} + {b} = {a + b}")) with
+                    new Line("מחסרים כאן מספר שלילי. כדי להבין מה זה עושה, בודקים מה קורה כשהמספר שמחסרים הולך וקטן."),
+                    new Line("בכל שורה מחסרים 1 פחות, ולכן התוצאה גדלה ב-1. זה ממשיך גם אחרי האפס:", $"{a} {M} 1 = {a - 1}\n{a} {M} 0 = {a}\n{a} {M} ({M}1) = {a + 1}"),
+                    new Line($"לכן לחסר {M}{b} זה כמו להוסיף {b}. שני המינוסים יחד הם פלוס:", $"{a} {M} ({M}{b}) = {a} + {b} = {a + b}")) with
                 {
                     Visual = new Visual("thermometer", [a, b]),
                     Slips = Slips(a + b,
@@ -569,15 +639,21 @@ public static class QuestionBank
             int a = R(r, 2, 9), b = R(r, 2, 9);
             return Pick(r, 0, 1) == 0
                 ? Q([0, a, b], "חשבו.", $"({M}{a})·({M}{b})", a * b,
-                    new Line("מכפלה של שני מספרים שליליים היא חיובית.", $"({M}{a})·({M}{b}) = {a * b}"))
+                    new Line($"כופלים שני מספרים שליליים. כדי להבין את הסימן, כופלים את {M}{a} במספרים שהולכים וקטנים."),
+                    new Line($"בכל שורה התוצאה גדלה ב-{a}. זה ממשיך גם אחרי האפס, ולכן היא נעשית חיובית:", $"({M}{a})·1 = {M}{a}\n({M}{a})·0 = 0\n({M}{a})·({M}1) = {a}"),
+                    new Line("זה הכלל: מינוס כפול מינוס נותן פלוס. כופלים את המספרים, והתוצאה חיובית:", $"({M}{a})·({M}{b}) = {a * b}"))
                 : Q([1, a, b], "חשבו.", $"({M}{a})·{b}", -a * b,
-                    new Line("מכפלה של מספר שלילי במספר חיובי היא שלילית.", $"({M}{a})·{b} = {M}{a * b}"));
+                    new Line($"כפל ב-{b} אומר: מחברים {b} פעמים את המספר {M}{a}."),
+                    new Line($"מתחילים מאפס, ובכל פעם יורדים עוד {a}:", string.Join(" → ", Enumerable.Range(0, b + 1).Select(i => Bare(-a * i)))),
+                    new Line("זה הכלל: מינוס כפול פלוס נותן מינוס. כופלים את המספרים, והתוצאה שלילית:", $"({M}{a})·{b} = {M}{a * b}"));
         },
         ["triangle-area"] = (r, w) =>
         {
             int b = 2 * R(r, 2, 8), h = R(r, 3, 12);
             return Q([b, h], $"במשולש, אורך צלע הוא {b} ס\"מ והגובה לצלע זו הוא {h} ס\"מ. מהו שטח המשולש בסמ\"ר?", null, b * h / 2,
-                new Line("שטח משולש הוא צלע כפול הגובה אליה, חלקי שתיים.", $"{b}·{h} : 2 = {b * h} : 2 = {b * h / 2}")) with
+                new Line($"מציירים מלבן מסביב למשולש. צד אחד שלו הוא הצלע, {b} ס\"מ, והצד השני הוא הגובה, {h} ס\"מ."),
+                new Line("מחשבים את שטח המלבן:", $"{b}·{h} = {b * h}"),
+                new Line("המשולש תופס בדיוק חצי מהמלבן. אז מחלקים ב-2:", $"{b * h} : 2 = {b * h / 2}")) with
             {
                 Visual = new Visual("triangle", [b, h]),
                 Slips = Slips(b * h / 2,
@@ -589,27 +665,35 @@ public static class QuestionBank
         {
             int a = R(r, 20, 160);
             return Q([a], $"זווית היא בת {a}°. בת כמה מעלות הזווית הצמודה לה?", null, 180 - a,
-                new Line("סכום זוויות צמודות הוא 180°.", $"180 {M} {a} = {180 - a}"));
+                new Line("שתי זוויות צמודות נמצאות זו ליד זו, ויחד הן יוצרות קו ישר."),
+                new Line("קו ישר הוא זווית של 180°. לכן שתי הזוויות יחד הן 180°:", $"{a} + ? = 180"),
+                new Line("מורידים מ-180 את הזווית שמכירים:", $"180 {M} {a} = {180 - a}"));
         },
         ["function-value"] = (r, w) =>
         {
             int a = R(r, 2, 6), b = R(r, 1, 9), x = R(r, 2, 10);
             return Q([a, b, x], $"חוק ההתאמה: מכפילים את המספר ב-{a} ומוסיפים {b}. איזה מספר מתאים ל-{x}?", null, a * x + b,
-                new Line($"מכפילים את {x} ב-{a}, ואז מוסיפים {b}.", $"{a}·{x} + {b} = {a * x + b}"));
+                new Line($"חוק ההתאמה הוא כמו מכונה: מכניסים מספר, והיא עושה בו תמיד אותן פעולות. כאן מכניסים {x}."),
+                new Line($"הפעולה הראשונה: מכפילים ב-{a}.", $"{a}·{x} = {a * x}"),
+                new Line($"הפעולה השנייה: לתוצאה מוסיפים {b}.", $"{a * x} + {b} = {a * x + b}"));
         },
         ["linear-equation-both-sides"] = (r, w) =>
         {
             int c = R(r, 1, 5), a = c + R(r, 1, 5), x = R(r, 1, 10), b = R(r, 1, 15), d = (a - c) * x + b;
             return Q([a, b, c, d, x], "פתרו את המשוואה. מהו x?", $"{a}·x + {b} = {c}·x + {d}", x,
-                new Line($"מחסרים {c}·x משני האגפים.", $"{a - c}·x + {b} = {d}"),
-                new Line($"מחסרים {b} משני האגפים.", $"{a - c}·x = {d - b}"),
-                new Line($"מחלקים את שני האגפים ב-{a - c}.", $"x = {x}"));
+                new Line("יש x בשני הצדדים. רוצים להשאיר x רק בצד אחד, ולכן עושים אותו דבר בשני הצדדים, כמו במאזניים."),
+                new Line($"בצד ימין יש {c} פעמים x. מחסרים אותם משני האגפים, כלומר משני הצדדים:", $"{a}·x {M} {c}·x + {b} = {d}\n{(a - c == 1 ? "" : $"{a - c}·")}x + {b} = {d}"),
+                new Line($"עכשיו נפטרים מה-{b}. מחסרים {b} משני האגפים:", a - c == 1 ? $"x = {d} {M} {b} = {x}" : $"{a - c}·x = {d} {M} {b} = {d - b}"),
+                new Line(a - c == 1 ? $"נשאר x אחד, וזו התשובה. בודקים ששני הצדדים שווים: בכל אחד יוצא {a * x + b}." : $"יש {a - c} פעמים x. מחלקים את שני האגפים ב-{a - c}, ונשאר x אחד:",
+                    a - c == 1 ? $"x = {x}" : $"x = {d - b} : {a - c} = {x}"));
         },
         ["triangle-angle"] = (r, w) =>
         {
             int a = R(r, 25, 90), b = R(r, 25, 150 - a);
             return Q([a, b], $"במשולש, שתי זוויות הן {a}° ו-{b}°. בת כמה מעלות הזווית השלישית?", null, 180 - a - b,
-                new Line("סכום הזוויות במשולש הוא 180°.", $"180 {M} {a} {M} {b} = {180 - a - b}"));
+                new Line("אם גוזרים את שלוש הפינות של משולש ומניחים אותן זו ליד זו, הן יוצרות קו ישר. לכן שלוש הזוויות יחד הן תמיד 180°."),
+                new Line("מחברים את שתי הזוויות שמכירים:", $"{a} + {b} = {a + b}"),
+                new Line("מה שחסר עד 180 הוא הזווית השלישית:", $"180 {M} {a + b} = {180 - a - b}"));
         },
 
         // ---- Grade 8 ----
@@ -617,14 +701,19 @@ public static class QuestionBank
         {
             int m = Pick(r, -4, -3, -2, 2, 3, 4, 5), b = R(r, -8, 8), x = R(r, -3, 6);
             return Q([m, b, x], $"נתונה פונקציה קווית. מהו f({x})?", $"f(x) = {N(m)}·x {Plus(b)}", m * x + b,
-                new Line($"מציבים x = {x}.", $"{N(m)}·{N(x)} {Plus(b)} = {N(m * x)} {Plus(b)} = {N(m * x + b)}"));
+                new Line($"הסימון f({Bare(x)}) שואל: מה יוצא מהפונקציה כש-x הוא {Bare(x)}? אז כותבים {Bare(x)} במקום x.", $"{N(m)}·{N(x)} {Plus(b)}"),
+                new Line("קודם מחשבים את הכפל." + (x == 0 ? " כל מספר כפול אפס הוא אפס:" : m < 0 && x < 0 ? " מינוס כפול מינוס נותן פלוס:" : m * x < 0 ? " מינוס כפול פלוס נותן מינוס:" : ""), $"{N(m)}·{N(x)} = {Bare(m * x)}"),
+                new Line($"ואז {(b < 0 ? "מחסרים" : "מוסיפים")} {Math.Abs(b)}:", $"{Bare(m * x)} {Plus(b)} = {Bare(m * x + b)}"));
         },
         ["slope"] = (r, w) =>
         {
             int m = Pick(r, -3, -2, -1, 1, 2, 3, 4), x1 = R(r, 0, 4), dx = R(r, 1, 4), y1 = R(r, -3, 6);
             int x2 = x1 + dx, y2 = y1 + m * dx;
             return Q([m, x1, y1, dx], $"ישר עובר דרך הנקודות ({x1}, {y1}) ו-({x2}, {y2}). מהו שיפוע הישר?", null, m,
-                new Line("שיפוע הוא השינוי ב-y חלקי השינוי ב-x.", $"({N(y2)} {M} {N(y1)}) : ({x2} {M} {x1}) = {N(y2 - y1)} : {dx} = {N(m)}"));
+                new Line("השיפוע אומר בכמה משתנה y כשמתקדמים צעד אחד ימינה. בכל נקודה, המספר הראשון הוא x והשני הוא y."),
+                new Line("כמה צעדים התקדמנו ימינה? ה-x של הנקודה השנייה פחות ה-x של הראשונה:", $"{x2} {M} {x1} = {dx}"),
+                new Line("בכמה השתנה y באותה דרך? שוב, השנייה פחות הראשונה:", $"{Bare(y2)} {M} {N(y1)} = {Bare(y2 - y1)}"),
+                new Line("מחלקים את השינוי ב-y במספר הצעדים, ומקבלים את השינוי בכל צעד:", $"{N(y2 - y1)} : {dx} = {Bare(m)}"));
         },
         ["ratio-share"] = (r, w) =>
         {
@@ -671,29 +760,33 @@ public static class QuestionBank
                     // A rate of selling, and not a price: with these small numbers a price would be absurd.
                     : $"ב{w.Place} מוכרים {a} {w.Thing(b)} ב-{b} ימים. באותו קצב, כמה מוכרים ב-{b * k} ימים?",
                 $"{a} : {b} = x : {b * k}", a * k,
-                new Line($"המספר השני הוכפל ב-{k}.", $"{b}·{k} = {b * k}"),
-                new Line("כדי שהיחס יישמר, מכפילים גם את המספר הראשון באותו מספר.", $"x = {a}·{k} = {a * k}"));
+                new Line("בפרופורציה שני היחסים שווים: אם מספר אחד גדל פי 2, גם המספר שלידו גדל פי 2. מחפשים פי כמה גדלו כאן."),
+                new Line($"מ-{b} הגענו ל-{b * k}. פי כמה גדל המספר הזה?", $"{b * k} : {b} = {k}"),
+                new Line($"לכן גם {a} גדל פי {k}:", $"x = {a}·{k} = {a * k}"));
         },
         ["scale"] = (r, w) =>
         {
             int s = Pick(r, 100, 200, 500, 1000, 2000), c = R(r, 2, 12);
             return Q([s, c], $"במפה בקנה מידה 1:{s}, המרחק בין שתי נקודות הוא {c} ס\"מ. מהו המרחק במציאות, במטרים?", null, c * s / 100,
-                new Line($"כל ס\"מ במפה הוא {s} ס\"מ במציאות.", $"{c}·{s} = {c * s}"),
-                new Line("מעבירים מסנטימטרים למטרים: מחלקים ב-100.", $"{c * s} : 100 = {c * s / 100}"));
+                new Line($"קנה מידה 1:{s} אומר: כל 1 ס\"מ במפה הוא {s} ס\"מ במציאות."),
+                new Line($"במפה יש {c} ס\"מ. כל אחד מהם הוא {s} ס\"מ במציאות:", $"{c}·{s} = {c * s}"),
+                new Line("השאלה היא במטרים. במטר אחד יש 100 ס\"מ, אז מחלקים ב-100:", $"{c * s} : 100 = {c * s / 100}"));
         },
         ["isosceles-angle"] = (r, w) =>
         {
             int apex = 2 * R(r, 10, 70);
             return Q([apex], $"במשולש יש שתי צלעות שוות. הזווית שביניהן היא {apex}°. בת כמה מעלות כל אחת משתי הזוויות האחרות?", null, (180 - apex) / 2,
-                new Line("סכום הזוויות במשולש הוא 180°, ושתי זוויות הבסיס שוות זו לזו.", $"(180 {M} {apex}) : 2 = {180 - apex} : 2 = {(180 - apex) / 2}"));
+                new Line("כשבמשולש יש שתי צלעות שוות, גם שתי הזוויות האחרות שוות זו לזו: אם מקפלים אותו באמצע, אחת נופלת על השנייה."),
+                new Line($"שלוש הזוויות במשולש הן יחד 180°. מורידים את הזווית שמכירים, ונשארות שתי האחרות יחד:", $"180 {M} {apex} = {180 - apex}"),
+                new Line("הן שוות, אז כל אחת היא חצי מזה:", $"{180 - apex} : 2 = {(180 - apex) / 2}"));
         },
         ["linear-equation-brackets"] = (r, w) =>
         {
             int a = R(r, 2, 6), b = R(r, 1, 9), x = R(r, 1, 10);
             return Q([a, b, x], "פתרו את המשוואה. מהו x?", $"{a}·(x + {b}) = {a * (x + b)}", x,
-                new Line("פותחים סוגריים בעזרת חוק הפילוג.", $"{a}·x + {a * b} = {a * (x + b)}"),
-                new Line($"מחסרים {a * b} משני האגפים.", $"{a}·x = {a * x}"),
-                new Line($"מחלקים את שני האגפים ב-{a}.", $"x = {x}"));
+                new Line($"המספר {a} כופל את כל מה שבתוך הסוגריים: גם את x וגם את {b}. כך פותחים סוגריים.", $"{a}·x + {a}·{b} = {a * (x + b)}\n{a}·x + {a * b} = {a * (x + b)}"),
+                new Line($"רוצים להשאיר את x לבד. מחסרים {a * b} משני האגפים, כלומר משני הצדדים, והם נשארים שווים:", $"{a}·x = {a * (x + b)} {M} {a * b} = {a * x}"),
+                new Line($"יש {a} פעמים x. מחלקים את שני האגפים ב-{a}, ונשאר x אחד:", $"x = {a * x} : {a} = {x}"));
         },
         ["expand-brackets"] = (r, w) =>
         {
@@ -712,7 +805,11 @@ public static class QuestionBank
                     ? $"כמה הם {p}% מתוך {n}?"
                     : $"ב{w.Place} יש {n} {w.Thing(n / 20)}, ו-{p}% כבר נמכרו. כמה נמכרו?",
                 null, n * p / 100,
-                new Line("אחוז הוא חלק ממאה: מכפילים באחוז ומחלקים ב-100.", $"{n}·{p} : 100 = {n * p / 100}")) with
+                [
+                    new Line($"הכול יחד, {n}, הוא 100%. מחפשים קודם חלק שקל למצוא, וממנו מגיעים ל-{p}%."),
+                    .. PercentSteps(p, n),
+                    new Line("אפשר גם בתרגיל אחד. אחוז הוא חלק אחד ממאה, אז מכפילים באחוז ומחלקים ב-100:", $"{n}·{p} : 100 = {n * p / 100}"),
+                ]) with
             {
                 Visual = new Visual("percent", [p, n, n * p / 100]),
                 Slips = Slips(n * p / 100,
@@ -730,8 +827,11 @@ public static class QuestionBank
                     ? $"מחיר של מוצר הוא {n} שקלים. הוא מוזל ב-{p}%. מהו המחיר אחרי ההוזלה?"
                     : $"ב{w.Place}, חבילה של {w.Thing(n / 20)} עולה {n} שקלים. היום יש הנחה של {p}%. מה המחיר אחרי ההנחה?",
                 null, n - n * p / 100,
-                new Line("מחשבים את גודל ההוזלה.", $"{n}·{p} : 100 = {n * p / 100}"),
-                new Line("מחסרים אותה מהמחיר.", $"{n} {M} {n * p / 100} = {n - n * p / 100}")) with { Visual = new Visual("percent", [p, n, n * p / 100]) };
+                [
+                    new Line($"המחיר המלא, {n} שקלים, הוא 100%. מחפשים כמה שקלים הם {p}%, כי זה מה שיורד מהמחיר."),
+                    .. PercentSteps(p, n),
+                    new Line($"מצאנו כמה יורד: {n * p / 100} שקלים. מחסרים את זה מהמחיר:", $"{n} {M} {n * p / 100} = {n - n * p / 100}"),
+                ]) with { Visual = new Visual("percent", [p, n, n * p / 100]) };
         },
         ["mean"] = (r, w) =>
         {
@@ -753,8 +853,9 @@ public static class QuestionBank
                     ? $"מהו הממוצע של המספרים: {string.Join(", ", numbers)}?"
                     : $"ב{w.Place} רשמו כמה {w.Thing(mean)} נמכרו בכל יום: {string.Join(", ", numbers)}. מה הממוצע ליום?",
                 null, mean,
-                new Line("מחברים את כל המספרים.", $"{string.Join(" + ", numbers)} = {numbers.Sum()}"),
-                new Line($"מחלקים במספר המספרים, {count}.", $"{numbers.Sum()} : {count} = {mean}")) with
+                new Line("ממוצע הוא המספר שהיה יוצא אם היו מחלקים את הכול שווה בשווה."),
+                new Line("קודם אוספים את הכול יחד:", $"{string.Join(" + ", numbers)} = {numbers.Sum()}"),
+                new Line($"יש כאן {count} מספרים, אז מחלקים ל-{count} חלקים שווים:", $"{numbers.Sum()} : {count} = {mean}")) with
             {
                 Game = new Visual("towers", numbers),
                 Slips = Slips(mean,
@@ -768,37 +869,47 @@ public static class QuestionBank
             int red = R(r, 1, 6), blue = R(r, 1, 6);
             var answer = new Rational(red, red + blue);
             return Q([red, blue], $"בשקית {red} כדורים אדומים ו-{blue} כדורים כחולים. מוציאים כדור אחד בלי להסתכל. מהי ההסתברות שהוא אדום? אפשר לכתוב שבר.", null, answer,
-                new Line("ההסתברות היא מספר התוצאות המתאימות חלקי מספר כל התוצאות.", $"{red} : ({red} + {blue}) = {red}/{red + blue}"),
-                new Line("אם אפשר, מצמצמים.", $"{answer}"));
+                [
+                    new Line("ההסתברות אומרת איזה חלק מכל האפשרויות מתאים לנו. כל כדור בשקית הוא אפשרות אחת."),
+                    new Line("סופרים את כל הכדורים. זה המספר שלמטה, המכנה:", $"{red} + {blue} = {red + blue}"),
+                    new Line($"סופרים את הכדורים שמתאימים, האדומים: {red}. זה המספר שלמעלה, המונה:", $"{red}/{red + blue}"),
+                    .. answer.ToString() == $"{red}/{red + blue}" ? Array.Empty<Line>()
+                        : [new Line($"אפשר לכתוב את זה קצר יותר: מחלקים גם את המונה וגם את המכנה ב-{(red + blue) / (int)answer.Denominator}.", $"{red}/{red + blue} = {answer}")],
+                ]);
         },
         ["similar-side"] = (r, w) =>
         {
             int a = R(r, 2, 6), b = a + R(r, 1, 5), k = R(r, 2, 4);
             return Q([a, b, k], $"שני משולשים דומים: אותה צורה בדיוק, אחד קטן ואחד גדול. בקטן, הצלע שלמטה היא {a} ס\"מ והצלע שמשמאל היא {b} ס\"מ. בגדול, הצלע שלמטה היא {a * k} ס\"מ. מהו אורך הצלע שמשמאל, בס\"מ?", null, b * k,
-                new Line("מוצאים את יחס הדמיון.", $"{a * k} : {a} = {k}"),
-                new Line("כל צלע בצורה הגדולה גדולה פי אותו מספר.", $"{b}·{k} = {b * k}"));
+                new Line("במשולשים דומים כל הצלעות גדלות פי אותו מספר. מוצאים את המספר הזה בעזרת הצלע שלמטה, כי אותה מכירים בשני המשולשים."),
+                new Line($"היא גדלה מ-{a} ל-{a * k}. פי כמה?", $"{a * k} : {a} = {k}"),
+                new Line($"לכן גם הצלע שמשמאל גדלה פי {k}:", $"{b}·{k} = {b * k}"));
         },
         ["system"] = (r, w) =>
         {
             int x = R(r, 3, 12), y = R(r, 1, x - 1);
             return Q([x, y], "פתרו את מערכת המשוואות. מהו x?", $"x + y = {x + y}   ,   x {M} y = {x - y}", x,
-                new Line("מחברים את שתי המשוואות, ו-y מתבטל.", $"2·x = {2 * x}"),
-                new Line("מחלקים ב-2.", $"x = {x}"),
-                new Line("אפשר למצוא גם את y בהצבה.", $"y = {x + y} {M} {x} = {y}"));
+                new Line("יש שני מספרים שלא יודעים, x ו-y. קשה למצוא שניים בבת אחת, אז עושים משוואה שיש בה רק x."),
+                new Line("מחברים את שתי המשוואות, צד עם צד. פעם מוסיפים y ופעם מחסרים y, ולכן הוא נעלם:", $"x + y + x {M} y = {x + y} + {x - y}\n2·x = {2 * x}"),
+                new Line("יש פעמיים x. מחלקים ב-2, ונשאר x אחד:", $"x = {2 * x} : 2 = {x}"),
+                new Line($"אפשר למצוא גם את y. במשוואה הראשונה כותבים {x} במקום x, ובודקים כמה חסר:", $"y = {x + y} {M} {x} = {y}"));
         },
         ["absolute-value"] = (r, w) =>
         {
             int a = R(r, 1, 9), b = a + R(r, 1, 9);
             return Q([a, b], "חשבו.", $"|{a} {M} {b}|", b - a,
-                new Line("קודם מחשבים את מה שבתוך הערך המוחלט.", $"{a} {M} {b} = {M}{b - a}"),
-                new Line("ערך מוחלט הוא המרחק מאפס, והוא אף פעם לא שלילי.", $"|{M}{b - a}| = {b - a}"));
+                new Line("שני הקווים הם סימן של ערך מוחלט. הוא שואל: כמה צעדים יש מהמספר עד האפס?"),
+                new Line("קודם מחשבים את מה שבין הקווים:", $"{a} {M} {b} = {M}{b - a}"),
+                new Line($"עכשיו סופרים צעדים: מ-{M}{b - a} עד האפס יש {b - a}. מספר של צעדים הוא אף פעם לא שלילי.", $"|{M}{b - a}| = {b - a}"));
         },
         ["pythagoras"] = (r, w) =>
         {
             var (a, b, c) = Pick(r, (3, 4, 5), (5, 12, 13), (8, 15, 17), (6, 8, 10), (9, 12, 15), (7, 24, 25));
             return Q([a, b, c], $"במשולש ישר זווית, אורכי הניצבים הם {a} ס\"מ ו-{b} ס\"מ. מהו אורך היתר?", null, c,
-                new Line("משפט פיתגורס: סכום ריבועי הניצבים שווה לריבוע היתר.", $"{a}{Sup(2)} + {b}{Sup(2)} = {a * a} + {b * b} = {c * c}"),
-                new Line("מוציאים שורש.", $"√{c * c} = {c}"));
+                new Line("הניצבים הם שתי הצלעות שיוצרות את הפינה הישרה. היתר הוא הצלע שמולה, והיא הארוכה ביותר."),
+                new Line("בונים ריבוע על כל אחד מהניצבים, ומחשבים את השטחים:", $"{a}{Sup(2)} = {a}·{a} = {a * a}\n{b}{Sup(2)} = {b}·{b} = {b * b}"),
+                new Line("משפט פיתגורס אומר: שני השטחים האלה יחד שווים לשטח של הריבוע שבנוי על היתר.", $"{a * a} + {b * b} = {c * c}"),
+                new Line($"כדי למצוא את הצלע של הריבוע הזה, שואלים: איזה מספר כפול עצמו נותן {c * c}? זה השורש:", $"√{c * c} = {c}"));
         },
 
         // ---- Grade 9 ----

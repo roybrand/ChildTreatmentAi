@@ -84,9 +84,10 @@ public class PlaySetsTests
                     Assert.Single(round.Answers, a => a.Right);
                     if (set.Subject == PlaySets.Math)
                     {
-                        // There is a picture to move for it, and no sentence.
+                        // There is a picture to move for the first kind, every kind has help, and there is no sentence.
                         Assert.NotNull(round.HelpId);
-                        Assert.NotNull(Curriculum.Help(round.HelpId!, new Random(1))!.Try);
+                        var help = Curriculum.Help(round.HelpId!, new Random(1))!;
+                        Assert.True(help.Try is not null || round.HelpId!.Contains(":k") || topic.Generator == MoreQuestions.Only, round.HelpId);
                         Assert.Null(round.Words);
                         continue;
                     }

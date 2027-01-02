@@ -79,7 +79,7 @@ public class CurriculumTests
         Assert.Equal(ids.Count, ids.Distinct().Count());
 
         foreach (var subtopic in Subtopics.Where(s => s.Generator is not null))
-            Assert.Contains(subtopic.Generator, QuestionBank.Generators);
+            Assert.True(subtopic.Generator == MoreQuestions.Only || QuestionBank.Generators.Contains(subtopic.Generator), subtopic.Id);
         // No generator is left without a place in the curriculum.
         Assert.Empty(QuestionBank.Generators.Except(Subtopics.Select(s => s.Generator)));
     }

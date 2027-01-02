@@ -2,6 +2,20 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2027-01-02: Several kinds of question for each topic, and our own questions
+
+A topic was one question with changing numbers, so a learner could answer it without understanding. Each sub-topic in mathematics now has at least two kinds, and most have three or four.
+
+**Our own questions:** the founder asked to go over the curriculum books. The Ministry's programme says which topics to cover, and was followed. Questions in textbooks belong to their publishers, so none was copied or adapted.
+
+**Which programme:** the Ministry's circular for 2026-27 moves grades 1 to 3 to the new primary programme and keeps grades 4 to 6 on the one of 2006. Grade 3 was compared with both, and grades 4 to 6 with the one of 2006.
+
+**The gap finder keeps the plain kind**, because it looks for the place where the basic skill stops, and a question in a new form could miss for another reason.
+
+## 2027-01-02: An explanation says why, one small step at a time
+
+The founder could not tell from an explanation what the arc in a construction was for. A step now does one thing and says why, and where a drawing changes each step has its own. The words under a picture hold the answer, so they wait for the last step.
+
 ## 2027-01-01: A question says what its terms mean
 
 "What is the length of the midsegment?" cannot be begun by a learner who forgot the word. Questions in geometry now describe what is drawn: mark the middle of each of the two other sides, and join them. The term comes in the explanation.

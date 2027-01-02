@@ -10,10 +10,20 @@ import 'scene.dart';
 /// The picture of a solution. What it shows comes from the server as numbers, worked out by code
 /// together with the answer; this only draws them, in the colours and shapes of the learner's world.
 class SolutionPicture extends StatelessWidget {
-  const SolutionPicture({super.key, required this.visual, required this.world});
+  const SolutionPicture({super.key, required this.visual, required this.world, this.from = 0, this.to, this.told = true});
 
   final SolutionVisual visual;
   final LessonWorld? world;
+
+  /// The places a moving picture goes between: one step of it, or all of it.
+  final int from;
+  final int? to;
+
+  /// Whether the words under a moving picture are shown. They hold the answer, so they wait for the end of the explanation.
+  final bool told;
+
+  SolutionPicture part({int from = 0, int? to, required bool told}) =>
+      SolutionPicture(visual: visual, world: world, from: from, to: to, told: told);
 
   @override
   Widget build(BuildContext context) =>
@@ -23,7 +33,7 @@ class SolutionPicture extends StatelessWidget {
   Widget _picture() {
     final n = visual.numbers;
     if (visual.caption case final caption?) {
-      return _Moving(kind: visual.kind, numbers: n, labels: visual.labels, goal: visual.at, frames: visual.frames, caption: caption);
+      return _Moving(kind: visual.kind, numbers: n, labels: visual.labels, from: from, goal: to ?? visual.at, frames: visual.frames, caption: told ? caption : null);
     }
     return switch (visual.kind) {
       'shelves' when n.length == 3 => _Shelves(
@@ -47,14 +57,14 @@ class SolutionPicture extends StatelessWidget {
       'thermometer' when n.length == 2 => _Thermometer(start: n[0], change: n[1], world: world),
       'grid' when n.length == 2 => _Grid(across: n[0], down: n[1], world: world),
       'triangle' when n.length == 2 => _Triangle(base: n[0], height: n[1], world: world),
-      'graph' when n.length > 3 => _Moving.graph(n),
-      'roots' when n.length > 4 => _Moving(kind: 'graph', numbers: [0, ...n.skip(2)], goal: n[1], caption: Strings.rootsCaption(n[0], n[1])),
-      'factors' when n.length == 3 => _Moving(kind: 'factors', numbers: n, goal: n[2], caption: Strings.factorsCaption(n[0], n[1], n[2])),
-      'pairs' when n.length == 2 => _Moving(kind: 'pairs', numbers: n, goal: 2, caption: Strings.pairsCaption(n[0], n[1])),
+      'graph' when n.length > 3 => _Moving.graph(n, told),
+      'roots' when n.length > 4 => _Moving(kind: 'graph', numbers: [0, ...n.skip(2)], goal: n[1], caption: told ? Strings.rootsCaption(n[0], n[1]) : null),
+      'factors' when n.length == 3 => _Moving(kind: 'factors', numbers: n, goal: n[2], caption: told ? Strings.factorsCaption(n[0], n[1], n[2]) : null),
+      'pairs' when n.length == 2 => _Moving(kind: 'pairs', numbers: n, goal: 2, caption: told ? Strings.pairsCaption(n[0], n[1]) : null),
       // From a rectangle, whose angles are all 90 degrees, to this one.
-      'parallelogram' when n.length == 1 => _Moving(kind: 'parallelogram', numbers: [90, n[0]], goal: 1, caption: Strings.besideCaption(n[0])),
-      'midsegment' when n.length == 1 => _Moving(kind: 'midsegment', numbers: n, goal: 2, caption: Strings.midsegmentCaption(n[0])),
-      'diagonals' when n.length == 1 => _Moving(kind: 'diagonals', numbers: n, goal: 2, caption: Strings.diagonalsCaption(n[0])),
+      'parallelogram' when n.length == 1 => _Moving(kind: 'parallelogram', numbers: [90, n[0]], goal: 1, caption: told ? Strings.besideCaption(n[0]) : null),
+      'midsegment' when n.length == 1 => _Moving(kind: 'midsegment', numbers: n, goal: 2, caption: told ? Strings.midsegmentCaption(n[0]) : null),
+      'diagonals' when n.length == 1 => _Moving(kind: 'diagonals', numbers: n, goal: 2, caption: told ? Strings.diagonalsCaption(n[0]) : null),
       // A picture this version of the app does not know how to draw is left out.
       _ => const SizedBox.shrink(),
     };
@@ -151,13 +161,13 @@ double _arrived(double t, int index, int count) {
 
 /// A picture of the help, moving once by itself from its first frame to [goal], where it stays.
 class _Moving extends StatelessWidget {
-  const _Moving({required this.kind, required this.numbers, required this.goal, required this.caption, this.labels = const [], this.frames});
+  const _Moving({required this.kind, required this.numbers, required this.goal, required this.caption, this.labels = const [], this.frames, this.from = 0});
 
   /// A parabola, and a point that slides down it and stops at the lowest place.
-  factory _Moving.graph(List<int> n) {
+  factory _Moving.graph(List<int> n, bool told) {
     final ys = n.skip(1).toList();
     final lowest = ys.reduce(math.min), goal = ys.indexOf(lowest);
-    return _Moving(kind: 'graph', numbers: n, goal: goal, caption: Strings.graphCaption(n[0] + goal, lowest));
+    return _Moving(kind: 'graph', numbers: n, goal: goal, caption: told ? Strings.graphCaption(n[0] + goal, lowest) : null);
   }
 
   final String kind;
@@ -165,7 +175,8 @@ class _Moving extends StatelessWidget {
   final int goal;
   final List<String> labels;
   final int? frames;
-  final String caption;
+  final int from;
+  final String? caption;
 
   @override
   Widget build(BuildContext context) {
@@ -181,12 +192,14 @@ class _Moving extends StatelessWidget {
             height: kind == 'factors' ? 130 : 230,
             child: _Arrive(
               builder: (context, t) =>
-                  CustomPaint(painter: HelpPainter(move, goal * Curves.easeInOut.transform(t), HelpColors.of(theme), DefaultTextStyle.of(context).style)),
+                  CustomPaint(painter: HelpPainter(move, from + (goal - from) * Curves.easeInOut.transform(t), HelpColors.of(theme), DefaultTextStyle.of(context).style)),
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        Text(caption, style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
+        if (caption != null) ...[
+          const SizedBox(height: 8),
+          Text(caption!, style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
+        ],
       ],
     );
   }

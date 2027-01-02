@@ -6,6 +6,7 @@ import '../widgets/cartoon.dart';
 import '../widgets/reading_text.dart';
 import '../widgets/read_aloud_button.dart';
 import '../widgets/speaker.dart';
+import '../widgets/visuals.dart';
 import 'motion.dart';
 
 /// Who speaks in an explanation: a figure of the cast, and a name when the person belongs to the world.
@@ -51,8 +52,10 @@ class ExplainDialogue extends StatelessWidget {
   final Voice asker;
   final Voice helper;
 
-  /// A picture of the problem, shown after the first step, which says what it is a picture of.
-  final Widget? picture;
+  /// A picture of the problem. When the steps say which place of it they tell, each new place is drawn under its own
+  /// step. Otherwise it is shown once, after the first step, which says what it is a picture of. The words under it
+  /// hold the answer, so they wait for the last step.
+  final SolutionPicture? picture;
   final bool english;
 
   /// Opens other kinds of help, when there are any. It is offered all along, and saying it is as welcome as asking.
@@ -86,9 +89,12 @@ class ExplainDialogue extends StatelessWidget {
         text: steps[i].text,
         math: steps[i].math,
       ));
-      if (i == 0 && picture != null) {
+      final follows = steps.first.at != null;
+      final before = i == 0 ? null : steps[i - 1].at, here = steps[i].at;
+      if (picture != null && (follows ? here != null && here != before : i == 0)) {
+        final lastOne = !follows || steps.skip(i + 1).every((s) => s.at == null || s.at == here);
         beats.add(ArriveAfter(
-          key: const ValueKey('picture'),
+          key: ValueKey(follows ? 'picture-$i' : 'picture'),
           after: answerAfter * 2,
           child: Container(
             margin: const EdgeInsets.symmetric(vertical: 8),
@@ -98,7 +104,7 @@ class ExplainDialogue extends StatelessWidget {
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: scheme.outlineVariant),
             ),
-            child: picture,
+            child: Center(child: picture!.part(from: before ?? 0, to: here, told: lastOne && _done)),
           ),
         ));
       }

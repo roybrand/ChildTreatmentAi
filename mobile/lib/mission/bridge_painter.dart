@@ -24,7 +24,14 @@ class BridgePlan {
   double get road => size.height * (_bench ? 0.36 : 0.5);
   double get hero => math.min(size.height * 0.2, size.width * 0.13);
   double get benchTop => size.height * 0.62;
-  bool get _bench => step == BridgeStep.repair;
+  bool get _bench => step == BridgeStep.repair || step == BridgeStep.clue;
+
+  /// The three planks of the note, tied up, so that only their colour is seen: how long they are, the note says.
+  static const tied = [BridgeMission.green, BridgeMission.red, BridgeMission.blue];
+  Rect bundle(int plank) => Rect.fromCenter(center: Offset(size.width * (0.25 + 0.25 * tied.indexOf(plank)), benchTop + (size.height - benchTop) * 0.52), width: math.min(size.width * 0.17, 130), height: (size.height - benchTop) * 0.56);
+
+  /// Where each plank of the note belongs.
+  Rect spot(int plank) => from(plank == BridgeMission.red ? 0 : plank == BridgeMission.blue ? 8 : 12, plank);
 
   Rect _part(double from, double top, double parts) => Rect.fromLTWH(left + from * unit, top, parts * unit, thick);
 
@@ -56,7 +63,13 @@ void paintPlank(Canvas canvas, Rect r, int part, Color color, {bool label = true
 
 void paintFraction(Canvas canvas, int part, Offset at, double size, Color color) {
   TextPainter words(String s) => TextPainter(text: TextSpan(text: s, style: play(size, color: color, height: 1)), textDirection: TextDirection.ltr)..layout();
-  final over = words('1'), under = words('${BridgeMission.whole ~/ part}');
+  // In the smallest whole numbers, so 12 parts of 16 are 3 of 4.
+  final shared = part.gcd(BridgeMission.whole), down = BridgeMission.whole ~/ shared;
+  if (down == 1) {
+    final one = words('1');
+    return one.paint(canvas, at - Offset(one.width / 2, one.height / 2));
+  }
+  final over = words('${part ~/ shared}'), under = words('$down');
   final half = math.max(over.width, under.width) / 2 + 1;
   over.paint(canvas, at - Offset(over.width / 2, over.height - size * 0.02));
   under.paint(canvas, at - Offset(under.width / 2, -size * 0.02 - 1));
@@ -77,6 +90,9 @@ class Walk {
   }
 
   static const home = -1.5, koko = 17.8, beside = 15.1;
+
+  /// Where the one who runs waits, in front of Pip.
+  static const ready = -0.9;
 }
 
 class BridgePainter extends CustomPainter {
@@ -123,11 +139,11 @@ class BridgePainter extends CustomPainter {
     canvas.restore();
   }
 
-  void _hero(Look look, Offset feet, {bool left = false, bool moving = false, double hop = 0, bool builder = false}) {
+  void _hero(Look look, Offset feet, {bool left = false, bool moving = false, double hop = 0, bool builder = false, bool caped = false}) {
     _c.save();
     _c.translate(feet.dx, feet.dy - hop);
     _c.scale(left ? -_p.hero : _p.hero, _p.hero);
-    paintQuestHero(_c, look, _t, plain: true, moving: moving, run: moving ? _t * 11 : 0);
+    paintQuestHero(_c, look, _t, plain: !caped, moving: moving, run: moving ? _t * 11 : 0);
     if (builder) {
       // The helmet of a builder.
       _c.drawArc(const Rect.fromLTRB(-0.36, -1.24, 0.38, -0.56), math.pi, math.pi, true, _fill(const Color(0xFFFFC928)));
@@ -168,14 +184,20 @@ class BridgePainter extends CustomPainter {
     final rope = _line(const Color(0xFF7A5230), 3);
     _c.drawLine(Offset(_p.left, road + _p.thick + 5), Offset(end, road + _p.thick + 5), rope);
 
-    final laid = mission.laid;
+    final step = mission.step, clue = step == BridgeStep.clue, tell = step == BridgeStep.tell;
+    final laid = clue ? const <int>[] : tell ? mission.laid.take(mission.kept).toList() : mission.laid;
+    if (clue) {
+      _note();
+    }
     for (var i = 0; i < laid.length; i++) {
       paintPlank(_c, _p.onBridge(laid, i).translate(0, _drop('laid-$i')), laid[i], plankColor(i, mission.kept, laid[i]));
     }
     if (mission.step == BridgeStep.take && cue) {
       _mark(_p.onBridge(laid, laid.length - 1));
     }
-    if (mission.gap > 0) {
+    if (tell) {
+      _gap(_p.from(12, BridgeMission.missing));
+    } else if (!clue && mission.gap > 0) {
       _gap(_p.from(mission.length, mission.gap));
     }
     final over = mission.over;
@@ -190,18 +212,90 @@ class BridgePainter extends CustomPainter {
     }
 
     final crossed = mission.step == BridgeStep.crossed, there = !moves || walk.at(_t) == walk.to;
-    final glad = crossed && there && moves;
+    final glad = crossed && there && moves, runs = crossed || step == BridgeStep.cross;
     if (over == null) {
       _hero(_koko, Offset(_p.left + Walk.koko * _p.unit, road), left: true, hop: glad ? math.sin(_t * 7).abs() * _p.hero * 0.22 : 0);
     }
     final x = moves ? walk.at(_t) : walk.to;
-    _hero(_pip, Offset(_p.left + x * _p.unit, road), builder: true, moving: !there, left: walk.to < walk.from && !there, hop: glad ? math.sin(_t * 7 + 1).abs() * _p.hero * 0.18 : 0);
+    if (runs) {
+      _hero(_pip, Offset(_p.left - 2.1 * _p.unit, road), builder: true, hop: glad ? math.sin(_t * 7 + 2).abs() * _p.hero * 0.15 : 0);
+    }
+    _hero(runs ? Look.current : _pip, Offset(_p.left + x * _p.unit, road), builder: !runs, caped: runs, moving: !there, left: walk.to < walk.from && !there, hop: glad ? math.sin(_t * 7 + 1).abs() * _p.hero * 0.18 : 0);
+    if (tell) {
+      _carried();
+    }
+    if (runs && mission.behind > 0) {
+      // How much of the bridge is behind, over the head of the one who runs.
+      final size = math.max(15.0, _p.hero * 0.3), at = Offset(_p.left + x * _p.unit, road - _p.hero * 1.35 - size);
+      _c.drawCircle(at, size * 1.35, _fill(Colors.white));
+      _c.drawCircle(at, size * 1.35, _line(const Color(0xFF7A1FD1), 3));
+      paintFraction(_c, mission.behind, at, size, const Color(0xFF2A1E5C));
+    }
 
+    if (clue) {
+      _tied();
+    }
     if (mission.step == BridgeStep.repair) {
       _wood(Rect.fromLTRB(0, _p.benchTop, w, h));
       for (var i = 0; i < mission.saw; i++) {
         paintPlank(_c, _p.onBench(mission.saw, i), BridgeMission.whole ~/ mission.saw, plankWood, label: mission.saw > 1);
       }
+    }
+  }
+
+  /// The bridge as the note has it: three places, each with its fraction, and the planks that are in theirs.
+  void _note() {
+    final out = mission.misplaced;
+    for (final (i, part) in const [BridgeMission.red, BridgeMission.blue, BridgeMission.green].indexed) {
+      final r = _p.spot(part);
+      if (mission.placed.contains(part)) {
+        paintPlank(_c, r.translate(0, _drop('spot-$part')), part, plankColor(i, 3, part));
+      } else {
+        _c.drawRRect(RRect.fromRectAndRadius(r.deflate(1), const Radius.circular(6)), _fill(Colors.white.withValues(alpha: 0.6)));
+        _dashed(r.deflate(1), const Color(0xFF6B5FA0));
+        paintFraction(_c, part, r.center, math.min(r.height * 0.46, r.width * 0.72), const Color(0xFF2A1E5C));
+      }
+    }
+    if (out case (final plank, final spot)) {
+      final r = _p.spot(spot);
+      paintPlank(_c, Rect.fromLTWH(r.left, r.top - _p.thick - 4, plank * _p.unit, _p.thick).translate(0, _drop('out')), plank, plankColor(0, 3, plank), label: false);
+    }
+  }
+
+  void _tied() {
+    _wood(Rect.fromLTRB(0, _p.benchTop, _p.size.width, _p.size.height));
+    for (final plank in BridgePlan.tied) {
+      if (mission.placed.contains(plank)) {
+        continue;
+      }
+      final held = mission.held == plank, r = _p.bundle(plank).translate(0, held ? -5 : 0), color = plankColor(0, 3, plank);
+      for (var i = 0; i < 3; i++) {
+        final one = Rect.fromLTWH(r.left, r.top + i * r.height / 3, r.width, r.height / 3 - 2);
+        _c.drawRRect(RRect.fromRectAndRadius(one, const Radius.circular(5)), _fill(i == 1 ? Color.lerp(color, Colors.black, 0.15)! : color));
+      }
+      for (final x in [0.25, 0.75]) {
+        _c.drawLine(Offset(r.left + r.width * x, r.top - 1), Offset(r.left + r.width * x, r.bottom), _line(const Color(0xFFE8D3A8), 4));
+      }
+      if (held) {
+        _mark(r);
+      }
+    }
+  }
+
+  /// The new wood in Pip's hands, or where he put it.
+  void _carried() {
+    final (how, by) = mission.did ?? ('', 0);
+    final top = _p.road - _p.thick - 4;
+    final (double from, double y) = switch (how) {
+      'on' => (by == BridgeMission.red ? 2 : 8, top),
+      'under' => (by == BridgeMission.red ? 2 : 8, _p.road + _p.thick + _p.size.height * 0.1 + (moves ? 4 * math.sin(_t * 2) : 0)),
+      'next' => (-BridgeMission.missing.toDouble(), top + 6),
+      _ => (-2.9, _p.road - _p.hero * 1.3 - _p.thick),
+    };
+    var x = from;
+    for (final n in mission.added) {
+      paintPlank(_c, Rect.fromLTWH(_p.left + x * _p.unit, y + _drop('did'), n * _p.unit, _p.thick), n, plankWood);
+      x += n;
     }
   }
 

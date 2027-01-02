@@ -8,7 +8,7 @@ public static class AnswerOptions
 {
     public const int Count = 3;
 
-    public static IReadOnlyList<string> Around(Rational answer, int seed)
+    public static IReadOnlyList<string> Around(Rational answer, int seed, bool asDecimal = false)
     {
         var near = new List<Rational>();
         if (answer.Denominator.IsOne)
@@ -18,6 +18,15 @@ public static class AnswerOptions
             foreach (var d in new[] { 1, -1, 2, -2, 3 })
                 if (n <= 0 || n + d >= 1)
                     near.Add(n + d);
+        }
+        else if (asDecimal)
+        {
+            // One more and one less in the last place, and then one whole more.
+            var text = answer.ToDecimalText();
+            var unit = System.Numerics.BigInteger.Pow(10, text.Length - text.IndexOf('.') - 1);
+            var n = answer.Numerator * unit / answer.Denominator;
+            foreach (var d in new[] { 1, -1, unit })
+                near.Add(new Rational(n + d, unit));
         }
         else
         {
@@ -30,6 +39,6 @@ public static class AnswerOptions
 
         var options = near.Where(r => r != answer).Distinct().Take(Count - 1).Append(answer).ToList();
         var random = new Random(seed);
-        return [.. options.OrderBy(_ => random.Next()).Select(r => r.ToString())];
+        return [.. options.OrderBy(_ => random.Next()).Select(r => asDecimal ? r.ToDecimalText() : r.ToString())];
     }
 }

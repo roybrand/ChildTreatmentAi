@@ -145,7 +145,7 @@ void main() {
     final topics = [for (final h in all) if ('${h['id']}'.startsWith('g9-') && seen.add(h['generator'])) h];
     for (var sheet = 0; sheet * 3 < topics.length; sheet++) {
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(412 * 3, 1750);
+      tester.view.physicalSize = const Size(412 * 3, 2700);
       await tester.pumpWidget(page(Row(
         key: ValueKey(sheet),
         crossAxisAlignment: CrossAxisAlignment.start,

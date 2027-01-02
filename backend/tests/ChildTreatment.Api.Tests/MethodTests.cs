@@ -10,7 +10,7 @@ public class MethodTests
 
     private static IEnumerable<(string Subtopic, string Generator)> MathSubtopics() =>
         Curriculum.File.Grades.SelectMany(g => g.Topics).SelectMany(t => t.Subtopics)
-            .Where(s => s.Generator is not null).Select(s => (s.Id, s.Generator!));
+            .Where(s => s.Generator is not null and not MoreQuestions.Only).Select(s => (s.Id, s.Generator!));
 
     [Fact]
     public void Every_kind_of_question_solved_in_more_than_one_step_has_a_method_to_tick()

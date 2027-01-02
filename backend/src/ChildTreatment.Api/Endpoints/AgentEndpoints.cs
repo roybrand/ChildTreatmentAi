@@ -34,7 +34,7 @@ public static class AgentEndpoints
 
         learning.MapGet("/practice/{subtopicId}", (string subtopicId, int? count, Curriculum curriculum) =>
         {
-            var questions = curriculum.Questions(subtopicId, Math.Clamp(count ?? 5, 1, 10), Random.Shared);
+            var questions = curriculum.Questions(subtopicId, Math.Clamp(count ?? 5, 1, 10), Random.Shared, mixed: true);
             return questions is null ? Results.NotFound() : Results.Ok(questions);
         });
 
@@ -110,7 +110,7 @@ public static class AgentEndpoints
             if (world is null)
                 return Results.NotFound();
             var questions = curriculum.Questions(
-                subtopicId, Math.Clamp(count ?? 5, 1, 10), Random.Shared, Story.From(world.World, world.Items), easy ?? false);
+                subtopicId, Math.Clamp(count ?? 5, 1, 10), Random.Shared, Story.From(world.World, world.Items), easy ?? false, mixed: true);
             return questions is null ? Results.NotFound() : Results.Ok(questions);
         });
 

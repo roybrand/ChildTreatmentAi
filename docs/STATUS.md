@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2027-01-01
+Last updated: 2027-01-02
 
 ## Phase
 
@@ -62,6 +62,20 @@ Redesign on 2026-10-04, after the founder called the app a mess, with no model c
 - The Hebrew of the questions and solutions was written by Claude and has not been read by a mathematics teacher
 - Not done: real pictures. The faces and symbols are emoji. Drawn or generated artwork for each world is a separate piece of work
 
+## Built on 2027-01-02: several kinds of question for every topic, and explanations step by step
+
+Asked for by the founder, who found the explanations vague and the questions dull and basic. No model calls.
+
+- **Mathematics, grades 3 to 9.** There are now 119 sub-topics, 27 of them new, all in grades 3 to 6: numbers to 10,000 and beyond, long division, divisibility and primes, first fractions, angles, kinds of triangle, symmetry, time, data, quadrilaterals, areas, operations with decimals, the circle, solids, units, word problems. Every sub-topic has at least two kinds of question, 396 kinds in all where there were 92. The added kinds ask for a missing number, work backwards, tell a story of two steps, estimate, find the slip in a solution, or ask whether a claim is true. They are in `Learning/MoreQuestions*.cs`
+- **Where they appear.** A set for practice opens with the plain kind and then mixes the others. Sky Riders and the arena draw from all of them. The gap finder still asks only the plain kind, since its results are compared
+- **Sources.** The topics of grades 3 to 6 were checked against the Ministry's documents for each grade; see `primary_source` in `curriculum/math-il.json`. The questions are our own and none is taken from a textbook
+- **Explanations.** About 30 solutions were rewritten in small steps that also say why. In a construction each step has its own drawing, and the sentence that holds the answer waits for the last step. A test checks every sum in every solution
+- **Help for the added kinds** is another example solved step by step, and then a similar question. They have no picture to move and few have a drawing, which the plain kinds do have
+- **Also:** pages that scroll show a scroll bar, and the topic list shows each game that a topic can be played in
+- **Not done:** English still has one kind of question for each of its grammar sub-topics, and no vocabulary by grade, reading, listening or writing. Grades 1, 2 and 10 to 12 have nothing
+- 1,192 backend tests and 219 app tests pass
+- **Not checked:** no mathematics teacher has read the questions, the Hebrew, or the split into sub-topics, and no child has tried them
+
 ## Built on 2027-01-01: Portal Heroes, and questions for every topic
 
 With no model calls. See [PORTAL_HEROES.md](PORTAL_HEROES.md) and the two entries in [DECISIONS.md](DECISIONS.md).
@@ -79,7 +93,7 @@ With no model calls. See [PORTAL_HEROES.md](PORTAL_HEROES.md) and the two entrie
 - **The 35 sub-topics that had no questions have them now.** All 120 are in practice and in both games
 - Checked: a player made of code finished 60 different levels. A mathematics level and an English level were played to the end in a browser with real key presses, at about 60 frames a second. 530 backend tests and the app's tests pass
 - **Not checked:** with a child, or on a real phone. No teacher has read the new questions. There is no music in the app for phones
-- **Built, steps 2 and 3 only:** the mission of the bridge that collapsed, from a card of its own on the games page. The plan is in [BRIDGE_MISSION.md](BRIDGE_MISSION.md). Code in `mobile/lib/mission/`, tests in `mobile/test/mission_test.dart`. **Next:** the founder plays it and says if it is clear. No child, teacher or real phone has tried it
+- **Built, steps 1 to 5 of 6:** the mission of the bridge that collapsed, from a card of its own on the games page. The plan is in [BRIDGE_MISSION.md](BRIDGE_MISSION.md). Code in `mobile/lib/mission/`, tests in `mobile/test/mission_test.dart`. **Next:** the founder plays it from beginning to end. Then the last question and the parent's card. No child, teacher or real phone has tried it
 - Next, if wanted: playing online with others. What has to be settled first is in PORTAL_HEROES.md
 
 ## Built on 2027-01-01: Sky Riders, a game for every topic
@@ -365,7 +379,7 @@ Spending:
 1. Founder plays the lesson and goes through the profile interview, and says what feels wrong
 2. Run the evaluations of the two agents that are switched on, `learner-profile` and `tutor`. Needs the founder's go-ahead; about $0.50 for both on the testing models, about $1 on the production models
 3. A mathematics teacher reads the practice questions and solutions, a sample from each sub-topic
-4. Questions for the 30 sub-topics that have none, starting with word problems, and questions set in the learner's world
+4. English beyond one kind of grammar question: several kinds for each sub-topic, then vocabulary and short reading
 5. A record of what each learner practised, and a progress view for the parent
 6. A second game template, a balance for equations, tied to its sub-topic in the skill map
 7. The learner's own sign-in

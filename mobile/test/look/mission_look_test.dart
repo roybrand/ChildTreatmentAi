@@ -65,21 +65,21 @@ void main() {
       }
 
       await shot();
-      await tap(['bridge-cross']);
-      await tester.tap(find.text('one eighth'));
-      await tester.pump();
+      await tap(['plank-8', 'spot-4']);
       await shot();
-      await tap(['bridge-next', 'cut-4']);
+      await tap(['spot-8', 'plank-2', 'spot-2', 'plank-4', 'spot-4', 'bridge-cross']);
       await shot();
-      await tap(['cut-2', 'part-4-0', 'part-2-0', 'side-2']);
+      await tap(['guess-2', 'cut-4', 'cut-2', 'part-4-0', 'part-2-0', 'side-4', 'bridge-next', 'laid-2', 'saw-8', 'bench-0', 'bench-0']);
       await shot();
-      await tap(['side-4', 'bridge-next']);
+      await tap(['bridge-give']);
       await shot();
-      await tap(['laid-2', 'saw-2', 'bench-0']);
+      await tap(['tile-put', 'tile-new', 'tile-on', 'tile-red', 'bridge-tell', 'bridge-help']);
       await shot();
-      await tap(['saw-8', 'bench-0', 'saw-16', 'bench-0', 'bridge-cross', 'bridge-help']);
+      await tap(['tile-on', 'tile-red', 'tile-under', 'tile-blue', 'bridge-tell']);
       await shot();
-      await tap(['bench-0', 'bridge-cross']);
+      await tap(['tile-under', 'tile-blue', 'tile-next', 'tile-blue', 'bridge-tell', 'run', 'run']);
+      await shot();
+      await tap(['run', 'run']);
       await shot();
     });
   }

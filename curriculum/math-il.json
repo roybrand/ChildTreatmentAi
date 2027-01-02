@@ -1,5 +1,5 @@
 {
-  "_about": "The Israeli mathematics curriculum for grades 7 to 9, as a skill map, with the foundations of grades 3 to 6 beneath it. Topics, their order (rounds), and teaching hours are taken from the Ministry of Education's curriculum document. Sub-topics follow the document's own sub-headings where it has them; where a heading covers several skills we split it and named the parts ourselves, so a sub-topic title is not always the Ministry's wording. 'generator' names the code that makes questions for a sub-topic; null means no questions are built yet. English titles are our translation. 'requires' lists the sub-topics a sub-topic builds on, in this grade or an earlier one; the gap finder walks back along them. Every 'requires' link is our judgement of what a learner needs first, and has not been read by a mathematics teacher.",
+  "_about": "The Israeli mathematics curriculum for grades 7 to 9, as a skill map, with the foundations of grades 3 to 6 beneath it. Topics, their order (rounds), and teaching hours are taken from the Ministry of Education's curriculum document. Sub-topics follow the document's own sub-headings where it has them; where a heading covers several skills we split it and named the parts ourselves, so a sub-topic title is not always the Ministry's wording. 'generator' names the code that makes the first kind of question for a sub-topic; 'more' means that all its kinds are in the code's other-kinds bank; null means no questions are built yet. English titles are our translation. 'requires' lists the sub-topics a sub-topic builds on, in this grade or an earlier one; the gap finder walks back along them. Every 'requires' link is our judgement of what a learner needs first, and has not been read by a mathematics teacher.",
   "subject": "mathematics",
   "country": "IL",
   "source": {
@@ -11,9 +11,9 @@
   "primary_source": {
     "title": "תוכנית הלימודים במתמטיקה לבית הספר היסודי",
     "publisher": "משרד החינוך",
-    "url": "https://pop.education.gov.il/tchumey_daat/matmatika/yesodi/oraat-math/tohnit-limudim/",
-    "read_on": "2026-10-04",
-    "note": "Grades 3 and 4 hold only the foundation skills that later grades stand on, written by us and not read from the Ministry's documents. Grades 5 and 6 hold topic names only, from the Ministry's overview page. Their teaching hours and sub-topics were not read from the Ministry's per-grade documents, so hours are 0 and every sub-topic title is ours."
+    "url": "https://meyda.education.gov.il/files/mazkirut_pedagogit/matematika/tochnyotlemud/kita3.pdf",
+    "read_on": "2027-01-01",
+    "note": "The topics of grades 3 to 6 were checked against the programme of 2006, one document for each grade (kita3.pdf to kita6.pdf at the same address). The Ministry's circular for the school year 2026-27 says that grades 1 to 3 move to the new programme (math-primary-school, math2025), and that grades 4 to 6 still follow the one of 2006. Grade 3 here was compared with both. Hours are 0 because they were not taken over. The split into sub-topics, and their titles, are ours."
   },
   "grades": [
     {
@@ -28,7 +28,28 @@
           "subtopics": [
             { "id": "g3-add-subtract", "title": "חיבור וחיסור עד 1000", "title_en": "Adding and subtracting up to 1000", "generator": "add-subtract" },
             { "id": "g3-times", "title": "לוח הכפל", "title_en": "The times table", "generator": "times-table" },
-            { "id": "g3-division", "title": "חילוק כהפך של כפל", "title_en": "Division as the opposite of multiplication", "generator": "division-facts", "requires": ["g3-times"] }
+            { "id": "g3-division", "title": "חילוק כהפך של כפל", "title_en": "Division as the opposite of multiplication", "generator": "division-facts", "requires": ["g3-times"] },
+            { "id": "g3-thousands", "title": "המספרים עד 10,000", "title_en": "Numbers up to 10,000", "generator": "more", "requires": ["g3-add-subtract"] },
+            { "id": "g3-tens", "title": "כפל וחילוק בעשרות ובמאות", "title_en": "Multiplying and dividing with tens and hundreds", "generator": "more", "requires": ["g3-times", "g3-division"] },
+            { "id": "g3-order", "title": "סדר הפעולות וסוגריים", "title_en": "Order of operations and brackets", "generator": "more", "requires": ["g3-add-subtract", "g3-times"] },
+            { "id": "g3-fractions", "title": "שברים ראשונים", "title_en": "First fractions", "generator": "more", "requires": ["g3-division"] }
+          ]
+        },
+        {
+          "id": "g3-geometry", "domain": "geometry", "round": 1, "hours": 0,
+          "title": "גאומטריה ומדידות",
+          "title_en": "Geometry and measurement",
+          "subtopics": [
+            { "id": "g3-measure", "title": "אורך, משקל, זמן וכסף", "title_en": "Length, weight, time and money", "generator": "more", "requires": ["g3-add-subtract", "g3-times"] },
+            { "id": "g3-shapes", "title": "זוויות, מצולעים והיקף", "title_en": "Angles, polygons and perimeter", "generator": "more", "requires": ["g3-add-subtract"] }
+          ]
+        },
+        {
+          "id": "g3-data-topic", "domain": "number", "round": 1, "hours": 0,
+          "title": "חקר נתונים",
+          "title_en": "Data investigation",
+          "subtopics": [
+            { "id": "g3-data", "title": "קריאת טבלה ודיאגרמה", "title_en": "Reading a table and a chart", "generator": "more", "requires": ["g3-add-subtract"] }
           ]
         }
       ]
@@ -43,7 +64,11 @@
           "title": "כפל וחילוק",
           "title_en": "Multiplication and division",
           "subtopics": [
-            { "id": "g4-multiply", "title": "כפל מספר דו-ספרתי במספר חד-ספרתי", "title_en": "Two-digit times one-digit", "generator": "multiply-digits", "requires": ["g3-times"] }
+            { "id": "g4-multiply", "title": "כפל מספר דו-ספרתי במספר חד-ספרתי", "title_en": "Two-digit times one-digit", "generator": "multiply-digits", "requires": ["g3-times"] },
+            { "id": "g4-big-numbers", "title": "המספרים הגדולים", "title_en": "Big numbers", "generator": "more", "requires": ["g3-thousands"] },
+            { "id": "g4-long-division", "title": "חילוק ארוך וחילוק עם שארית", "title_en": "Long division and remainders", "generator": "more", "requires": ["g3-division", "g4-multiply"] },
+            { "id": "g4-divisibility", "title": "סימני חלוקה, גורמים ומספרים ראשוניים", "title_en": "Divisibility, factors and primes", "generator": "more", "requires": ["g3-times", "g3-division"] },
+            { "id": "g4-order", "title": "סדר הפעולות, אפס ואחת", "title_en": "Order of operations, zero and one", "generator": "more", "requires": ["g3-order"] }
           ]
         },
         {
@@ -52,7 +77,28 @@
           "title_en": "Fractions",
           "subtopics": [
             { "id": "g4-fraction-compare", "title": "השוואת שברים", "title_en": "Comparing fractions", "generator": "compare-fractions" },
-            { "id": "g4-fraction-of-amount", "title": "שבר של כמות", "title_en": "A fraction of an amount", "generator": "fraction-of-amount", "requires": ["g3-division", "g3-times"] }
+            { "id": "g4-fraction-of-amount", "title": "שבר של כמות", "title_en": "A fraction of an amount", "generator": "fraction-of-amount", "requires": ["g3-division", "g3-times"] },
+            { "id": "g4-fractions-add", "title": "חיבור וחיסור שברים עם אותו מכנה", "title_en": "Adding and subtracting fractions with the same denominator", "generator": "more", "requires": ["g3-fractions"] }
+          ]
+        },
+        {
+          "id": "g4-geometry", "domain": "geometry", "round": 1, "hours": 0,
+          "title": "גאומטריה ומדידות",
+          "title_en": "Geometry and measurement",
+          "subtopics": [
+            { "id": "g4-rectangle", "title": "היקף ושטח של מלבן", "title_en": "Perimeter and area of a rectangle", "generator": "more", "requires": ["g3-shapes", "g3-times"] },
+            { "id": "g4-box", "title": "התיבה והקובייה", "title_en": "The box and the cube", "generator": "more", "requires": ["g4-rectangle"] },
+            { "id": "g4-triangles", "title": "סוגי משולשים וגובה", "title_en": "Kinds of triangle and heights", "generator": "more", "requires": ["g3-shapes"] },
+            { "id": "g4-symmetry", "title": "סימטרייה", "title_en": "Symmetry", "generator": "more", "requires": ["g3-shapes"] },
+            { "id": "g4-time", "title": "חישובי זמן", "title_en": "Working with time", "generator": "more", "requires": ["g3-measure"] }
+          ]
+        },
+        {
+          "id": "g4-data-topic", "domain": "number", "round": 1, "hours": 0,
+          "title": "חקר נתונים וסיכויים",
+          "title_en": "Data and chance",
+          "subtopics": [
+            { "id": "g4-data", "title": "נתונים, שכיח וסיכוי", "title_en": "Data, the mode and chance", "generator": "more", "requires": ["g3-data"] }
           ]
         }
       ]
@@ -67,7 +113,8 @@
           "title": "פעולות במספרים טבעיים",
           "title_en": "Operations with natural numbers",
           "subtopics": [
-            { "id": "g5-natural-order", "title": "סדר פעולות החשבון", "title_en": "Order of operations", "generator": "order-of-operations", "requires": ["g3-add-subtract", "g3-times"] }
+            { "id": "g5-natural-order", "title": "סדר פעולות החשבון", "title_en": "Order of operations", "generator": "order-of-operations", "requires": ["g3-add-subtract", "g3-times"] },
+            { "id": "g5-long", "title": "כפל וחילוק במספרים גדולים", "title_en": "Multiplying and dividing big numbers", "generator": "more", "requires": ["g4-multiply", "g4-long-division"] }
           ]
         },
         {
@@ -94,7 +141,9 @@
           "title_en": "Geometry and measurement",
           "subtopics": [
             { "id": "g5-geometry-rectangle", "title": "היקף ושטח מלבן", "title_en": "Perimeter and area of a rectangle", "generator": "rectangle-area", "requires": ["g3-add-subtract", "g4-multiply"] },
-            { "id": "g5-geometry-box", "title": "נפח תיבה", "title_en": "Volume of a box", "generator": "box-volume", "requires": ["g5-geometry-rectangle"] }
+            { "id": "g5-geometry-box", "title": "נפח תיבה", "title_en": "Volume of a box", "generator": "box-volume", "requires": ["g5-geometry-rectangle"] },
+            { "id": "g5-quadrilaterals", "title": "מרובעים ותכונותיהם", "title_en": "Quadrilaterals and their properties", "generator": "more", "requires": ["g4-triangles"] },
+            { "id": "g5-areas", "title": "שטח מקבילית, משולש וטרפז", "title_en": "Area of a parallelogram, a triangle and a trapezium", "generator": "more", "requires": ["g5-geometry-rectangle", "g5-quadrilaterals"] }
           ]
         }
       ]
@@ -110,7 +159,9 @@
           "title_en": "Simple fractions and decimals",
           "subtopics": [
             { "id": "g6-fractions-equal", "title": "שברים שווים: הרחבה וצמצום", "title_en": "Equal fractions: expanding and reducing", "generator": "equivalent-fraction", "lesson": "fractions-mixer-1", "requires": ["g5-fractions-equal"] },
-            { "id": "g6-fractions-operations", "title": "כפל וחילוק שברים", "title_en": "Multiplying and dividing fractions", "generator": "fraction-multiply", "requires": ["g5-fractions-equal", "g3-times"] }
+            { "id": "g6-fractions-operations", "title": "כפל וחילוק שברים", "title_en": "Multiplying and dividing fractions", "generator": "fraction-multiply", "requires": ["g5-fractions-equal", "g3-times"] },
+            { "id": "g6-decimals", "title": "פעולות בשברים עשרוניים", "title_en": "Operations with decimals", "generator": "more", "requires": ["g5-decimals", "g5-long"] },
+            { "id": "g6-part-whole", "title": "החלק, השלם ומה שביניהם", "title_en": "The part, the whole and what links them", "generator": "more", "requires": ["g6-fractions-operations", "g4-fraction-of-amount"] }
           ]
         },
         {
@@ -150,7 +201,18 @@
           "title": "מדידות",
           "title_en": "Measurement",
           "subtopics": [
-            { "id": "g6-measurement-triangle", "title": "שטח משולש", "title_en": "Area of a triangle", "generator": "triangle-area", "requires": ["g5-geometry-rectangle"] }
+            { "id": "g6-measurement-triangle", "title": "שטח משולש", "title_en": "Area of a triangle", "generator": "triangle-area", "requires": ["g5-geometry-rectangle"] },
+            { "id": "g6-circle", "title": "היקף ושטח של עיגול", "title_en": "Circumference and area of a circle", "generator": "more", "requires": ["g5-areas"] },
+            { "id": "g6-solids", "title": "גופים: נפח ושטח פנים", "title_en": "Solids: volume and surface area", "generator": "more", "requires": ["g5-geometry-box", "g6-circle"] },
+            { "id": "g6-units", "title": "יחידות מידה", "title_en": "Units of measurement", "generator": "more", "requires": ["g3-measure", "g6-decimals"] }
+          ]
+        },
+        {
+          "id": "g6-problems", "domain": "number", "round": 1, "hours": 0,
+          "title": "שאלות מילוליות",
+          "title_en": "Word problems",
+          "subtopics": [
+            { "id": "g6-word", "title": "תנועה, עבודה, קנייה ומכירה", "title_en": "Motion, work, buying and selling", "generator": "more", "requires": ["g6-ratio-share", "g6-decimals"] }
           ]
         }
       ]

@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
+
 namespace ChildTreatment.Api.Learning;
 
 /// <summary>One answer that hangs in the goal, or one number of nails that can be painted.</summary>
@@ -118,6 +121,12 @@ public static class PlaySets
 
     /// <summary>The sub-topics of a class that can be played.</summary>
     public static IReadOnlyList<string> Playable(Curriculum curriculum, string game, string subject, int grade) =>
+        Known.GetOrCreateValue(curriculum).GetOrAdd((game, subject, grade), _ => Find(curriculum, game, subject, grade));
+
+    /// <summary>What was found playable. It never changes for a curriculum, and finding it makes many questions.</summary>
+    private static readonly ConditionalWeakTable<Curriculum, ConcurrentDictionary<(string, string, int), IReadOnlyList<string>>> Known = [];
+
+    private static IReadOnlyList<string> Find(Curriculum curriculum, string game, string subject, int grade) =>
         curriculum.Files.Where(f => f.Subject == "mathematics" == (subject == Math))
             .SelectMany(f => f.Grades).Where(g => g.Grade == grade)
             .SelectMany(g => g.Topics).SelectMany(t => t.Subtopics).Where(s => s.Generator is not null)
@@ -187,8 +196,11 @@ public static class PlaySets
                     rounds.Add(recipe with { HelpId = curriculum.Make(id, random.Next(), easy: true)?.Handed.Id });
                 continue;
             }
-            var (handed, made) = curriculum.Make(id, random.Next(), easy: easy)!.Value;
+            // In the games too, every kind of question of the sub-topic comes up. Nails are painted by the first kind only.
             var generator = curriculum.Find(id)!.Generator!;
+            var others = game is Sky or Arena && generator != MoreQuestions.Only ? MoreQuestions.Count(id) : 0;
+            var kind = random.Next(others + 1);
+            var (handed, made) = curriculum.Make(id, random.Next(), easy: easy, kind: kind == 0 ? null : kind - 1)!.Value;
             // Only the sky has room for a question that can not be read without its picture. A drawing that helps is in all of them.
             var round = made.Picture is not null && game != Sky ? null : game switch
             {
@@ -199,7 +211,7 @@ public static class PlaySets
             if (round is not null && game != Sky)
                 round = round with { Picture = Figures.For(generator, made) };
             if (round is not null && seen.Add(Curriculum.SameAs(made)))
-                rounds.Add(HelpBank.Generators.Contains(generator) ? round with { HelpId = handed.Id } : round);
+                rounds.Add(HelpBank.Generators.Contains(generator) || generator == MoreQuestions.Only ? round with { HelpId = handed.Id } : round);
         }
         return rounds;
     }
@@ -242,12 +254,12 @@ public static class PlaySets
             // The common mistakes come first, since each has its own explanation. A number near the answer fills in.
             var wrong = (q.Slips ?? []).Where(s => s.Wrong != q.Answer).DistinctBy(s => s.Wrong)
                 .Select(s => (s.Wrong, s.Hint)).Take(2).ToList();
-            foreach (var near in AnswerOptions.Around(q.Answer, random.Next()))
+            foreach (var near in AnswerOptions.Around(q.Answer, random.Next(), q.Decimal))
                 if (wrong.Count < 2 && Rational.TryParse(near, out var n) && n != q.Answer && wrong.All(w => w.Wrong != n))
                     wrong.Add((n, Start(q)));
             if (wrong.Count < 2)
                 return null;
-            answers = [new PlayAnswer(q.Answer.ToString(), true), .. wrong.Select(w => new PlayAnswer(w.Wrong.ToString(), false, w.Hint))];
+            answers = [new PlayAnswer(q.Written(q.Answer), true), .. wrong.Select(w => new PlayAnswer(q.Written(w.Wrong), false, w.Hint))];
             answers = [.. answers.OrderBy(_ => random.Next())];
         }
         return answers.Any(a => a.Text.Length > longestAnswer) ? null : new PlayRound(q.Ask.Text, q.Ask.Math, answers, q.Steps, q.Visual);

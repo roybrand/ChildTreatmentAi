@@ -4,6 +4,7 @@ import 'package:child_treatment/main.dart';
 import 'package:child_treatment/mission/bridge.dart';
 import 'package:child_treatment/mission/bridge_painter.dart';
 import 'package:child_treatment/mission/bridge_screen.dart';
+import 'package:child_treatment/quest/quest_book.dart';
 import 'package:child_treatment/screens/crisis_screen.dart';
 import 'package:child_treatment/strings.dart';
 import 'package:child_treatment/widgets/crisis_button.dart';
@@ -16,9 +17,21 @@ import 'package:flutter_test/flutter_test.dart';
 
 Finder key(String k) => find.byKey(ValueKey(k));
 
-BridgeMission _atRepair() => BridgeMission()
+BridgeMission _laid() {
+  final m = BridgeMission();
+  for (final plank in const [2, 8, 4]) {
+    m
+      ..hold(plank)
+      ..place(plank);
+  }
+  return m;
+}
+
+const _clue = ['plank-2', 'spot-2', 'plank-8', 'spot-8', 'plank-4', 'spot-4'], _sentence = ['tile-put', 'tile-new', 'tile-next', 'tile-blue', 'bridge-tell'];
+
+BridgeMission _atRepair() => _laid()
   ..cross()
-  ..next()
+  ..think(4)
   ..touch(4)
   ..touch(2)
   ..touch(4)
@@ -31,6 +44,8 @@ void main() {
   setUp(() {
     Sfx.muted = true;
     Scene.animate = false;
+    QuestBook.store = MemoryLookStore();
+    QuestBook.bridge.value = null;
   });
 
   Future<void> open(WidgetTester tester, {Size size = const Size(1280, 800), double text = 1, Widget? home}) async {
@@ -56,7 +71,7 @@ void main() {
   }
 
   Future<void> toRepair(WidgetTester tester) async {
-    for (final k in ['bridge-cross', 'bridge-next', 'cut-4', 'cut-2', 'part-4-1', 'part-2-3', 'side-4', 'bridge-next', 'laid-2']) {
+    for (final k in [..._clue, 'bridge-cross', 'guess-2', 'cut-4', 'cut-2', 'part-4-1', 'part-2-3', 'side-4', 'bridge-next', 'laid-2']) {
       await tap(tester, k);
     }
   }
@@ -81,7 +96,14 @@ void main() {
             m.sawInto(BridgeMission.whole ~/ n);
             expect(m.lay(), BridgeMove.done);
           }
-          expect((m.gap, m.cross(), m.step), (0, BridgeMove.done, BridgeStep.crossed));
+          expect((m.gap, m.cross(), m.step), (0, BridgeMove.done, BridgeStep.tell));
+          ['put', 'new', 'next', 'blue'].forEach(m.say);
+          expect((m.tell(), m.step), ('done', BridgeStep.cross));
+          for (var i = 0; i < m.laid.length; i++) {
+            expect(m.step, BridgeStep.cross);
+            m.run();
+          }
+          expect((m.step, m.behind, m.run()), (BridgeStep.crossed, 16, false));
           expect(m.otherWays, hasLength(ways.length - 1));
           expect(m.otherWays, isNot(contains(way)));
           for (final other in m.otherWays) {
@@ -89,6 +111,13 @@ void main() {
             expect(m.gap, 0);
             expect(m.added, other);
           }
+          // Another way begins at the gap, and Pip needs no second instruction.
+          m
+            ..again()
+            ..sawInto(4)
+            ..lay()
+            ..cross();
+          expect((m.step, m.added.length, m.reached), (BridgeStep.cross, 1, 0));
         }
       }
     });
@@ -105,10 +134,17 @@ void main() {
     });
 
     test('no step can be passed over', () {
-      final m = BridgeMission();
+      final note = BridgeMission();
+      expect((note.place(8), note.cross(), note.next()), (BridgeMove.none, BridgeMove.none, false));
+      note.hold(8);
+      expect((note.place(4), note.place(8), note.step), (BridgeMove.tooLong, BridgeMove.done, BridgeStep.clue));
+      note.hold(2);
+      expect((note.place(4), note.held, note.place(8)), (BridgeMove.tooShort, 2, BridgeMove.none));
+      final m = _laid();
       expect((m.next(), m.lift(2), m.lay(), m.touch(4)), (false, BridgeMove.none, BridgeMove.none, BridgeMove.none));
       m.cross();
-      expect((m.next(), m.next()), (true, false));
+      // What is thought comes before what is seen.
+      expect((m.next(), m.think(2), m.next()), (false, true, false));
       m
         ..touch(4)
         ..touch(4);
@@ -123,6 +159,35 @@ void main() {
     });
   });
 
+  test('Pip does what he is told, and says what he cannot do', () {
+    for (final (words, said, did) in const [
+      (['put', 'new', 'next', 'red'], 'next', ('next', 8)),
+      (['put', 'new', 'on', 'red'], 'on', ('on', 8)),
+      (['put', 'new', 'on', 'blue'], 'on', ('on', 4)),
+      (['put', 'new', 'under', 'blue'], 'under', ('under', 4)),
+      (['put', 'blue', 'next', 'new'], 'fixed', null),
+      (['put', 'red', 'on', 'blue'], 'fixed', null),
+      (['new', 'next', 'blue'], 'unclear', null),
+      (['put', 'next', 'blue', 'new'], 'unclear', null),
+      (['put', 'new'], 'unclear', null),
+      (['put', 'new', 'next', 'blue', 'red'], 'unclear', null),
+      (<String>[], 'unclear', null),
+    ]) {
+      final m = _atRepair()
+        ..sawInto(4)
+        ..lay()
+        ..cross();
+      words.forEach(m.say);
+      expect((m.tell(), m.did, m.step), (said, did, BridgeStep.tell), reason: '$words');
+      expect(Strings.bridgeSays, contains('tell-$said'));
+      // The words stay, to change one of them, and a second touch takes a word back.
+      expect(m.words, words);
+      [...words].forEach(m.say);
+      expect(m.words, isEmpty);
+    }
+    expect(Strings.bridgeTiles.keys, BridgeMission.vocabulary);
+  });
+
   group('the words', () {
     test('every word that can be touched has its Hebrew and its picture', () {
       final used = <String>{};
@@ -133,9 +198,22 @@ void main() {
       expect(Strings.bridgeWords.keys.toSet(), used);
     });
 
+    test('a question is asked only where it can be answered', () {
+      for (final text in [
+        Strings.bridgeClue, Strings.bridgeClueLong, Strings.bridgeClueShort, Strings.bridgeFell, Strings.bridgeNoReach, Strings.bridgeCut, Strings.bridgeBeside, Strings.bridgeWhich, Strings.bridgeShorter, //
+        Strings.bridgeLearned, Strings.bridgeTake, Strings.bridgeStays, Strings.bridgeRepair, Strings.bridgeMore, Strings.bridgeStill, Strings.bridgeTooLong, Strings.bridgeFull, Strings.bridgeTell, Strings.bridgeTellOn,
+        Strings.bridgeTellUnder, Strings.bridgeTellNext, Strings.bridgeTellFixed, Strings.bridgeTellUnclear, Strings.bridgeRun, Strings.bridgeCrossed,
+        for (final hints in Strings.bridgeHints.values) ...hints,
+        for (var left = 1; left < 4; left++) ...Strings.bridgeRest(left),
+      ]) {
+        expect(text, isNot(contains('?')));
+      }
+    });
+
     test('nothing is called a mistake, and nothing hurries', () {
       for (final text in [
         Strings.bridgeCardBody.replaceAll('בלי שעון', ''), Strings.bridgeFell, Strings.bridgeNoReach, Strings.bridgeCut, Strings.bridgeBeside, Strings.bridgeWhich, Strings.bridgeShorter, Strings.bridgeLearned, //
+        Strings.bridgeClue, Strings.bridgeClueLong, Strings.bridgeClueShort, Strings.bridgeTell, Strings.bridgeTellOn, Strings.bridgeTellUnder, Strings.bridgeTellNext, Strings.bridgeTellFixed, Strings.bridgeTellUnclear, Strings.bridgeGuessed(2),
         ...Strings.bridgeDo.values, Strings.bridgeTake, Strings.bridgeStays, Strings.bridgeRepair, Strings.bridgeMore, Strings.bridgeStill, Strings.bridgeTooLong, Strings.bridgeFull, Strings.bridgeCrossed,
         for (final hints in Strings.bridgeHints.values) ...hints,
         for (var left = 1; left < 4; left++) ...Strings.bridgeRest(left),
@@ -158,25 +236,49 @@ void main() {
     expect(task(tester), Strings.bridgeStill);
     await tap(tester, 'bench-0');
     expect(task(tester), Strings.bridgeFull);
-    await tap(tester, 'bridge-cross');
+    await tap(tester, 'bridge-give');
+    for (final k in ['tile-put', 'tile-new', 'tile-next', 'tile-red', 'bridge-tell']) {
+      await tap(tester, k);
+    }
+    expect(task(tester), Strings.bridgeTellNext);
+    for (final k in ['tile-red', 'tile-blue', 'bridge-tell', 'run', 'run', 'run']) {
+      await tap(tester, k);
+    }
+    expect((task(tester), QuestBook.bridge.value), (Strings.bridgeRun, null));
+    await tap(tester, 'run');
     expect(task(tester), Strings.bridgeCrossed);
+    expect(QuestBook.bridge.value, [8, 4, 2, 2]);
+    expect(key('bridge-kingdom'), findsOneWidget);
+    await tester.ensureVisible(key('way-2'));
     expect(key('way-2'), findsOneWidget);
     expect(key('way-3'), findsNothing);
+    await tester.ensureVisible(key('way-0'));
     await tap(tester, 'way-0');
     expect(task(tester), Strings.bridgeCrossed);
+    // To look at another way does not rebuild the kingdom.
+    expect(QuestBook.bridge.value, [8, 4, 2, 2]);
     await tap(tester, 'bridge-again');
-    expect(task(tester), Strings.bridgeFell);
+    expect(task(tester), Strings.bridgeRepair);
   });
 
   testWidgets('what to do now is said over the picture, and Pip himself can be touched', (tester) async {
     await open(tester);
     String now() => tester.widget<Text>(key('bridge-do')).data!;
+    expect((now(), key('bridge-hand').evaluate().length), (Strings.bridgeDo['clue'], 1));
+    await tap(tester, 'plank-8');
+    expect((now(), key('bridge-hand').evaluate().length), (Strings.bridgeDo['clue-held'], 0));
+    await tap(tester, 'spot-2');
+    expect(now(), Strings.bridgeDo['clue-long']);
+    for (final k in ['spot-8', ..._clue.take(2), ..._clue.skip(4)]) {
+      await tap(tester, k);
+    }
     expect((now(), key('bridge-hand').evaluate().length), (Strings.bridgeDo['fell'], 1));
     // The question mark is part of it, since it asks to be touched.
     await tester.tapAt(tester.getRect(key('pip')).bottomRight - const Offset(20, 10));
     await tester.pump(const Duration(milliseconds: 400));
     expect(now(), Strings.bridgeDo['short']);
-    await tap(tester, 'bridge-next');
+    await tap(tester, 'guess-2');
+    expect(task(tester), startsWith(Strings.bridgeGuessed(2)));
     await tap(tester, 'cut-2');
     expect(now(), Strings.bridgeDo['cut-4']);
     await tap(tester, 'cut-4');
@@ -197,10 +299,18 @@ void main() {
     await tap(tester, 'bench-2');
     expect(now(), Strings.bridgeDo['full']);
     await tap(tester, 'pip');
-    expect(now(), Strings.bridgeDo['crossed']);
+    expect(now(), Strings.bridgeDo['tell']);
   });
 
   testWidgets('a plank can be carried, and one that is only nudged stays', (tester) async {
+    await open(tester);
+    await tester.dragFrom(tester.getCenter(key('plank-8')), const Offset(5, 90));
+    await tester.pump();
+    expect(key('plank-8'), findsOneWidget);
+    final plan = BridgePlan(tester.getSize(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is BridgePainter)), BridgeStep.clue);
+    await tester.dragFrom(tester.getCenter(key('plank-8')), plan.spot(8).center - plan.bundle(8).center);
+    await tester.pump();
+    expect(key('plank-8'), findsNothing);
     await open(tester);
     await toRepair(tester);
     await tap(tester, 'saw-4');
@@ -234,7 +344,7 @@ void main() {
       fail('$k cannot be reached');
     }
 
-    for (final k in ['bridge-cross', 'bridge-next', 'cut-4', 'cut-2', 'part-4-0', 'part-2-0', 'side-4', 'bridge-next', 'laid-2', 'saw-4', 'bench-0', 'bridge-cross']) {
+    for (final k in [..._clue, 'bridge-cross', 'guess-4', 'cut-4', 'cut-2', 'part-4-0', 'part-2-0', 'side-4', 'bridge-next', 'laid-2', 'saw-4', 'bench-0', 'bridge-give', ..._sentence, 'run', 'run', 'run']) {
       await press(k);
     }
     expect(task(tester), Strings.bridgeCrossed);
@@ -266,13 +376,12 @@ void main() {
 
   testWidgets('a word opens its Hebrew, and the sentence has one too', (tester) async {
     await open(tester);
-    await tap(tester, 'bridge-cross');
     await tester.tap(find.text('one eighth'));
     await tester.pump();
     expect(find.descendant(of: key('word-card'), matching: find.textContaining('שמינית')), findsOneWidget);
     await tap(tester, 'bridge-in-hebrew');
     expect(key('bridge-hebrew'), findsOneWidget);
-    await tap(tester, 'bridge-next');
+    await tap(tester, 'plank-2');
     expect(key('word-card'), findsNothing);
   });
 
@@ -290,7 +399,8 @@ void main() {
       }
 
       await see();
-      for (final k in ['bridge-cross', 'bridge-next', 'cut-4', 'cut-2', 'part-4-3', 'part-2-7', 'side-2', 'side-4', 'bridge-next', 'laid-0', 'laid-2', 'saw-8', 'bench-7', 'saw-16', 'bench-0', 'bench-15', 'bridge-cross']) {
+      for (final k in [..._clue, 'bridge-cross', 'guess-2', 'cut-4', 'cut-2', 'part-4-3', 'part-2-7', 'side-2', 'side-4', 'bridge-next', 'laid-0', 'laid-2', 'saw-8', 'bench-7', 'saw-16', 'bench-0', 'bench-15', 'bridge-give', ..._sentence, 'run', 'run', 'run', 'run', 'run']) {
+        await tester.ensureVisible(key(k));
         await tap(tester, k);
         await see();
       }
@@ -307,6 +417,15 @@ void main() {
     }
   });
 
+  test('the repaired bridge is kept in the book of this device', () async {
+    QuestBook.store = MemoryLookStore();
+    QuestBook.build([8, 4, 2, 1, 1]);
+    await Future<void>.delayed(Duration.zero);
+    QuestBook.bridge.value = null;
+    await QuestBook.restore();
+    expect(QuestBook.bridge.value, [8, 4, 2, 1, 1]);
+  });
+
   testWidgets('it moves, and the door opens it with help at hand', (tester) async {
     Scene.animate = true;
     await open(tester, size: const Size(360, 740), text: 1.5, home: const Scaffold(body: SingleChildScrollView(child: BridgeDoorCard())));
@@ -316,7 +435,9 @@ void main() {
     await tester.tap(key('bridge-open'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    await tap(tester, 'bridge-cross');
+    for (final k in [..._clue, 'bridge-cross']) {
+      await tap(tester, k);
+    }
     for (var i = 0; i < 200; i++) {
       await tester.pump(const Duration(milliseconds: 20));
     }

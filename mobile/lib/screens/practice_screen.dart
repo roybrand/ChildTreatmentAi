@@ -258,19 +258,22 @@ class _PracticeScreenState extends State<PracticeScreen> {
   }
 
   /// A flight straight over one sub-topic, from its row.
-  Future<void> _flyOver(Subtopic subtopic) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => SkyScreen(
-          api: widget.api,
-          child: widget.child,
-          world: widget.world,
-          subject: _subjects![_places[subtopic.id]!.$1].subject == 'english' ? 'english' : 'math',
-          topic: subtopic.id,
-        ),
-      ),
-    );
-    await _loadProgress();
+  /// The games that can be opened right on this sub-topic. The others choose their topic themselves.
+  List<_TopicGame> _gamesOn(Subtopic subtopic) {
+    if (!subtopic.hasQuestions) {
+      return const [];
+    }
+    final subject = _subjects![_places[subtopic.id]!.$1].subject == 'english' ? 'english' : 'math';
+    Future<void> open(Widget game) async {
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => game));
+      await _loadProgress();
+    }
+
+    return [
+      _TopicGame('sky', Strings.skyTitle, Icons.rocket_launch_outlined, const Color(0xFF2B5FC4), () => open(SkyScreen(api: widget.api, child: widget.child, world: widget.world, subject: subject, topic: subtopic.id))),
+      _TopicGame('quest', Strings.questTitle, Icons.bolt_rounded, const Color(0xFF7A1FD1), () => open(QuestScreen(api: widget.api, child: widget.child, world: widget.world, subject: subject, topic: subtopic.id))),
+      if (BridgeScreen.topics.contains(subtopic.id)) _TopicGame('bridge', Strings.bridgeTitle, Icons.handyman_rounded, const Color(0xFF1B6E8C), () => open(const BridgeScreen())),
+    ];
   }
 
   Future<void> _openTeam() => _openShop(team: true);
@@ -977,7 +980,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
                     progress: _progress[subtopic.id],
                     onLesson: subtopic.lessonId == null ? null : () => _openLesson(subtopic),
                     onPractise: subtopic.hasQuestions ? () => _practise(subtopic) : null,
-                    onFly: subtopic.hasQuestions ? () => _flyOver(subtopic) : null,
+                    games: _gamesOn(subtopic),
                     onFindStart: subtopic.requires.isEmpty ? null : () => _findStart(subtopic),
                   ),
               ],
@@ -1193,7 +1196,7 @@ class _SubtopicRow extends StatelessWidget {
     required this.onLesson,
     required this.onPractise,
     this.onFindStart,
-    this.onFly,
+    this.games = const [],
   });
 
   final Subtopic subtopic;
@@ -1201,8 +1204,8 @@ class _SubtopicRow extends StatelessWidget {
   /// Opens the search for where to start, when this sub-topic builds on others.
   final VoidCallback? onFindStart;
 
-  /// The same sub-topic as a flight in the sky.
-  final VoidCallback? onFly;
+  /// The same sub-topic as a game, in every game that can hold it.
+  final List<_TopicGame> games;
 
   /// How this sub-topic has gone, or null when it was never tried.
   final SubtopicProgress? progress;
@@ -1267,13 +1270,6 @@ class _SubtopicRow extends StatelessWidget {
                   icon: const Icon(Icons.play_arrow_rounded),
                   label: const Text(Strings.practiceGo),
                 ),
-              if (onFly != null)
-                FilledButton.icon(
-                  key: ValueKey('sky-${subtopic.id}'),
-                  onPressed: onFly,
-                  icon: const Icon(Icons.rocket_launch_outlined),
-                  label: const Text(Strings.skyFly),
-                ),
               // No lesson and no questions yet: shown, so the tree is whole, and plainly not a button.
               if (nothingYet)
                 Padding(
@@ -1282,10 +1278,40 @@ class _SubtopicRow extends StatelessWidget {
                 ),
             ],
           ),
+          if (games.isNotEmpty)
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(Strings.topicGames, style: theme.textTheme.labelLarge),
+                  for (final game in games)
+                    FilledButton.icon(
+                      key: ValueKey('${game.id}-${subtopic.id}'),
+                      onPressed: game.onOpen,
+                      style: FilledButton.styleFrom(backgroundColor: game.color, foregroundColor: Colors.white),
+                      icon: Icon(game.icon),
+                      label: Text(game.name),
+                    ),
+                ],
+              ),
+            ),
         ],
       ),
     );
   }
+}
+
+/// One game on one sub-topic: its name, its sign and its colour, the same beside every topic.
+class _TopicGame {
+  const _TopicGame(this.id, this.name, this.icon, this.color, this.onOpen);
+
+  final String id, name;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onOpen;
 }
 
 /// A short set of questions on one sub-topic, or on one circle of the words of the learner's world,

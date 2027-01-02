@@ -25,8 +25,16 @@ class QuestBook {
   /// of them is ever lost.
   static final lights = ValueNotifier(0);
 
-  /// No topic has this name.
-  static const _light = '~light';
+  /// The bridge of the mission as it was repaired last, in sixteenths: it stands in the kingdom. Null until it was built.
+  static final bridge = ValueNotifier<List<int>?>(null);
+
+  static void build(List<int> planks) {
+    bridge.value = [...planks];
+    _keep();
+  }
+
+  /// No topic has these names.
+  static const _light = '~light', _bridge = '~bridge';
 
   /// Kept at once, so a game that was left in the middle keeps its lights too.
   static void shine() {
@@ -41,6 +49,9 @@ class QuestBook {
         final all = jsonDecode(kept) as Map<String, dynamic>;
         if (all.remove(_light) case [final int n]) {
           lights.value = n;
+        }
+        if (all.remove(_bridge) case final List planks when planks.isNotEmpty) {
+          bridge.value = planks.cast<int>().toList();
         }
         pages.value = {
           for (final e in all.entries)
@@ -62,7 +73,7 @@ class QuestBook {
 
   static Future<void> _keep() async {
     try {
-      await store.write(jsonEncode({_light: [lights.value], for (final e in pages.value.entries) e.key: [e.value.best, ...e.value.done]}));
+      await store.write(jsonEncode({_light: [lights.value], _bridge: ?bridge.value, for (final e in pages.value.entries) e.key: [e.value.best, ...e.value.done]}));
     } catch (_) {
       // The book is still right for this visit.
     }

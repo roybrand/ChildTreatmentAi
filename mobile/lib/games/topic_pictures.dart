@@ -781,7 +781,9 @@ extension _TopicPictures on HelpPainter {
     _ball(tip, 4, colors.main);
   }
 
-  /// The middle of a segment, found with a compass: an arc from each end, and a line through where they meet.
+  /// The middle of a segment, found with a compass: an arc from each end, and a line through where they meet. The
+  /// dashed lines are the opening of the compass: all of one arc is as far from its end. With a second number there is
+  /// one frame more, of a point on the line that is as far from both ends.
   void _compass() {
     final half = math.min(_s.width * 0.26, _s.height * 0.42), y = _s.height / 2;
     final a = Offset(_s.width / 2 - half, y), b = Offset(_s.width / 2 + half, y);
@@ -799,6 +801,29 @@ extension _TopicPictures on HelpPainter {
     }
     final reach = math.sqrt(r * r - half * half), line = _in(3);
     final up = Offset(_s.width / 2, y - reach), low = Offset(_s.width / 2, y + reach);
+    final point = n.length > 1 ? _in(4) : 0.0;
+    final opening = 1 - point;
+    for (final (i, p, color) in [(1, a, colors.main), (2, b, colors.second)]) {
+      if (_in(i) == 1 && opening > 0) {
+        final side = i == 1 ? 1 : -1;
+        for (final to in [up, low, if (at < 2) for (final turn in [-0.3, 0.3]) p + Offset(side * math.cos(turn), math.sin(turn)) * r]) {
+          _dashed(p, to, color.withValues(alpha: 0.75 * opening), 2);
+        }
+      }
+    }
+    if (point > 0) {
+      final p = Offset(_s.width / 2, 12);
+      _c.drawLine(up, p, _line(_gold, 5));
+      _c.drawLine(a, Offset.lerp(a, p, point)!, _line(colors.main, 4));
+      _c.drawLine(b, Offset.lerp(b, p, point)!, _line(colors.second, 4));
+      _ball(p, 7, colors.ink);
+      _say('P', p + const Offset(18, 2), size: 18);
+      if (point == 1) {
+        for (final (end, away) in [(a, -1), (b, 1)]) {
+          _say('${n[1]}', (end + p) / 2 + Offset(16.0 * away, -8), size: 17, plate: true);
+        }
+      }
+    }
     if (line > 0) {
       _c.drawLine(up - const Offset(0, 14), Offset.lerp(up, low, line)! + Offset(0, 14 * line), _line(_gold, 5));
       _c.drawRect(Rect.fromLTWH(_s.width / 2, y - 12, 12, 12), _line(colors.ink, 2));
@@ -852,6 +877,12 @@ extension _TopicPictures on HelpPainter {
         final to = math.atan2(meet.dy - from.dy, meet.dx - from.dx);
         _c.drawArc(Rect.fromCircle(center: from, radius: open), to - 0.4, 0.8 * arcs, false, _line(i == 0 ? colors.main : colors.second, 3));
       }
+    }
+    if (arcs == 1) {
+      // The opening of the compass, the same from both points.
+      _dashed(p, meet, colors.main, 2);
+      _dashed(q, meet, colors.second, 2);
+      _ball(meet, 5, colors.ink);
     }
     if (line > 0) {
       _c.drawLine(corner, corner + middle * long * line, _line(_gold, 5));

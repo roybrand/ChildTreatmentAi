@@ -177,12 +177,17 @@ ThemeData appTheme(Look look) {
 /// page goes on below. On a phone the system shows its own while scrolling, and none of this applies.
 final scrollbars = ScrollbarThemeData(
   thumbVisibility: const WidgetStatePropertyAll(true),
-  thickness: const WidgetStatePropertyAll(10),
+  // A dark bar on a white track: the pages have pictures behind them, and a pale bar is lost in the sky.
+  trackVisibility: const WidgetStatePropertyAll(true),
+  trackColor: const WidgetStatePropertyAll(Color(0xE6FFFFFF)),
+  trackBorderColor: const WidgetStatePropertyAll(Color(0x553F7D7B)),
+  thickness: const WidgetStatePropertyAll(14),
+  minThumbLength: 64,
   radius: const Radius.circular(8),
   thumbColor: WidgetStateProperty.resolveWith(
     (states) => states.contains(WidgetState.dragged) || states.contains(WidgetState.hovered)
-        ? const Color(0xCC3F7D7B)
-        : const Color(0x883F7D7B),
+        ? const Color(0xFF1B4B49)
+        : const Color(0xFF2F6F6C),
   ),
 );
 

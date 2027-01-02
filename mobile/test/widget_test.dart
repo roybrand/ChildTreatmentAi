@@ -3,10 +3,12 @@ import 'dart:math' as math;
 
 import 'package:child_treatment/home/class_tree.dart';
 import 'package:child_treatment/home/look.dart';
+import 'package:child_treatment/games/explain_dialogue.dart';
 import 'package:child_treatment/games/help_ladder.dart';
 import 'package:child_treatment/games/lab_art.dart';
 import 'package:child_treatment/games/nail_art.dart';
 import 'package:child_treatment/games/sport_art.dart';
+import 'package:child_treatment/quest/quest_screen.dart';
 import 'package:child_treatment/screens/arena_screen.dart';
 import 'package:child_treatment/screens/lab_screen.dart';
 import 'package:child_treatment/screens/nail_studio_screen.dart';
@@ -27,6 +29,7 @@ import 'package:child_treatment/screens/parent_screen.dart';
 import 'package:child_treatment/screens/shop_screen.dart';
 import 'package:child_treatment/screens/practice_screen.dart';
 import 'package:child_treatment/screens/supports_screen.dart';
+import 'package:child_treatment/sky/sky_screen.dart';
 import 'package:child_treatment/strings.dart';
 import 'package:child_treatment/widgets/calm_break.dart';
 import 'package:child_treatment/widgets/reading_text.dart';
@@ -1143,6 +1146,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final size in const [Size(360, 740), Size(1280, 800)]) {
+    testWidgets('every topic with questions has its games beside it, each by its name, ${size.width.toInt()} wide', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      await pumpApp(tester, ready: true, coaching: false);
+      await enter(tester, 'mathematics');
+      for (final (id, name, screen) in [('sky', Strings.skyTitle, SkyScreen), ('quest', Strings.questTitle, QuestScreen)]) {
+        final button = find.byKey(ValueKey('$id-s1'));
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        expect(find.descendant(of: button, matching: find.text(name)), findsOneWidget);
+        await tester.tap(button);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(screen), findsOneWidget);
+        Navigator.of(tester.element(find.byType(screen))).pop();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+      }
+      // Without questions there is nothing to play, and the bridge is only beside fractions.
+      for (final none in ['sky-s2', 'quest-s2', 'bridge-s1']) {
+        expect(find.byKey(ValueKey(none)), findsNothing);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('a practice question has its drawing, and the answer comes into it once it is found', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(412, 915);
@@ -1253,6 +1284,8 @@ void main() {
       expect(find.byType(Scrollbar), findsWidgets);
       final theme = Theme.of(tester.element(find.byKey(PracticeScreen.scrollKey)));
       expect(theme.scrollbarTheme.thumbVisibility?.resolve({}), isTrue);
+      // It is not see-through: the founder could not find a pale one over the picture of the games page.
+      expect((theme.scrollbarTheme.trackVisibility?.resolve({}), theme.scrollbarTheme.thumbColor?.resolve({})?.a), (true, 1.0));
 
       // So does a page of questions, which keeps the app's theme in the colours of the world.
       final tree = find.byKey(PracticeScreen.scrollKey);
@@ -3671,6 +3704,35 @@ void main() {
     await tester.tapAt(tester.getCenter(key('aim-0')) + const Offset(70, 0));
     await tester.pumpAndSettle();
     expect(said(tester), Strings.arenaRim);
+  });
+
+  testWidgets('the words under a picture hold the answer, so they wait for the last step of the explanation', (tester) async {
+    Widget told(int revealed) => MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: SingleChildScrollView(
+                child: ExplainDialogue(
+                  steps: const [MathLine(text: 'מצמידים שני משולשים.'), MathLine(text: 'חצי מהשטח:', math: '12 : 2 = 6')],
+                  answer: '6',
+                  revealed: revealed,
+                  onNext: () {},
+                  asker: const Voice(figure: Figure(skin: Color(0xFFF2C9A8), hair: Color(0xFF5A3825), shirt: Color(0xFFE85D9A), style: Hair.long)),
+                  helper: const Voice(figure: Figure(skin: Color(0xFFF2C9A8), hair: Color(0xFF5A3825), shirt: Color(0xFFE85D9A), style: Hair.long)),
+                  picture: const SolutionPicture(visual: SolutionVisual(kind: 'factors', numbers: [2, 6, 3]), world: null),
+                ),
+              ),
+            ),
+          ),
+        );
+    await tester.pumpWidget(told(1));
+    await tester.pumpAndSettle();
+    expect(find.byType(SolutionPicture), findsOneWidget);
+    expect(find.text(Strings.factorsCaption(2, 6, 3)), findsNothing);
+    await tester.pumpWidget(told(2));
+    await tester.pumpAndSettle();
+    expect(find.byType(SolutionPicture), findsOneWidget);
+    expect(find.text(Strings.factorsCaption(2, 6, 3)), findsOneWidget);
   });
 
   testWidgets('a learner who still does not see it gets another kind of help each time, and then something easier', (tester) async {

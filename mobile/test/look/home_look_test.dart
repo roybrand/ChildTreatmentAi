@@ -13,6 +13,7 @@ import 'package:child_treatment/screens/lessons_screen.dart';
 import 'package:child_treatment/screens/practice_screen.dart';
 import 'package:child_treatment/widgets/scene.dart';
 import 'package:child_treatment/widgets/sfx.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -64,7 +65,7 @@ Map<String, dynamic> _grade(int n, String domain) => {
             'title': title,
             'domain': domain,
             'subtopics': [
-              {'id': '$n-$domain-$title', 'title': '$title: צעד ראשון', 'generator': 'x', 'hasQuestions': true},
+              {'id': n == 5 && domain == 'algebra' && title == 'משוואות' ? 'g5-fractions-equal' : '$n-$domain-$title', 'title': '$title: צעד ראשון', 'generator': 'x', 'hasQuestions': true},
               {'id': '$n-$domain-$title-2', 'title': '$title: צעד שני', 'hasQuestions': false},
             ],
           },
@@ -145,5 +146,33 @@ void main() {
     chooseLook(tester.element(find.byType(PracticeScreen)));
     await tester.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/home_looks.png'));
+  });
+
+  testWidgets('the games beside each topic', skip: !_look, (tester) async {
+    for (final (name, size) in const [('wide', Size(1200, 760)), ('phone', Size(412, 860))]) {
+      await pump(tester, LookKind.meadow, size);
+      await tester.tap(find.byKey(const ValueKey('class-2')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('door-mathematics')));
+      await tester.tap(find.byKey(const ValueKey('door-mathematics')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('bridge-g5-fractions-equal')));
+      await tester.pumpAndSettle();
+      await expectLater(find.byType(PracticeScreen), matchesGoldenFile('goldens/home_topic_games_$name.png'));
+    }
+  });
+
+  testWidgets('the games on a computer', skip: !_look, (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      for (final kind in LookKind.values) {
+        await pump(tester, kind, const Size(1600, 900));
+        await tester.tap(find.byKey(const ValueKey('door-games')));
+        await tester.pumpAndSettle();
+        await expectLater(find.byType(PracticeScreen), matchesGoldenFile('goldens/home_games_${kind.name}.png'));
+      }
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 }

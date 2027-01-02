@@ -18,7 +18,7 @@ int kingdomBuilt(int lights) => kingdomAt.where((n) => n <= lights).length;
 /// The land that the learner's answers brought back to light. It starts as a dark valley. Every answer that was found
 /// in the adventure is one light in it, for good.
 class KingdomPainter extends CustomPainter {
-  KingdomPainter({required this.lights, required this.clock, this.fresh = false}) : super(repaint: clock);
+  KingdomPainter({required this.lights, required this.clock, this.fresh = false, this.bridge}) : super(repaint: clock);
 
   final int lights;
   final ValueNotifier<double> clock;
@@ -26,10 +26,13 @@ class KingdomPainter extends CustomPainter {
   /// What was built last is seen being built, a moment after the picture appears.
   final bool fresh;
 
+  /// The bridge that was repaired in the mission, plank by plank, in sixteenths.
+  final List<int>? bridge;
+
   static const _wide = 400.0, _high = 220.0;
 
   @override
-  bool shouldRepaint(KingdomPainter old) => old.lights != lights || old.clock != clock || old.fresh != fresh;
+  bool shouldRepaint(KingdomPainter old) => old.lights != lights || old.clock != clock || old.fresh != fresh || old.bridge != bridge;
 
   late Canvas _c;
   late double _t, _day;
@@ -74,11 +77,31 @@ class KingdomPainter extends CustomPainter {
         _c.restore();
       }
     }
+    if (bridge case final planks?) {
+      _repaired(planks);
+    }
     _lanterns();
     canvas.restore();
   }
 
   static const _places = <(double, double)>[(206, 204), (122, 176), (66, 190), (262, 196), (322, 150), (160, 186), (40, 148), (226, 148), (350, 192), (106, 138), (200, 128), (282, 126)];
+
+  /// The bridge of the mission, over the river, with the same planks and in the same colours. It is seen by night too.
+  void _repaired(List<int> planks) {
+    const left = 240.0, y = 168.0, unit = 76 / 16;
+    var x = left;
+    _c.drawLine(const Offset(left - 3, y + 7), const Offset(left + 79, y + 7), _l(_lit(const Color(0xFF7A5230)), 2));
+    for (final (i, n) in planks.indexed) {
+      final r = RRect.fromRectAndRadius(Rect.fromLTWH(x + 0.5, y, n * unit - 1, 7), const Radius.circular(1.5));
+      _c.drawRRect(r, _f(Color.lerp(i == 0 ? const Color(0xFFD9363E) : i == 1 ? const Color(0xFF2468C9) : const Color(0xFFF2B452), Colors.black, 0.3 * (1 - _day))!));
+      x += n * unit;
+    }
+    for (final side in const [left - 2, left + 78]) {
+      _c.drawLine(Offset(side, y + 9), Offset(side, y - 11), _l(_lit(const Color(0xFF8A5A3B)), 3));
+      _c.drawCircle(Offset(side, y - 13), 7, _f(const Color(0xFFFFC94D).withValues(alpha: 0.3)));
+      _c.drawCircle(Offset(side, y - 13), 2.6, _f(const Color(0xFFFFE27A)));
+    }
+  }
 
   void _sky() {
     const box = Rect.fromLTWH(-200, -300, _wide + 400, _high + 300);
@@ -278,7 +301,7 @@ class _KingdomViewState extends State<KingdomView> with SingleTickerProviderStat
           child: SizedBox(
             height: widget.height,
             width: double.infinity,
-            child: RepaintBoundary(child: CustomPaint(painter: KingdomPainter(lights: widget.lights, clock: clock, fresh: moves && widget.before != null && kingdomBuilt(widget.before!) < kingdomBuilt(widget.lights)))),
+            child: RepaintBoundary(child: CustomPaint(painter: KingdomPainter(lights: widget.lights, clock: clock, bridge: QuestBook.bridge.value, fresh: moves && widget.before != null && kingdomBuilt(widget.before!) < kingdomBuilt(widget.lights)))),
           ),
         ),
       );
@@ -321,6 +344,7 @@ class KingdomScreen extends StatelessWidget {
                           children: [
                             for (final name in Strings.kingdomThings.take(kingdomBuilt(lights)))
                               Chip(label: Text(name, style: play(15, color: const Color(0xFF2A1700))), backgroundColor: const Color(0xFFFFE9A8), side: BorderSide.none),
+                            if (QuestBook.bridge.value != null) Chip(label: Text(Strings.bridgeThing, style: play(15, color: const Color(0xFF2A1700))), backgroundColor: const Color(0xFFFFE9A8), side: BorderSide.none),
                           ],
                         ),
                       ],

@@ -21,12 +21,12 @@ public class HelpTests
     ];
 
     public static TheoryData<string> Topics() =>
-        new(Curriculum.File.Grades.SelectMany(g => g.Topics).SelectMany(t => t.Subtopics).Where(s => s.Generator is not null).Select(s => s.Id));
+        new(Curriculum.File.Grades.SelectMany(g => g.Topics).SelectMany(t => t.Subtopics).Where(s => s.Generator is not null and not MoreQuestions.Only).Select(s => s.Id));
 
     [Fact]
     public void Every_kind_of_mathematics_question_has_help() =>
         Assert.Empty(Curriculum.File.Grades.SelectMany(g => g.Topics).SelectMany(t => t.Subtopics)
-            .Select(s => s.Generator).OfType<string>().Except(HelpBank.Generators));
+            .Select(s => s.Generator).OfType<string>().Except(HelpBank.Generators).Except([MoreQuestions.Only]));
 
     [Theory]
     [MemberData(nameof(Topics))]
@@ -82,11 +82,11 @@ public class HelpTests
     }
 
     /// <summary>Works out both sides of every sum that has only numbers in it.</summary>
-    private static void Right(string line)
+    internal static void Right(string line)
     {
         foreach (var math in line.Split(" ,  "))
         {
-            if (Regex.IsMatch(math, "[a-zA-Zא-ת□|/%π√≤≥]") || !Regex.IsMatch(math, "[=<>]"))
+            if (Regex.IsMatch(math, "[a-zA-Zא-ת□|/%π√≤≥?°→,]") || !Regex.IsMatch(math, "[=<>]"))
                 continue;
             var values = Regex.Split(math, "[=<>]").Select(Value).ToList();
             if (math.Contains('='))
@@ -165,6 +165,41 @@ public class HelpTests
                 foreach (var line in made.Steps.Select(s => s.Math).OfType<string>().SelectMany(m => m.Split('\n')))
                     Right(line.Replace('/', ':'));
             }
+        }
+    }
+
+    [Fact]
+    public void Every_solution_in_mathematics_goes_step_by_step_and_its_sums_are_right()
+    {
+        foreach (var subtopic in Curriculum.File.Grades.SelectMany(g => g.Topics).SelectMany(t => t.Subtopics).Where(s => s.Generator is not null))
+        {
+            var opened = 0;
+            for (var seed = 0; seed < 120; seed++)
+            {
+                var made = Curriculum.Make(subtopic.Id, seed)!.Value.Made;
+                Assert.True(made.Steps.Count >= 2, subtopic.Id);
+                if (made.Choices is null && Regex.IsMatch(made.Steps[0].Math ?? "", $@"= {Regex.Escape(made.Answer.ToString().Replace('-', '−'))}$"))
+                    opened++;
+                foreach (var line in made.Steps.Select(s => s.Math).OfType<string>().SelectMany(m => m.Split('\n')))
+                    Right(line.Replace('/', ':'));
+            }
+            // Now and then a first sum has the same number as the answer by chance.
+            Assert.True(opened <= 12, $"{subtopic.Id} opens with its answer");
+        }
+    }
+
+    [Fact]
+    public void A_construction_is_told_together_with_its_picture()
+    {
+        for (var seed = 0; seed < 200; seed++)
+        {
+            var made = QuestionBank.Make("construction", seed);
+            var places = made.Steps.Select(s => s.At ?? -1).ToList();
+            Assert.Equal(places.Order(), places);
+            Assert.Equal(Enumerable.Range(0, made.Visual!.Frames), places.Distinct());
+            Assert.Equal(made.Visual.At, places[^1]);
+            // The word is explained where it is first used.
+            Assert.Contains(made.Steps, s => s.Text.Contains("קשת היא חלק ממעגל"));
         }
     }
 

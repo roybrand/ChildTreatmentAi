@@ -43,9 +43,9 @@ The `Features:FamilyCoaching` setting decides whether the parent coaching module
 
 ## Skill map
 
-`curriculum/math-il.json` holds the Israeli mathematics curriculum for grades 7 to 9: grade, topic (with domain, order, and teaching hours), and sub-topic. It ships with the API, as the prompts do. Its source is the Ministry of Education's curriculum document, named in the file.
+`curriculum/math-il.json` holds the Israeli mathematics curriculum for grades 3 to 9: grade, topic (with domain, order, and teaching hours), and sub-topic. It ships with the API, as the prompts do. Its source is the Ministry of Education's curriculum document, named in the file.
 
-Each sub-topic names a question generator in `QuestionBank`, or none. A generator is code that makes one question from a random seed: the question text, the exact answer as a fraction, and the steps of the solution. A question's id is its sub-topic and its seed, so an answer is checked by rebuilding the question, and nothing about a question is stored. Tests check that the hours in the file match the Ministry's totals, that every generator named exists, and that every generator's questions are solved by their own answers.
+Each sub-topic names a question generator in `QuestionBank`, or none. That generator makes its first, plain kind of question. The other kinds are in `MoreQuestions`, by sub-topic, and their ids end with the kind, as in `g5-data-mean:123:k2`. A sub-topic whose generator is `more` has all its kinds there. A generator is code that makes one question from a random seed: the question text, the exact answer as a fraction, and the steps of the solution. A question's id is its sub-topic and its seed, so an answer is checked by rebuilding the question, and nothing about a question is stored. Tests check that the hours in the file match the Ministry's totals, that every generator named exists, and that every generator's questions are solved by their own answers.
 
 The API serves the map at `/api/curriculum`, a set of questions at `/api/practice/{subtopic}`, and checks an answer at `/api/practice/check`.
 

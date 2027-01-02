@@ -1,9 +1,12 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace ChildTreatment.Api.Learning;
 
 public sealed record CurriculumSource(string Title, string Publisher, string Url, string ReadOn);
 
+/// <param name="Generator">The code that makes the first kind of question. "more" when all its kinds are in
+/// <see cref="MoreQuestions"/>, and null when there are no questions yet.</param>
 /// <param name="Lesson">A hand-built lesson that teaches this sub-topic, when there is one.</param>
 /// <param name="Requires">The sub-topics this one builds on, by id. They are in this grade or an earlier one.
 /// The gap finder walks back along them to find where a learner's understanding stopped.</param>
@@ -79,23 +82,30 @@ public sealed class Curriculum
     /// <summary>The curriculum files shipped with the application.</summary>
     public static Curriculum Load() => new(Path.Combine(AppContext.BaseDirectory, "curriculum"));
 
+    /// <param name="mixed">All the kinds of question of the sub-topic, one after another, and not only its first kind.</param>
     /// <returns>Null when the sub-topic does not exist or has no questions yet.</returns>
     public IReadOnlyList<PracticeQuestion>? Questions(
-        string subtopicId, int count, Random random, Story? story = null, bool easy = false)
+        string subtopicId, int count, Random random, Story? story = null, bool easy = false, bool mixed = false)
     {
         if (!_subtopics.TryGetValue(subtopicId, out var subtopic) || subtopic.Generator is null)
             return null;
 
         var questions = new List<PracticeQuestion>();
         var seen = new HashSet<string>();
+        // It opens with the first kind, the plain one, and then every set has the others in another order.
+        int?[] kinds = mixed && subtopic.Generator != MoreQuestions.Only
+            ? [null, .. Enumerable.Range(0, MoreQuestions.Count(subtopicId)).OrderBy(_ => random.Next()).Select(k => (int?)k)]
+            : [null];
         // A few extra tries, so the same question is not handed out twice in one set.
         for (var attempt = 0; questions.Count < count && attempt < count * 5; attempt++)
         {
             var seed = random.Next();
-            var question = QuestionBank.Make(subtopic.Generator, seed, story, easy);
-            // An easy question says so in its id, so it is rebuilt as an easy one when its answer is checked.
+            // A sub-topic with kinds of its own takes them in turn, from a seed that gives the one that is due.
+            if (subtopic.Generator == MoreQuestions.Only)
+                seed = MoreQuestions.SeedFor(subtopicId, seed, attempt);
+            var (handed, question) = Make(subtopicId, seed, story, easy, kind: kinds[attempt % kinds.Length])!.Value;
             if (seen.Add(SameAs(question)))
-                questions.Add(Handed(subtopicId, subtopic.Generator, seed, easy, question, Told(subtopic, story)));
+                questions.Add(handed);
         }
         return questions;
     }
@@ -103,11 +113,18 @@ public sealed class Curriculum
     /// <summary>One question made from a chosen seed, both as the app receives it and as code made it.</summary>
     /// <returns>Null when the sub-topic does not exist or has no questions yet.</returns>
     /// <param name="small">Small enough to act out with things in the hand. Only some generators have such questions.</param>
+    /// <param name="kind">One of the other kinds of question of the sub-topic, from <see cref="MoreQuestions"/>.</param>
     public (PracticeQuestion Handed, Question Made)? Make(
-        string subtopicId, int seed, Story? story = null, bool easy = false, bool small = false)
+        string subtopicId, int seed, Story? story = null, bool easy = false, bool small = false, int? kind = null)
     {
         if (!_subtopics.TryGetValue(subtopicId, out var subtopic) || subtopic.Generator is null)
             return null;
+        if (kind is { } k || subtopic.Generator == MoreQuestions.Only)
+        {
+            var own = MoreQuestions.Make(subtopicId, kind, seed, easy);
+            var given = Handed(subtopicId, subtopic.Generator, seed, easy, own, false);
+            return (kind is null ? given : given with { Id = $"{subtopicId}:{seed}:k{kind}{(easy ? "e" : "")}", Method = null }, own);
+        }
         if (small)
         {
             var made = QuestionBank.MakeSmall(subtopic.Generator, seed);
@@ -126,7 +143,7 @@ public sealed class Curriculum
     // An easy question says so in its id, so it is rebuilt as an easy one when its answer is checked.
     private static PracticeQuestion Handed(string subtopicId, string generator, int seed, bool easy, Question question, bool story) =>
         new($"{subtopicId}:{seed}{(easy ? ":e" : "")}", question.Ask.Text, question.Ask.Math, question.Choices, question.Game, story,
-            question.Choices is null ? AnswerOptions.Around(question.Answer, seed) : null, MethodBank.For(generator), Figures.For(generator, question));
+            question.Choices is null ? AnswerOptions.Around(question.Answer, seed, question.Decimal) : null, MethodBank.For(generator), Figures.For(generator, question));
 
     private static bool Told(Subtopic subtopic, Story? story) =>
         story is not null && QuestionBank.WithStory.Contains(subtopic.Generator!);
@@ -147,16 +164,36 @@ public sealed class Curriculum
         var same = read && given == question.Answer;
         // A wrong answer that one known mistake leads to gets a hint about that mistake. Any other gets none.
         var hint = read && !same ? question.Slips?.FirstOrDefault(s => s.Wrong == given)?.Hint : null;
-        return new PracticeCheck(same, question.Answer.ToString(), question.Steps, question.Visual, question.More, hint);
+        return new PracticeCheck(same, question.Written(question.Answer), question.Steps, question.Visual, question.More, hint);
     }
 
     /// <summary>Help for a learner who read the solution of a question and still does not see it.</summary>
     /// <returns>Null when the question id is not one this curriculum handed out, or the question is in English.</returns>
     public Help? Help(string questionId, Random random)
     {
-        if (Rebuild(questionId) is not var (generator, question) || !HelpBank.Generators.Contains(generator))
+        if (Rebuild(questionId) is not var (generator, question))
             return null;
         var id = questionId.Split(':')[0];
+        var kind = Kind(questionId);
+        if (kind is not null || generator == MoreQuestions.Only)
+        {
+            // These kinds have no picture to move. What helps is the same kind with gentle numbers: once solved step by
+            // step, and once for the learner to try.
+            var known = new HashSet<Line> { question.Ask };
+            (PracticeQuestion Handed, Question Made) Another()
+            {
+                for (var turns = 0; ; turns++)
+                {
+                    var other = Make(id, generator == MoreQuestions.Only ? MoreQuestions.Like(id, questionId, random) : random.Next(), easy: true, kind: kind)!.Value;
+                    if (known.Add(other.Made.Ask) || turns > 20)
+                        return other;
+                }
+            }
+            var example = Another().Made;
+            return new Help(question.Ask, question.Try, [example.Ask, .. example.Steps], question.Small, Another().Handed);
+        }
+        if (!HelpBank.Generators.Contains(generator))
+            return null;
         var small = questionId.EndsWith(":s", StringComparison.Ordinal);
         var (move, step) = HelpBank.For(generator, question);
         // A similar question, with gentle numbers. It is not the one that was just explained.
@@ -168,16 +205,26 @@ public sealed class Curriculum
         return new Help(question.Ask, move, question.More, step, similar);
     }
 
+    /// <summary>The kind an id names, such as the 2 of "g5-data-mean:123:k2", or nothing when it is the first kind.</summary>
+    private static int? Kind(string questionId) =>
+        questionId.Split(':') is [_, _, ['k', .. var rest]] && int.TryParse(rest.TrimEnd('e'), NumberStyles.None, CultureInfo.InvariantCulture, out var kind) ? kind : null;
+
     /// <summary>The question an id was given to, made again from its seed.</summary>
     private (string Generator, Question Question)? Rebuild(string questionId)
     {
         var parts = questionId.Split(':');
         var easy = parts.Length == 3 && parts[2] == "e";
         var small = parts.Length == 3 && parts[2] == "s";
+        if (Kind(questionId) is { } kind)
+            return int.TryParse(parts[1], out var from) && _subtopics.TryGetValue(parts[0], out var of) && of.Generator is not null && kind < MoreQuestions.Count(parts[0])
+                ? (of.Generator, MoreQuestions.Make(parts[0], kind, from, parts[2].EndsWith('e')))
+                : null;
         if ((parts.Length != 2 && !easy && !small) || !int.TryParse(parts[1], out var seed) ||
             !_subtopics.TryGetValue(parts[0], out var subtopic) || subtopic.Generator is null ||
             (small && !QuestionBank.HasSmall(subtopic.Generator)))
             return null;
+        if (subtopic.Generator == MoreQuestions.Only)
+            return (subtopic.Generator, MoreQuestions.Make(parts[0], null, seed, easy));
         return (subtopic.Generator, small
             ? QuestionBank.MakeSmall(subtopic.Generator, seed)
             : QuestionBank.Make(subtopic.Generator, seed, easy: easy));

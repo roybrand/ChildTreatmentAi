@@ -754,7 +754,8 @@ class Strings {
   static const skyTitle = 'רוכבי הרקיע';
   static const skyCardBody = 'לעוף על לוח, לפרוץ שערים לעולמות חדשים, ולבנות אי משלך בשמיים. בחשבון ובאנגלית, בכל נושא';
   static const skyOpen = 'להמריא!';
-  static const skyFly = 'לעוף על זה';
+  /// Before the games that a sub-topic can be played in, each by its own name.
+  static const topicGames = 'משחקים בנושא הזה:';
   static const skyMissions = 'לאן טסים היום?';
   static const skySurprise = 'משימת הפתעה';
   static const skyIsland = 'האי שלי';
@@ -1061,7 +1062,8 @@ class Strings {
   static const bridgeInHebrew = 'בעברית';
   static const bridgeWordHow = 'אפשר לגעת במילה עם קו מתחתיה';
   static const bridgeCross = 'לעבור על הגשר';
-  static const bridgeToTable = 'לבדוק בשולחן העבודה';
+  static const bridgeGuess = {4: 'רבע ארוך יותר', 2: 'שמינית ארוכה יותר'};
+  static String bridgeGuessed(int part) => 'התשובה שלך: ${bridgeGuess[part]}. עכשיו חותכים ורואים.';
   static const bridgeBack = 'בחזרה לגשר';
   static const bridgeAgain = 'לתקן שוב, בדרך אחרת';
   static const bridgeHelp = 'רמז';
@@ -1071,8 +1073,36 @@ class Strings {
   static const bridgeColors = {8: 'חצי, אדום', 4: 'רבע, כחול', 2: 'שמינית, ירוק'};
   static const bridgeOtherWays = 'גם כך אפשר למלא רבע. נוגעים ורואים על הגשר:';
 
-  static const bridgeFell = 'קוקו בצד השני של הנהר. פיפ בנה גשר משלושה קרשים. האם הוא מגיע עד קוקו?';
-  static const bridgeNoReach = 'הקרשים לא מגיעים לצד השני. פיפ היה צריך רבע, ולקח שמינית, כי 8 גדול מ־4. האם שמינית באמת ארוכה מרבע?';
+  static const bridgeClue = 'הגשר לממלכה נפל, וקוקו בצד השני. פיפ כתב באנגלית איזה חלק של הגשר הוא כל קרש.';
+  static const bridgeClueLong = 'הקרש ארוך מהמקום הזה. אפשר לקרוא שוב מה כתוב עליו.';
+  static const bridgeClueShort = 'הקרש קצר מהמקום הזה. אפשר לקרוא שוב מה כתוב עליו.';
+  static const bridgeTell = 'העץ החדש מתאים בדיוק. עכשיו פיפ בונה, והוא עושה רק מה שאומרים לו באנגלית.';
+  static const bridgeTellOn = 'פיפ עשה בדיוק מה ששמע: on פירושו על. העץ מונח למעלה, והרווח נשאר פתוח.';
+  static const bridgeTellUnder = 'פיפ עשה בדיוק מה ששמע: under פירושו מתחת. העץ צף במים, והרווח נשאר פתוח.';
+  static const bridgeTellNext = 'פיפ עשה בדיוק מה ששמע: העץ ליד הקרש האדום, על הגדה. הרווח נמצא ליד קרש אחר.';
+  static const bridgeTellFixed = 'הקרש הזה כבר בגשר, והוא נשאר. מה שצריך להניח הוא העץ החדש.';
+  static const bridgeTellUnclear = 'פיפ צריך לשמוע שלושה דברים לפי הסדר: מה לעשות, עם מה, ואיפה.';
+  static const bridgeRun = 'העיגול מראה איזה חלק מהגשר כבר מאחור.';
+  static const bridgeSend = 'לומר לפיפ';
+  static const bridgeGive = 'לתת לפיפ לבנות';
+  static const bridgeKept = 'הגשר עומד עכשיו בממלכה, והוא נשאר שם:';
+  static const bridgeThing = 'הגשר של קוקו';
+  static const bridgeTiedUp = {8: 'קרש אדום', 4: 'קרש כחול', 2: 'קרש ירוק'};
+  static const bridgePlace = 'מקום על הגשר';
+
+  /// The words that Pip can be told: English, and Hebrew.
+  static const bridgeTiles = {
+    'put': ('Put', 'להניח'),
+    'new': ('the new wood', 'את העץ החדש'),
+    'next': ('next to', 'ליד'),
+    'on': ('on', 'על'),
+    'under': ('under', 'מתחת ל'),
+    'blue': ('the blue plank', 'הקרש הכחול'),
+    'red': ('the red plank', 'הקרש האדום'),
+  };
+
+  static const bridgeFell = 'הקרשים מונחים בדיוק כמו בפתק. עכשיו רואים אם הגשר מגיע עד קוקו.';
+  static const bridgeNoReach = 'הקרשים לא מגיעים לצד השני. פיפ היה צריך רבע, ולקח שמינית, כי 8 גדול מ־4.';
   static const bridgeCut = 'שני הקרשים ארוכים כמו הגשר. הכחול נחתך ל־4 חלקים שווים, והירוק ל־8.';
   static const bridgeBeside = 'החלקים יורדים למטה, זה מתחת לזה, וכך אפשר להשוות ביניהם.';
   static const bridgeWhich = 'פיפ צריך את החלק הארוך.';
@@ -1081,16 +1111,23 @@ class Strings {
   static const bridgeTake = 'פיפ אומר באנגלית מה צבע הקרש. נגיעה במילה מראה מה היא אומרת.';
   static const bridgeStays = 'הקרש הזה מתאים, והוא נשאר. אפשר לגעת במילה green ולראות איזה קרש פיפ מבקש.';
   static const bridgeRepair = 'חסר בגשר רבע. כל חלק שעל השולחן ארוך בדיוק כמו אותו חלק בגשר.';
-  static const bridgeMore = 'החלק מונח, ועדיין יש רווח. מה עוד ימלא אותו? נגיעה בקרש החדש מורידה אותו.';
-  static const bridgeStill = 'פיפ עצר: עדיין יש רווח. מה ימלא אותו?';
+  static const bridgeMore = 'החלק מונח, ועדיין יש רווח. אפשר להוסיף חלק. נגיעה בקרש החדש מורידה אותו.';
+  static const bridgeStill = 'פיפ עצר: עדיין יש רווח. אפשר להוסיף חלק מהשולחן.';
   static const bridgeTooLong = 'הקרש ארוך מהרווח: החלק המסומן עולה על הגדה. אפשר לחתוך לחלקים קטנים יותר.';
-  static const bridgeFull = 'הרווח מלא בדיוק. אפשר לעבור!';
-  static const bridgeCrossed = 'הגשר מגיע, ופיפ הגיע אל קוקו!';
+  static const bridgeFull = 'החלקים ממלאים את הרווח בדיוק.';
+  static const bridgeCrossed = 'הגשר מגיע לצד השני, ושם קוקו!';
 
   /// The one thing to do now, over the picture. It never gives away what is asked.
   static const bridgeDo = {
+    'clue': 'קוראים את הפתק, ונוגעים בקרש',
+    'clue-held': 'נוגעים במקום של הקרש הזה על הגשר',
+    'clue-long': 'הקרש ארוך מדי. נוגעים במקום אחר',
+    'clue-short': 'הקרש קצר מדי. נוגעים במקום אחר',
+    'tell': 'בונים לפיפ משפט: נוגעים במילים',
+    'tell-again': 'מחליפים מילה, ואומרים לפיפ שוב',
+    'cross': 'נוגעים בקרש הבא ורצים אליו',
     'fell': 'נוגעים בפיפ, והוא מנסה לעבור על הגשר',
-    'short': 'הגשר קצר מדי! בודקים למה',
+    'short': 'הגשר קצר מדי! מה ארוך יותר?',
     'cut': 'נוגעים בכל קרש כדי לחתוך אותו',
     'cut-2': 'עכשיו נוגעים בקרש הירוק',
     'cut-4': 'עכשיו נוגעים בקרש הכחול',
@@ -1103,31 +1140,43 @@ class Strings {
     'saw': 'בוחרים לכמה חלקים לחתוך את הקרש',
     'repair': 'נוגעים בחלק, והוא עובר לרווח בגשר',
     'long': 'הקרש ארוך מדי. בוחרים מספר אחר',
-    'full': 'הרווח מלא! שולחים את פיפ לעבור',
+    'full': 'הרווח מלא! נותנים לפיפ לבנות',
+    'full-told': 'הרווח מלא! אפשר לעבור',
     'crossed': 'הגשר תוקן!',
   };
 
   /// One step at a time, and the last one says what to do.
   static const bridgeHints = {
+    'clue': [
+      'על הגשר מסומנים שלושה מקומות: חצי, רבע ושמינית.',
+      'נוגעים במילים one half, one quarter, one eighth בפתק, ורואים איזה חלק הן.',
+      'red הוא אדום, ו־one half הוא חצי: הקרש האדום שייך למקום הארוך ביותר.',
+    ],
+    'tell': [
+      'עכשיו כתוב בעברית מתחת לכל מילה.',
+      'קודם מה לעשות: Put. אחר כך עם מה, ואז איפה.',
+      'הרווח נמצא ליד הקרש הכחול. אומרים:\nPut the new wood next to the blue plank',
+    ],
+    'cross': ['נוגעים בקרש שהיד מראה.'],
     'fell': ['נוגעים בפיפ או בכפתור, ורואים עד איפה הוא מגיע.'],
-    'short': ['רבע הוא חלק אחד מתוך 4 חלקים שווים. שמינית היא חלק אחד מתוך 8.', 'בשולחן העבודה חותכים קרש אחד ל־4 וקרש אחד ל־8, ורואים איזה חלק ארוך יותר.'],
+    'short': ['רבע הוא חלק אחד מתוך 4 חלקים שווים. שמינית היא חלק אחד מתוך 8.', 'אפשר לבחור מה שנראה לך. מיד חותכים שני קרשים ורואים.'],
     'cut': ['הקווים הלבנים מראים איפה הקרש ייחתך.', 'נוגעים בקרש הכחול, ואחריו בקרש הירוק.'],
     'beside': ['כל חלק כחול הוא רבע מהקרש, וכל חלק ירוק הוא שמינית.', 'נוגעים באחד מהחלקים הכחולים, ואחריו באחד מהירוקים. הם יורדים למטה.'],
     'which': ['שני החלקים מתחילים באותו מקום. מסתכלים איפה כל אחד מהם נגמר.', 'הכחול נגמר רחוק יותר. נוגעים בו.'],
     'learned': ['אם מחלקים עוגה ל־8 ילדים במקום ל־4, כל ילד מקבל פחות.'],
     'take': ['פיפ אמר green. נוגעים במילה ורואים מה היא אומרת.', 'green הוא ירוק. נוגעים בקרש הירוק.'],
     'repair': [
-      'כמה רווחים כאלה היו ממלאים את כל הגשר?',
-      'ארבעה. לכן הרווח הוא רבע מהגשר. בחיתוך ל־4, כל חלק הוא רבע.',
+      'סופרים כמה רווחים כאלה ממלאים את כל הגשר.',
+      'ארבעה רווחים ממלאים אותו. לכן הרווח הוא רבע מהגשר. בחיתוך ל־4, כל חלק הוא רבע.',
       'אפשר לחתוך ל־4 ולהניח חלק אחד. ואפשר לחתוך ל־8 ולהניח שני חלקים.',
     ],
-    'full': ['נוגעים בכפתור ועוברים.'],
+    'full': ['נוגעים בכפתור וממשיכים.'],
     'crossed': ['שתי שמיניות הן רבע: 4 חלקים של הגשר, וכל אחד מהם נחתך לשניים.'],
   };
 
   /// The hints when a part of the gap is already filled, by the sixteenths that are left.
   static List<String> bridgeRest(int left) => [
-        'משווים את הרווח שנשאר לחלקים שעל השולחן. איזה חלק באותו אורך, או קצר ממנו?',
+        'משווים את הרווח שנשאר לחלקים שעל השולחן, ומחפשים חלק באותו אורך או קצר ממנו.',
         switch (left) {
           1 => 'בחיתוך ל־16, כל חלק ארוך בדיוק כמו הרווח שנשאר.',
           2 => 'נשארה שמינית. היא חלק אחד בחיתוך ל־8, או שני חלקים בחיתוך ל־16.',
@@ -1137,7 +1186,8 @@ class Strings {
 
   /// What Pip says, and the same in Hebrew. A word in brackets can be touched for its picture, its sound and its Hebrew.
   static const bridgeSays = {
-    'fell': ('I built the [bridge]. Let\'s [cross] it!', 'בניתי את הגשר. בואו נעבור עליו!'),
+    'clue': ('The [red] [plank] is [one half] of the bridge. The [blue] [plank] is [one quarter]. The [green] [plank] is [one eighth].', 'הקרש האדום הוא חצי מהגשר. הקרש הכחול הוא רבע. הקרש הירוק הוא שמינית.'),
+    'fell': ('The [bridge] is ready. Let\'s [cross] it!', 'הגשר מוכן. בואו נעבור עליו!'),
     'short': ('I [needed] [one quarter]. I [took] [one eighth], [because] 8 is [bigger] than 4.', 'הייתי צריך רבע. לקחתי שמינית, כי 8 גדול מ־4.'),
     'cut': ('[Cut] the [blue] [plank] into 4 [parts]. [Cut] the [green] [plank] into 8 [parts].', 'לחתוך את הקרש הכחול ל־4 חלקים. לחתוך את הקרש הירוק ל־8 חלקים.'),
     'beside': ('Put one [blue] part [next to] one [green] part.', 'להניח חלק כחול אחד ליד חלק ירוק אחד.'),
@@ -1149,7 +1199,14 @@ class Strings {
     'repair': ('The [gap] is [one quarter]. [Cut] the wood and [fill] the [gap].', 'הרווח הוא רבע. לחתוך את העץ ולמלא את הרווח.'),
     'more': ('There is still a [gap].', 'עדיין יש רווח.'),
     'long': ('This [plank] is too [long].', 'הקרש הזה ארוך מדי.'),
-    'full': ('The [gap] is [full]. Let\'s [cross]!', 'הרווח מלא. בואו נעבור!'),
+    'full': ('The [gap] is [full]. It is just right!', 'הרווח מלא. זה בדיוק מתאים!'),
+    'tell': ('I have the [new] wood. Where do I [put] it?', 'העץ החדש אצלי. איפה להניח אותו?'),
+    'tell-on': ('I [put] it [on] the plank. There is still a [gap].', 'הנחתי אותו על הקרש. עדיין יש רווח.'),
+    'tell-under': ('I [put] it [under] the plank. It is in the water!', 'הנחתי אותו מתחת לקרש. הוא במים!'),
+    'tell-next': ('I [put] it [next to] the [red] plank. There is still a [gap].', 'הנחתי אותו ליד הקרש האדום. עדיין יש רווח.'),
+    'tell-fixed': ('That [plank] stays. I have the [new] one.', 'הקרש ההוא נשאר. אצלי החדש.'),
+    'tell-unclear': ('Sorry, I don\'t understand. What do I [put], and where?', 'סליחה, לא הבנתי. מה להניח, ואיפה?'),
+    'cross': ('The [bridge] is strong now. [Run] to Koko!', 'הגשר חזק עכשיו. לרוץ אל קוקו!'),
     'crossed': ('Thank you! Now we can [cross] the [bridge].', 'תודה! עכשיו אפשר לעבור על הגשר.'),
   };
 
@@ -1159,6 +1216,13 @@ class Strings {
     'cross': ('לעבור לצד השני', '🚶'),
     'needed': ('הייתי צריך', '🤲'),
     'took': ('לקחתי', '✊'),
+    'red': ('אדום', '🔴'),
+    'one half': ('חצי: חלק אחד מתוך 2 חלקים שווים', 8),
+    'new': ('חדש', '✨'),
+    'put': ('להניח, לשים', '🫳'),
+    'on': ('על', '🔛'),
+    'under': ('מתחת', '⬇️'),
+    'run': ('לרוץ', '🏃'),
     'one quarter': ('רבע: חלק אחד מתוך 4 חלקים שווים', 4),
     'one eighth': ('שמינית: חלק אחד מתוך 8 חלקים שווים', 2),
     'because': ('כי', '💬'),

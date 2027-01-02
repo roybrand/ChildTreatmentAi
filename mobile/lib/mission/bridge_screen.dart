@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../home/landscape.dart' show Clocked;
 import '../home/look.dart';
+import '../quest/kingdom.dart';
+import '../quest/quest_book.dart';
 import '../strings.dart';
 import '../widgets/calm_break.dart';
 import '../widgets/crisis_button.dart';
@@ -20,12 +22,15 @@ const _ink = Color(0xFF2A1E5C), _yellow = Color(0xFFFFC53D), _violet = Color(0xF
 class BridgeScreen extends StatefulWidget {
   const BridgeScreen({super.key});
 
+  /// The sub-topics that this story teaches: comparing fractions, equal fractions, and adding them.
+  static const topics = {'g4-fraction-compare', 'g5-fractions-equal', 'g5-fractions-operations', 'g6-fractions-equal'};
+
   @override
   State<BridgeScreen> createState() => _BridgeScreenState();
 }
 
 class _BridgeScreenState extends State<BridgeScreen> with SingleTickerProviderStateMixin, Clocked {
-  var _mission = BridgeMission();
+  final _mission = BridgeMission();
   var _walk = const Walk(Walk.home, Walk.home, 0);
   final _scroll = ScrollController();
   final _hintKey = GlobalKey();
@@ -47,6 +52,9 @@ class _BridgeScreenState extends State<BridgeScreen> with SingleTickerProviderSt
 
   /// The step as the child meets it. The hints belong to it.
   String get _stage => switch (_mission.step) {
+        BridgeStep.clue => 'clue',
+        BridgeStep.tell => 'tell',
+        BridgeStep.cross => 'cross',
         BridgeStep.fell => _mission.tried ? 'short' : 'fell',
         BridgeStep.compare => _mission.learned
             ? 'learned'
@@ -61,8 +69,19 @@ class _BridgeScreenState extends State<BridgeScreen> with SingleTickerProviderSt
       };
 
   String get _task => switch (_just ?? _stage) {
+        'clue' => Strings.bridgeClue,
+        'clue-long' => Strings.bridgeClueLong,
+        'clue-short' => Strings.bridgeClueShort,
+        'tell' => Strings.bridgeTell,
+        'tell-on' => Strings.bridgeTellOn,
+        'tell-under' => Strings.bridgeTellUnder,
+        'tell-next' => Strings.bridgeTellNext,
+        'tell-fixed' => Strings.bridgeTellFixed,
+        'tell-unclear' => Strings.bridgeTellUnclear,
+        'cross' => Strings.bridgeRun,
         'fell' => Strings.bridgeFell,
         'short' => Strings.bridgeNoReach,
+        'cut' when _mission.cut.isEmpty => '${Strings.bridgeGuessed(_mission.guess!)} ${Strings.bridgeCut}',
         'cut' => Strings.bridgeCut,
         'beside' => Strings.bridgeBeside,
         'which' => Strings.bridgeWhich,
@@ -83,6 +102,10 @@ class _BridgeScreenState extends State<BridgeScreen> with SingleTickerProviderSt
     int other(Set<int> done) => done.contains(BridgeMission.blue) ? BridgeMission.green : BridgeMission.blue;
     final m = _mission;
     return Strings.bridgeDo[switch (_stage) {
+      'full' when m.told => 'full-told',
+      'clue' when _just != null => _just!,
+      'clue' when m.held != null => 'clue-held',
+      'tell' when _just != null => 'tell-again',
       'cut' when m.cut.isNotEmpty => 'cut-${other(m.cut)}',
       'beside' when m.beside.isNotEmpty => 'beside-${other(m.beside)}',
       'repair' when _just == 'long' => 'long',
@@ -95,6 +118,8 @@ class _BridgeScreenState extends State<BridgeScreen> with SingleTickerProviderSt
   Offset? _handAt(BridgePlan p) {
     final m = _mission;
     return switch (_stage) {
+      'clue' when m.held == null && m.placed.isEmpty => p.bundle(BridgePlan.tied.first).center,
+      'cross' => p.onBridge(m.laid, m.reached).center,
       'fell' => Offset(p.left + Walk.home * p.unit, p.road - p.hero * 0.35),
       'cut' => p.row(m.cut.contains(BridgeMission.blue) ? BridgeMission.green : BridgeMission.blue, 1).center,
       'beside' => p.row(m.beside.contains(BridgeMission.blue) ? BridgeMission.green : BridgeMission.blue, 1).center,
@@ -103,7 +128,8 @@ class _BridgeScreenState extends State<BridgeScreen> with SingleTickerProviderSt
     };
   }
 
-  (String, String) get _says => Strings.bridgeSays[_just == 'still' ? 'more' : _just ?? _stage]!;
+  /// The note stays in sight for as long as it is needed.
+  (String, String) get _says => Strings.bridgeSays[_stage == 'clue' ? 'clue' : _just == 'still' ? 'more' : _just ?? _stage]!;
 
   /// What is left of the gap is another question than the whole of it.
   List<String> get _hints => _stage == 'repair' && _mission.added.isNotEmpty ? Strings.bridgeRest(_mission.gap) : Strings.bridgeHints[_stage]!;
@@ -120,12 +146,12 @@ class _BridgeScreenState extends State<BridgeScreen> with SingleTickerProviderSt
 
   /// Every touch goes through here, so what Pip says and the hints always fit what is seen.
   void _act(String? Function() what) {
-    final stage = (_stage, _mission.length);
+    final stage = (_stage, _mission.length, _mission.placed.length);
     setState(() {
       _just = what();
       _word = null;
       _hebrew = false;
-      if ((_stage, _mission.length) != stage) {
+      if ((_stage, _mission.length, _mission.placed.length) != stage) {
         _hint = 0;
       }
       if (_mission.misses >= 2 && _hint == 0) {
@@ -157,8 +183,8 @@ class _BridgeScreenState extends State<BridgeScreen> with SingleTickerProviderSt
   void _cross() => _act(() {
         final move = _mission.cross();
         if (move == BridgeMove.done) {
-          Sfx.fanfare();
-          _go(Walk.beside);
+          Sfx.whoosh();
+          _mission.step == BridgeStep.cross ? _ready() : _go(Walk.home);
           return null;
         }
         Sfx.tip();
@@ -166,8 +192,66 @@ class _BridgeScreenState extends State<BridgeScreen> with SingleTickerProviderSt
         return _mission.step == BridgeStep.repair ? 'still' : null;
       });
 
-  void _next() => _act(() {
-        if (_mission.next()) {
+  void _ready() => _walk = Walk(Walk.ready, Walk.ready, clock.value);
+
+  void _hold(int plank) => _act(() {
+        Sfx.pick();
+        _mission.hold(plank);
+        return null;
+      });
+
+  void _place(int spot) => _act(() {
+        switch (_mission.place(spot)) {
+          case BridgeMove.done:
+            _mission.step == BridgeStep.fell ? Sfx.success() : Sfx.drop();
+            _drop('spot-$spot');
+          case final off && (BridgeMove.tooLong || BridgeMove.tooShort):
+            Sfx.tip();
+            _drop('out');
+            return off == BridgeMove.tooLong ? 'clue-long' : 'clue-short';
+          default:
+        }
+        return null;
+      });
+
+  void _choose(String id) {
+    Sfx.pick();
+    // What Pip said last stays until he is told again.
+    setState(() => _mission.say(id));
+    _say(Strings.bridgeTiles[id]!.$1);
+  }
+
+  void _tell() => _act(() {
+        final sentence = _mission.words.map((w) => Strings.bridgeTiles[w]!.$1).join(' ');
+        final said = _mission.tell();
+        _say('$sentence.');
+        _drop('did');
+        if (said == 'done') {
+          Sfx.success();
+          _drop('laid-${_mission.kept}');
+          _ready();
+          return null;
+        }
+        said == 'under' ? Sfx.pop() : Sfx.tip();
+        return 'tell-$said';
+      });
+
+  void _run() => _act(() {
+        if (_mission.run()) {
+          final over = _mission.step == BridgeStep.crossed;
+          _go(over ? Walk.beside : _mission.behind - 0.9);
+          if (over) {
+            Sfx.fanfare();
+            QuestBook.build(_mission.laid);
+          } else {
+            Sfx.star(_mission.reached);
+          }
+        }
+        return null;
+      });
+
+  void _next([int? guess]) => _act(() {
+        if (guess == null ? _mission.next() : _mission.think(guess)) {
           Sfx.whoosh();
           _walk = Walk(Walk.home, Walk.home, clock.value);
         }
@@ -223,7 +307,7 @@ class _BridgeScreenState extends State<BridgeScreen> with SingleTickerProviderSt
       });
 
   void _again() => _act(() {
-        _mission = BridgeMission();
+        _mission.again();
         _walk = Walk(Walk.home, Walk.home, clock.value);
         return null;
       });
@@ -257,7 +341,7 @@ class _BridgeScreenState extends State<BridgeScreen> with SingleTickerProviderSt
                 return Row(
                   textDirection: TextDirection.ltr,
                   children: [
-                    Expanded(child: Column(children: [_now(), Expanded(child: _scene())])),
+                    Expanded(child: Column(children: [_now(), Expanded(child: _scene()), if (_stage == 'tell') _teller(h * 0.5)])),
                     SizedBox(width: (w * 0.36).clamp(300.0, 460.0), child: _panel()),
                   ],
                 );
@@ -265,7 +349,9 @@ class _BridgeScreenState extends State<BridgeScreen> with SingleTickerProviderSt
               return Column(
                 children: [
                   _now(),
-                  SizedBox(height: math.max(math.min(240, h * 0.45), h * 0.42), child: _scene()),
+                  // The words to tell Pip need room of their own.
+                  SizedBox(height: _stage == 'tell' ? h * 0.27 : math.max(math.min(240, h * 0.45), h * 0.42), child: _scene()),
+                  if (_stage == 'tell') _teller(h * 0.34),
                   Expanded(child: _panel()),
                 ],
               );
@@ -284,6 +370,67 @@ class _BridgeScreenState extends State<BridgeScreen> with SingleTickerProviderSt
           child: Text(_do, key: const ValueKey('bridge-do'), textDirection: TextDirection.rtl, textAlign: TextAlign.center, style: play(MediaQuery.sizeOf(context).width < 640 ? 19 : 25, color: const Color(0xFFFFE27A), height: 1.2)),
         ),
       );
+
+  /// The sentence to Pip, and under it the words it is made of. A touch moves a word up, and back.
+  Widget _teller(double most) => Container(
+        width: double.infinity,
+        constraints: BoxConstraints(maxHeight: most),
+        color: const Color(0xFF5B3A23),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Column(
+              children: [
+                Container(
+                  key: const ValueKey('bridge-sentence'),
+                  width: double.infinity,
+                  constraints: const BoxConstraints(minHeight: 52),
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                  child: Row(
+                    children: [
+                      Expanded(child: Wrap(spacing: 5, runSpacing: 5, children: [for (final w in _mission.words) _tile(w)])),
+                      const SizedBox(width: 6),
+                      FilledButton(
+                        key: const ValueKey('bridge-tell'),
+                        onPressed: _mission.words.isEmpty ? null : _tell,
+                        style: FilledButton.styleFrom(backgroundColor: _violet, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12)),
+                        child: Text(Strings.bridgeSend, textDirection: TextDirection.rtl, style: play(17, color: Colors.white)),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [for (final w in BridgeMission.vocabulary) if (!_mission.words.contains(w)) _tile(w)]),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  Widget _tile(String id) {
+    final (english, hebrew) = Strings.bridgeTiles[id]!;
+    return Material(
+      color: const Color(0xFFFFF3CF),
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        key: ValueKey('tile-$id'),
+        onTap: () => _choose(id),
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(english, style: play(18, color: _ink)),
+              if (_hint > 0 || _hebrew) Text(hebrew, textDirection: TextDirection.rtl, style: play(13, color: const Color(0xFF7A5200), weight: 500)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   /// The world itself. It is drawn from left to right, like the numbers.
   Widget _scene() => Directionality(
@@ -338,6 +485,23 @@ class _BridgeScreenState extends State<BridgeScreen> with SingleTickerProviderSt
   List<Widget> _hits(BridgePlan p) {
     final m = _mission;
     return [
+      if (m.step == BridgeStep.clue) ...[
+        for (final plank in BridgePlan.tied)
+          if (!m.placed.contains(plank))
+            _hit('plank-$plank', p.bundle(plank), Strings.bridgeTiedUp[plank]!, () => _hold(plank), drag: (BridgeMission.whole, plankColor(0, 3, plank)), down: false, dropped: (at) {
+              // Where it is let go, it is laid.
+              for (final spot in BridgePlan.tied) {
+                if (p.spot(spot).inflate(14).contains(at)) {
+                  _hold(plank);
+                  return _place(spot);
+                }
+              }
+            }),
+        if (m.held != null)
+          for (final spot in BridgePlan.tied)
+            if (!m.placed.contains(spot)) _hit('spot-$spot', p.spot(spot), '${Strings.bridgePlace}: ${Strings.bridgeParts[spot]}', () => _place(spot)),
+      ],
+      if (m.step == BridgeStep.cross) _hit('run', Rect.fromLTRB(0, p.road - p.hero * 1.2, p.from(BridgeMission.whole, 0).left, p.road + p.thick), Strings.bridgeDo['cross']!, _run),
       // Pip, the planks and what is missing: whichever is touched, he tries to cross.
       if (_stage == 'fell' || _stage == 'full')
         _hit('pip', Rect.fromLTRB(0, p.road - p.hero * 1.2, p.from(BridgeMission.whole, 0).left, p.road + p.thick), Strings.bridgeCross, _cross, down: false)
@@ -363,7 +527,7 @@ class _BridgeScreenState extends State<BridgeScreen> with SingleTickerProviderSt
   }
 
   /// A plank that can be touched, dragged, or reached with the keyboard. All three do the same.
-  Widget _hit(String id, Rect r, String label, VoidCallback act, {(int, Color)? drag, bool up = true, bool down = true}) {
+  Widget _hit(String id, Rect r, String label, VoidCallback act, {(int, Color)? drag, bool up = true, bool down = true, void Function(Offset)? dropped}) {
     final more = math.max(0.0, (46 - r.height) / 2);
     final touch = Material(
       type: MaterialType.transparency,
@@ -376,11 +540,14 @@ class _BridgeScreenState extends State<BridgeScreen> with SingleTickerProviderSt
           : LayoutBuilder(
               builder: (context, _) => Draggable<int>(
                 data: drag.$1,
-                feedback: CustomPaint(size: r.size, painter: _Plank(drag.$1, drag.$2)),
+                feedback: CustomPaint(size: r.size, painter: _Plank(drag.$1, drag.$2, label: dropped == null)),
                 // Carried away by more than its own thickness, it was meant.
                 onDragEnd: (end) {
                   final box = context.findRenderObject() as RenderBox?;
-                  if (box != null && box.attached && (end.offset - box.localToGlobal(Offset.zero)).distance > r.height) {
+                  if (box != null && box.attached && dropped != null) {
+                    // The middle of what was carried, in the picture.
+                    dropped(r.topLeft + (end.offset - box.localToGlobal(Offset.zero)) + r.size.center(Offset.zero));
+                  } else if (box != null && box.attached && (end.offset - box.localToGlobal(Offset.zero)).distance > r.height) {
                     act();
                   }
                 },
@@ -438,6 +605,7 @@ class _BridgeScreenState extends State<BridgeScreen> with SingleTickerProviderSt
                   const SizedBox(height: 10),
                   Semantics(liveRegion: true, child: Text(_task, key: const ValueKey('bridge-task'), style: play(19, color: _ink, weight: 500, height: 1.35))),
                   if (_hint > 0) ...[const SizedBox(height: 10), KeyedSubtree(key: _hintKey, child: _hintBox())],
+                  if (_mission.step == BridgeStep.cross && _mission.reached > 0) ...[const SizedBox(height: 10), _sum(_mission.reached)],
                   if (_mission.step == BridgeStep.crossed) ..._ways(),
                 ],
               ),
@@ -464,12 +632,29 @@ class _BridgeScreenState extends State<BridgeScreen> with SingleTickerProviderSt
     );
   }
 
-  bool get _button => !const ['cut', 'beside', 'which', 'take'].contains(_stage);
+  bool get _button => !const ['clue', 'tell', 'cross', 'cut', 'beside', 'which', 'take'].contains(_stage);
 
   Widget _main() {
+    if (_stage == 'short') {
+      // The question is answered here, where it is asked. What is true is seen at the table.
+      return Row(
+        children: [
+          for (final part in const [BridgeMission.blue, BridgeMission.green])
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: FilledButton(
+                key: ValueKey('guess-$part'),
+                onPressed: () => _next(part),
+                style: FilledButton.styleFrom(backgroundColor: part == BridgeMission.blue ? plankBlue : plankGreen, foregroundColor: Colors.white, elevation: 8, padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16)),
+                child: Text(Strings.bridgeGuess[part]!, style: play(21, color: Colors.white)),
+              ),
+            ),
+        ],
+      );
+    }
     final (String id, String label, VoidCallback act) = switch (_stage) {
+      'full' when !_mission.told => ('bridge-give', Strings.bridgeGive, _cross),
       'fell' || 'repair' || 'full' => ('bridge-cross', Strings.bridgeCross, _cross),
-      'short' => ('bridge-next', Strings.bridgeToTable, _next),
       'learned' => ('bridge-next', Strings.bridgeBack, _next),
       'crossed' => ('bridge-again', Strings.bridgeAgain, _again),
       _ => throw StateError('no button'),
@@ -551,7 +736,7 @@ class _BridgeScreenState extends State<BridgeScreen> with SingleTickerProviderSt
               TextButton(key: const ValueKey('bridge-in-hebrew'), onPressed: () => setState(() => _hebrew = !_hebrew), child: const Text(Strings.bridgeInHebrew)),
             ],
           ),
-          if (_stage == 'fell' && _word == null) Text(Strings.bridgeWordHow, style: play(14, color: const Color(0xFF6B5FA0), weight: 500)),
+          if (_stage == 'clue' && _word == null) Text(Strings.bridgeWordHow, style: play(14, color: const Color(0xFF6B5FA0), weight: 500)),
         ],
       ),
     );
@@ -582,23 +767,33 @@ class _BridgeScreenState extends State<BridgeScreen> with SingleTickerProviderSt
     );
   }
 
-  List<Widget> _ways() => [
-        const SizedBox(height: 8),
-        // What was built, as it is written at school.
-        Directionality(
+  /// The planks up to here, as they are written at school.
+  Widget _sum(int many) => Directionality(
           textDirection: TextDirection.ltr,
           child: Wrap(
+            key: const ValueKey('bridge-sum'),
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              for (final (i, n) in _mission.laid.indexed) ...[
+              for (final (i, n) in _mission.laid.take(many).indexed) ...[
                 if (i > 0) Text(' + ', style: play(20, color: _ink)),
                 _Fraction(n, color: const [plankRed, plankBlue].elementAtOrNull(i) ?? const Color(0xFF8A5200)),
               ],
-              Text(' = 1', style: play(22, color: _ink)),
+              if (many > 1) ...[
+                Text(' = ', style: play(22, color: _ink)),
+                _Fraction(_mission.laid.take(many).fold(0, (a, b) => a + b), color: _violet),
+              ],
             ],
           ),
-        ),
+        );
+
+  List<Widget> _ways() => [
+        const SizedBox(height: 8),
+        _sum(_mission.laid.length),
         const SizedBox(height: 12),
+        Text(Strings.bridgeKept, style: play(17, color: _ink, weight: 500)),
+        const SizedBox(height: 6),
+        KingdomView(key: const ValueKey('bridge-kingdom'), lights: QuestBook.lights.value, height: 170),
+        const SizedBox(height: 14),
         Text(Strings.bridgeOtherWays, style: play(17, color: _ink, weight: 500)),
         for (final (i, way) in _mission.otherWays.indexed)
           Padding(
@@ -638,7 +833,7 @@ class _Fraction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: Strings.bridgeParts[part],
+        label: Strings.bridgeParts[part] ?? '${part ~/ part.gcd(BridgeMission.whole)}/${BridgeMission.whole ~/ part.gcd(BridgeMission.whole)}',
         child: CustomPaint(size: const Size(26, 46), painter: _FractionPainter(part, color)),
       );
 }
@@ -657,13 +852,14 @@ class _FractionPainter extends CustomPainter {
 }
 
 class _Plank extends CustomPainter {
-  const _Plank(this.part, this.color);
+  const _Plank(this.part, this.color, {this.label = true});
 
   final int part;
   final Color color;
+  final bool label;
 
   @override
-  void paint(Canvas canvas, Size size) => paintPlank(canvas, Offset.zero & size, part, color);
+  void paint(Canvas canvas, Size size) => paintPlank(canvas, Offset.zero & size, part, color, label: label);
 
   @override
   bool shouldRepaint(_Plank old) => false;
