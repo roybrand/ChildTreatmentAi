@@ -494,7 +494,7 @@ public static partial class MoreQuestions
                 "I will call you if he ___. >> comes | will come ~ אחרי if אין will. | come ~ אחרי he צריך s.",
                 "She will be angry if we ___ her birthday. >> forget | will forget ~ אחרי if אין will. | forgot ~ forgot הוא לתנאי דמיוני."),
             Means("הצד של if הוא התנאי. הצד של will הוא מה שיקרה רק אם התנאי יתקיים.",
-                "If we win, we will have a party. >> המסיבה תהיה רק אם ננצח. | ניצחנו, וזו המסיבה. ~ If הוא אם. זה עוד לא קרה. | ננצח אם תהיה מסיבה. ~ התנאי הוא win, אחרי If.",
+                "If we win, we will have a party. >> אם ננצח, תהיה מסיבה. | ניצחנו, וזו המסיבה. ~ If הוא אם. זה עוד לא קרה. | ננצח אם תהיה מסיבה. ~ התנאי הוא win, אחרי If.",
                 "I won't go if you don't come. >> אלך רק אם יבואו איתי. | אלך גם לבד. ~ won't go הוא לא אלך. | לא אלך אם יבואו איתי. ~ don't come הוא אם לא יבואו.",
                 "If the bus doesn't come, we'll walk. >> נלך ברגל אם לא יגיע אוטובוס. | נלך ברגל ואז יבוא אוטובוס. ~ התנאי הוא שהאוטובוס לא בא. | האוטובוס לא מגיע כי הלכנו. ~ If הוא אם, ולא כי.",
                 "You'll feel better if you rest. >> מנוחה תעזור. | מנוחה לא תעזור. ~ feel better הוא להרגיש טוב יותר. | ננוח אחרי שנרגיש טוב. ~ התנאי הוא rest."),

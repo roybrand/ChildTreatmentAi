@@ -236,7 +236,7 @@ public static partial class MoreQuestions
             Fill("because לפני הסיבה. so לפני התוצאה. but לפני הפתעה או ניגוד. or בין אפשרויות.",
                 "We ran home ___ it started to rain. >> because | so ~ הגשם הוא הסיבה, ולפני סיבה בא because. | or ~ אין כאן בחירה.",
                 "The shop was closed, ___ we went home. >> so | because ~ ההליכה הביתה היא התוצאה. | or ~ אין כאן בחירה.",
-                "I called Tom, ___ he didn't answer. >> but | because ~ זה ניגוד: התקשרנו ואין תשובה. | so ~ זה ניגוד, ולא תוצאה.",
+                "I like this shirt, ___ it is too small. >> but | because ~ זה ניגוד: החולצה יפה, והיא לא במידה. | so ~ זה ניגוד, ולא תוצאה.",
                 "You can have soup ___ salad, but not both. >> or | and ~ not both אומר לא את שניהם. | because ~ אין כאן סיבה.",
                 "She is happy ___ she got a puppy. >> because | so ~ הגור הוא הסיבה לשמחה. | but ~ אין כאן ניגוד.",
                 "My bike is old, ___ it works very well. >> but | because ~ זה מפתיע, ולכן ניגוד. | so ~ הגיל הוא לא הסיבה שהם עובדים טוב.",
@@ -411,7 +411,7 @@ public static partial class MoreQuestions
                 var (thing, verb, past) = Any(r, ("train", "leave", "left"), ("film", "start", "started"), ("lesson", "begin", "began"), ("museum", "open", "opened"), ("bus", "arrive", "arrived"),
                     ("plane", "land", "landed"), ("concert", "end", "ended"), ("bank", "close", "closed"));
                 var many = r.Next(3) == 0 && thing is "train" or "lesson" or "bus";
-                return ($"The {(many ? thing == "bus" ? "buses" : thing + "s" : thing)} ___ at {Any(r, "8:15", "nine", "half past six", "noon")} {Any(r, "tomorrow", "next Sunday", "on Friday")}.",
+                return ($"The {(many ? thing == "bus" ? "buses" : thing + "s" : thing)} ___ at {Any(r, "8:15", "nine", "half past six", "noon")} {Any(r, "tomorrow", "next Sunday", "next Friday")}.",
                     many ? verb : verb + "s", [(many ? verb + "s" : verb, many ? "יש כאן כמה, ולכן בלי s." : "מדובר בדבר אחד, ולכן צריך s."), (past, "זה עוד לא קרה, ולכן לא עבר.")]);
             }),
         ],

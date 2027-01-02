@@ -67,7 +67,7 @@ public static partial class MoreQuestions
             HearNumber(WhichNumber, "אומרים את המספרים בקול לפי הסדר, ועוצרים במספר ששומעים.", r =>
             {
                 var n = r.Next(3, 13);
-                return ($"{Any(r, "I have", "I can see", "There are")} {InWords(n)} {Any(r, "books", "birds", "children", "flowers")}.", $"{n}",
+                return ($"{Any(r, "I have", "I can see", "There are")} {InWords(n)} {Any(r, "books", "pens", "apples", "flowers")}.", $"{n}",
                     [.. new[] { n - 1, n + 1, n + 2 }.OrderBy(_ => r.Next()).Take(2).Select(w => ($"{w}", $"{w} הוא {En(InWords(w))}. כדאי להשמיע שוב."))]);
             }),
             HearMeaning(

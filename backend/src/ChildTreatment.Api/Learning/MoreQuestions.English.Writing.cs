@@ -142,7 +142,7 @@ public static partial class MoreQuestions
                 "אפשר לשחק בפארק. >> We can play in the park. >> plays >> אחרי can הפועל בצורת הבסיס.",
                 "התיק שלי כחול. >> My bag is blue. >> are I >> My הוא שלי, והוא בא לפני הדבר.",
                 "האחות שלי בת תשע. >> My sister is nine. >> has are >> באנגלית גיל אומרים עם is.",
-                "יש שלושה ספרים על השולחן. >> There are three books on the table. >> is >> יש כמה ספרים, ולכן There are.",
+                "יש שלושה ספרים על השולחן. >> There are three books on the table. // On the table there are three books. >> is >> יש כמה ספרים, ולכן There are.",
                 "לפתוח את החלון, בבקשה. >> Open the window, please. >> opens >> הוראה מתחילה בפועל עצמו.",
                 "הם לא בבית הספר. >> They are not at school. >> is >> אחרי They בא are."),
               Signs(
@@ -153,11 +153,11 @@ public static partial class MoreQuestions
                 "I can't see the cat. ~ הגרש בא במקום האות שנעלמה: cannot, can't. | I cant see the cat. ~ חסר סימן במקום האות שנעלמה. | I can't see the Cat. ~ חיה היא לא שם של אדם, ולכן באות קטנה.")),
             (5, Build(5,
                 "היא לא אוהבת מרק. >> She doesn't like soup. >> don't likes >> עם She בא doesn't, והפועל אחריו בלי s.",
-                "אבא מבשל ביום שישי. >> My father cooks on Friday. >> cook at >> מדברים על אחד, ולכן cooks. לפני יום בא on.",
+                "אבא מבשל ביום שישי. >> My father cooks on Friday. // On Friday my father cooks. >> cook at >> מדברים על אחד, ולכן cooks. לפני יום בא on.",
                 "איפה הם גרים? >> Where do they live? >> does lives >> קודם מילת השאלה, אחריה do, ואחריה מי.",
                 "יש גינה ליד הבית. >> There is a garden next to the house. >> are >> גינה אחת, ולכן There is.",
                 "אפשר לקבל תפוח? >> Can I have an apple? >> a has >> לפני צליל של a, e, i, o, u בא an.",
-                "בחורף קר כאן. >> It is cold here in winter. // It is cold in winter here. >> on >> משפט על מזג האוויר מתחיל ב-It.",
+                "בחורף קר כאן. >> It is cold here in winter. // It is cold in winter here. // In winter it is cold here. >> on >> משפט על מזג האוויר מתחיל ב-It.",
                 "החתול שלי ישן על המיטה. >> My cat sleeps on the bed. >> sleep >> מדברים על חתול אחד, ולכן sleeps.",
                 "הם רוצים מיץ תפוזים. >> They want orange juice. >> wants >> אחרי They הפועל בלי s.",
                 "הכרנו אותו בבית הספר. >> We met him at school. >> he meet >> אחרי הפועל בא him, ולא he."),
@@ -245,7 +245,7 @@ public static partial class MoreQuestions
         [
             new("הזמנה ליום הולדת.", "Hi Ben,",
             [
-                "מחר יום ההולדת שלי. >> My birthday is tomorrow. >> are me >> My הוא שלי, והוא בא לפני הדבר.",
+                "מחר יום ההולדת שלי. >> My birthday is tomorrow. // Tomorrow is my birthday. >> are me >> My הוא שלי, והוא בא לפני הדבר.",
                 "המסיבה בבית שלי. >> The party is at my house. >> are >> at my house הוא בבית שלי.",
                 "היא מתחילה בחמש. >> It starts at five o'clock. >> start on >> לפני שעה בא at.",
                 "יש לנו עוגה גדולה. >> We have a big cake. >> has >> התואר big בא לפני הדבר.",
@@ -272,7 +272,7 @@ public static partial class MoreQuestions
             ]),
             new("מספרים על יום רגיל.", "My family's morning",
             [
-                "אנחנו קמים בשבע. >> We get up at seven. >> gets on >> לפני שעה בא at.",
+                "אנחנו קמים בשבע. >> We get up at seven. // At seven we get up. >> gets on >> לפני שעה בא at.",
                 "אימא מכינה ארוחת בוקר. >> My mother makes breakfast. >> make >> מדברים על אחת, ולכן makes.",
                 "אחי הולך ברגל לבית הספר. >> My brother walks to school. >> walk >> מדברים על אחד, ולכן walks.",
                 "הוא לא נוסע באוטובוס. >> He doesn't take the bus. >> don't takes >> אחרי doesn't הפועל בלי s.",
@@ -287,7 +287,7 @@ public static partial class MoreQuestions
                 "היה לי חום. >> I had a fever. >> have >> זה היה אתמול, ולכן had.",
                 "מה למדתם במתמטיקה? >> What did you learn in maths? >> learned was >> אחרי did הפועל בצורת הבסיס.",
                 "היו שיעורי בית? >> Was there any homework? >> Were >> homework אי אפשר לספור, ולכן Was.",
-                "אחזור ביום ראשון. >> I'm coming back on Sunday. >> at come >> לפני יום בא on.",
+                "אחזור ביום ראשון. >> I'm coming back on Sunday. // On Sunday I'm coming back. >> at come >> לפני יום בא on.",
             ]),
             new("מספרים על טיול.", "Our trip",
             [
