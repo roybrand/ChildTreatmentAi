@@ -7,6 +7,8 @@ import '../api/models.dart';
 import '../home/home_hub.dart';
 import '../home/look.dart';
 import '../mission/bridge_screen.dart';
+import '../night/night_door.dart';
+import '../night/night_screen.dart';
 import '../quest/quest_door.dart';
 import '../quest/quest_screen.dart';
 import '../sky/missions_screen.dart';
@@ -278,7 +280,14 @@ class _PracticeScreenState extends State<PracticeScreen> {
       _TopicGame('sky', Strings.skyTitle, Icons.rocket_launch_outlined, const Color(0xFF2B5FC4), () => open(SkyScreen(api: widget.api, child: widget.child, world: widget.world, subject: subject, topic: subtopic.id))),
       _TopicGame('quest', Strings.questTitle, Icons.bolt_rounded, const Color(0xFF7A1FD1), () => open(QuestScreen(api: widget.api, child: widget.child, world: widget.world, subject: subject, topic: subtopic.id))),
       if (BridgeScreen.topics.contains(subtopic.id)) _TopicGame('bridge', Strings.bridgeTitle, Icons.handyman_rounded, const Color(0xFF1B6E8C), () => open(const BridgeScreen())),
+      if (NightScreen.topics.contains(subtopic.id)) _TopicGame('night', Strings.nightTitle, Icons.two_wheeler_rounded, const Color(0xFFB0206E), () => open(NightScreen(api: widget.api, childId: widget.child.id))),
     ];
+  }
+
+  /// The city at night, for the older classes.
+  Future<void> _openNight() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => NightScreen(api: widget.api, childId: widget.child.id)));
+    await _loadProgress();
   }
 
   Future<void> _openTeam() => _openShop(team: true);
@@ -841,6 +850,11 @@ class _PracticeScreenState extends State<PracticeScreen> {
           children: [
             _backToTree(),
             const SizedBox(height: 14),
+            // For the older classes the city at night comes first. The younger ones do not have its mathematics yet.
+            if (_class >= 7) ...[
+              NightDoorCard(onOpen: _openNight),
+              const SizedBox(height: 8),
+            ],
             // The adventure is the fastest way in, and it too holds every topic.
             QuestDoorCard(onOpen: _openQuest, onMap: () => _openSky(quest: true)),
             const SizedBox(height: 8),

@@ -813,6 +813,80 @@ class Strings {
   static const skyPutAway = 'להחזיר לקופסה';
   static const skyNotSaved = 'השינוי לא נשמר הפעם. ננסה שוב בשינוי הבא.';
   static const skyPieces = ['בית', 'טחנת רוח', 'מזרקה', 'קשת בענן', 'עץ עם נדנדה', 'מגדלור', 'אוהל', 'טירה', 'כדור פורח', 'גלגל ענק', 'רקטה', 'גינת פרחים', 'אגם עם ברווז', 'מצפה כוכבים', 'מדורה', 'קרוסלה', 'עץ קריסטל', 'פסל כוכב'];
+  // Code Night: the line that is written is the laser.
+  static const nightTitle = 'קוד לילה';
+  static const nightCardBody = 'אופנוע רחף, עיר ניאון, ורחפנים על הזנב. כל משוואה שכותבים היא קרן לייזר. לכיתות ז׳ עד ט׳';
+  static const nightOpen = 'להיכנס לעיר';
+  static const nightDistrict = 'רובע הקווים';
+  static const nightStory = 'המערכת השתלטה על העיר. נשאר אופנוע אחד שהיא לא שולטת בו: שלך.';
+  static const nightRules = ['🏍️ רוכבים למעלה ולמטה, ועוברים בין המחסומים', '🎯 כשרחפנים ננעלים: ⚡ פריצה. העולם כמעט עוצר, וכותבים את קו הלייזר', '💥 קו אחד דרך כולם, וכולם מתפוצצים'];
+  static const nightStill = 'בתוך פריצה שום דבר לא פוגע בך, ואין שעון.';
+  static const nightGo = 'להניע!';
+  static const nightHack = 'פריצה!';
+  static const nightCalm = 'רק הפריצות, בלי הרכיבה';
+  static const nightEcho = 'אקו';
+  static const nightSays = [
+    'השיפוע כבר נעול. צריך רק לבחור מאיזה גובה יורים.',
+    'הגובה נעול. עכשיו מטים את הקרן.',
+    'מכאן הקרן לא נראית מראש. מחשבים, ויורים.',
+    'הם יורדים! ויש שם רחפן שלנו, הירוק. לא לפגוע בו.',
+    'זה שומר הרובע. המגן שלו עשוי מקווים.',
+    'הוא השתנה. עכשיו צריך קו מקביל.',
+    'המגן האחרון!',
+  ];
+  static const nightArrive = 'רחפנים!';
+  static const nightBoss = 'שומר הרובע';
+  static const nightOpened = 'המגן נפל! לירות!';
+  static const nightShut = 'עוד מגן!';
+  static const nightHacked = ['בול!', 'כולם בקו אחד!', 'איזו קרן!'];
+  static const nightNear = 'ממש צמוד!';
+  static const nightDrive = 'טורבו! שום דבר לא עוצר אותך';
+  static const nightFire = 'אש!';
+  static const nightBack = 'חזרה לרכיבה';
+  static const nightHelp = 'איך מוצאים את הקו?';
+  static const nightSet = 'לכוון את הקרן כך';
+  static const nightSlope = 'שיפוע';
+  static const nightHeight = 'גובה';
+  static const nightSlopeIs = 'כמה עולים בכל צעד ימינה';
+  static const nightHeightIs = 'מאיפה הקרן יוצאת';
+  static const nightUp = 'להגדיל';
+  static const nightDown = 'להקטין';
+  static String nightHud(int shield, int cells) => 'מגן: $shield. טורבו: $cells מתוך 3';
+  static String hackHeight(String m) => 'השיפוע נעול על \u2066$m\u2069. מאיזה גובה הקרן יוצאת, כדי לעבור דרך שני הרחפנים?';
+  static String hackSlope(int b) => 'הקרן יוצאת מגובה $b. איזה שיפוע מעביר אותה דרך שני הרחפנים?';
+  static String hackBoth(int many) => many == 2 ? 'קו אחד דרך שני הרחפנים. מה השיפוע, ומאיזה גובה הוא יוצא?' : 'קו אחד דרך שלושת הרחפנים. מה השיפוע, ומאיזה גובה הוא יוצא?';
+  static String hackParallel(String line, String point) => 'המגן נשבר רק מקו שמקביל לקו $line, ועובר דרך $point.';
+  static const hackFriend = 'הקו עובר דרך הרחפן הירוק, והוא שלנו. צריך קו שעוקף אותו.';
+  static const hackTooHigh = 'השיפוע מתאים! הקו רק גבוה מדי. מורידים את הגובה שממנו הוא יוצא.';
+  static const hackTooLow = 'השיפוע מתאים! הקו רק נמוך מדי. מעלים את הגובה שממנו הוא יוצא.';
+  static const hackNotParallel = 'לקווים מקבילים יש אותו שיפוע. השיפוע הוא המספר שכפול x.';
+  static const hackGoesUp = 'כשהולכים ימינה הרחפנים עולים, אז השיפוע חיובי.';
+  static const hackGoesDown = 'כשהולכים ימינה הרחפנים יורדים, אז השיפוע שלילי.';
+  static const hackTooSteep = 'הגובה מתאים! הקו רק תלול מדי.';
+  static const hackTooFlat = 'הגובה מתאים! הקו צריך להיות תלול יותר.';
+  static const hackOneHit = 'פגעת באחד! עכשיו קו שעובר דרך כולם. המדרגות בציור מראות כמה עולים וכמה הולכים ימינה.';
+  static const hackStairs = 'מתחילים מהשיפוע: המדרגות בציור מראות כמה עולים וכמה הולכים ימינה בין הרחפנים.';
+  static String hackStepGiven(String m) => 'השיפוע הוא \u2066$m\u2069: על כל צעד אחד ימינה, הקו משתנה ב-\u2066$m\u2069.';
+  static String hackStepFrom(int b, String p) => 'מהאופנוע, בנקודה \u2066(0, $b)\u2069, אל $p: כמה עולים, חלקי כמה הולכים ימינה. זה השיפוע.';
+  static String hackStepRise(String a, String b) => 'מ-$a אל $b: כמה עולים? מספר שלילי אומר שיורדים.';
+  static const hackStepRun = 'וכמה הולכים ימינה?';
+  static const hackStepDivide = 'השיפוע: העלייה חלקי ההליכה ימינה.';
+  static const hackStepParallel = 'לקווים מקבילים יש אותו שיפוע, אז לוקחים אותו מהמשוואה הנתונה.';
+  static String hackBack(String p, int x, bool down, String each) =>
+      'חוזרים מ-$p אל האופנוע, ב-\u2066x = 0\u2069. אלה $x צעדים שמאלה, ובכל צעד הקו ${down ? 'יורד' : 'עולה'} ב-$each. שם הגובה.';
+  static const hackStepEnd = 'וזה הקו:';
+  static const rebootTitle = 'האופנוע כבה. תשובה אחת מניעה אותו';
+  static String rebootAsk(int x) => 'באיזה גובה הקו הזה, כאשר \u2066x = $x\u2069?';
+  static String rebootForgot(int b) => 'זה רק הכפל. נשאר להוסיף $b.';
+  static String rebootTimes(int m, int x) => 'קודם כופלים: $m כפול $x. אחר כך מוסיפים.';
+  static const rebootFull = 'הוא חי! ⚡';
+  static const rebootGo = 'ממשיכים מכאן!';
+  static const nightWon = 'רובע הקווים חופשי!';
+  static const nightPart = 'חלק חדש לאופנוע: תותח כפול';
+  static const nightPartWhy = 'נבנה מהקווים שמצאת. הוא נשאר שלך, ומהנסיעה הבאה יורים בשתי קרניים.';
+  static const nightPartOn = 'התותח הכפול כבר על האופנוע שלך';
+  static const nightAgain = 'עוד נסיעה';
+  static const nightOut = 'יציאה מהעיר';
   // The storm that flies off with a friend.
   static const stormFriends = ['שמשי', 'ניצן', 'גלי', 'כוכבי', 'טופי', 'פתיתי'];
   static String skyPieceName(int kind) => kind < skyPieces.length ? skyPieces[kind] : stormFriends[kind - skyPieces.length];

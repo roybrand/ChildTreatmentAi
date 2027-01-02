@@ -14,6 +14,7 @@ import 'screens/auth_screen.dart';
 import 'screens/consent_screen.dart';
 import 'screens/crisis_screen.dart';
 import 'screens/home_screen.dart';
+import 'night/night_book.dart';
 import 'quest/quest_book.dart';
 import 'sky/rider.dart';
 import 'strings.dart';
@@ -36,6 +37,8 @@ void main() {
   SkyStyle.restore();
   QuestBook.store = DeviceLookStore('quests');
   QuestBook.restore();
+  NightBook.store = DeviceLookStore('night');
+  NightBook.restore();
   final api = ApiClient(baseUrl: ApiClient.defaultBaseUrl, tokens: SecureTokenStore());
   runApp(ChildTreatmentApp(
     state: AppState(api),

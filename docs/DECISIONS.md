@@ -2,6 +2,14 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2027-01-02: Grades 7 to 9 get a game of their own, in which the mathematics is the weapon
+
+- The founder found Sky Riders right up to grade 5 at most. Older children need a rush, a reason to solve, a game and a question with one theme, power that grows, and levels
+- In Night Code the line that is written is the laser. It began with linear functions, since there the picture of the topic and the picture of the game are the same one
+- The rush is in the riding alone. In a hack the world almost stops, with no clock and no danger, and an answer never costs any of the shield
+- Lines that were found without a miss and without help fill a turbo. This is the one thing that help does change. It is a bonus on top: the way forward is the same for everyone, and nothing that was earned is taken away
+- One district is built, and learners aged 13 to 15 should try it before there are more. See [NIGHT_CODE.md](NIGHT_CODE.md)
+
 ## 2027-01-02: Sky Riders has a storm with dangers, hearts and a clock, and none of them touches a question
 
 - The founder found the flight boring and its mission unclear, and asked for risk, a time limit, and five strikes with a small task to come back. They agreed to two limits: the clock runs only on the flying, and a heart is lost only by a crash
