@@ -50,12 +50,25 @@ Map<String, dynamic> _round(int n, {bool picture = false, bool figure = false, b
       ],
     };
 
+const _chance = {
+  'text': 'ההסתברות לקלוע לסל בזריקה אחת היא 1/4. זורקים פעמיים. מהי ההסתברות לקלוע לפחות פעם אחת? כותבים שבר.',
+  'answers': [
+    {'text': '7/16', 'right': true},
+    {'text': '1/2', 'right': false, 'hint': 'זה 1/4 ועוד 1/4.'},
+    {'text': '1/16', 'right': false, 'hint': 'זו ההסתברות לקלוע פעמיים.'},
+  ],
+  'steps': [
+    {'text': 'מוסיפים 2.'},
+    {'text': 'מחסרים מ-1.', 'math': '1 − 9/16 = 7/16'},
+  ],
+};
+
 Finder key(String name) => find.byKey(ValueKey(name));
 
 void main() {
   final asked = <String>[];
   final recorded = <bool>[];
-  var refuse = false, rounds = 6, picture = false, figure = false, build = false, angle = false;
+  var refuse = false, rounds = 6, picture = false, figure = false, build = false, angle = false, chance = false;
 
   setUp(() {
     Scene.animate = false;
@@ -68,6 +81,7 @@ void main() {
     figure = false;
     build = false;
     angle = false;
+    chance = false;
     QuestBook.lights.value = 0;
     Look.chosen.value = LookKind.meadow;
     QuestBook.store = MemoryLookStore();
@@ -98,7 +112,7 @@ void main() {
                 ],
                 'answer': '7',
               },
-              'rounds': [for (var i = 0; i < rounds; i++) _round(10 + i, picture: picture, figure: figure, length: build, angle: angle)],
+              'rounds': [for (var i = 0; i < rounds; i++) chance ? _chance : _round(10 + i, picture: picture, figure: figure, length: build, angle: angle)],
               if (build) 'easier': [_round(3, length: true)],
             });
           }
@@ -491,6 +505,109 @@ void main() {
     // What is compared is written only in the answers, so it goes with the question.
     expect(workOf(round('איזה שבר גדול יותר?', ['2/4', '2/6']))!.among, ['2/4', '2/6']);
   });
+
+  testWidgets('a fraction is written with the keyboard, and the tank fills by it', (tester) async {
+    Scene.animate = true;
+    chance = true;
+    await open(tester, quest(client()), size: const Size(1280, 720));
+    await tester.tap(key('quest-go'));
+    await run(tester, 0.2);
+    await atFirst(tester);
+    final w = game(tester), t = w.work! as Parts;
+    expect(find.text(Strings.partsHow), findsOneWidget);
+    Future<void> type(List<LogicalKeyboardKey> keys) async {
+      for (final k in keys) {
+        await tester.sendKeyEvent(k);
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    const enter = LogicalKeyboardKey.enter, line = LogicalKeyboardKey.slash;
+    // A half is one of the answers that are known to be met. Any way to write it is.
+    await type(const [LogicalKeyboardKey.digit2]);
+    expect(key('quest-write'), findsOneWidget);
+    await type(const [line, LogicalKeyboardKey.digit4]);
+    await run(tester, 1);
+    expect(t.laid, isEmpty);
+    await type(const [enter]);
+    expect(find.text(Strings.partsHowKeys), findsOneWidget);
+    expect((key('quest-write').evaluate().isEmpty, t.label, t.sent), (true, '2/4', true));
+    // Nothing more is written while it is on its way.
+    await type(const [LogicalKeyboardKey.digit5]);
+    expect(key('quest-write'), findsNothing);
+    await run(tester, 3.6);
+    expect(tester.widget<Text>(key('quest-hint')).data, '💡 ${Strings.tankHigh} זה 1/4 ועוד 1/4.');
+    // The mistake can be taken back, and Enter leads to what is missing.
+    await type(const [LogicalKeyboardKey.numpad7, LogicalKeyboardKey.numpad9, LogicalKeyboardKey.backspace, enter, LogicalKeyboardKey.numpad0, LogicalKeyboardKey.numpad1, LogicalKeyboardKey.numpad6, enter]);
+    expect((t.label, t.fits), ('7/16', true));
+    await run(tester, 3);
+    expect(w.level.stops.first.open, isTrue);
+    expect(recorded, [false]);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('any equal fraction that is written fits, also with more parts than the blocks cut', () {
+    final tank = Parts(7, 16, Strings.tankBlocks);
+    for (final (some, of, fits) in const [(7, 16, true), (14, 32, true), (28, 64, true), (42, 96, true), (16, 7, false), (1, 1, false), (7, 15, false)]) {
+      tank.write(some, of);
+      expect((tank.full, tank.parts, tank.fits), (some, of, fits));
+    }
+  });
+
+  for (final (size, text) in const [(Size(320, 568), 1.0), (Size(360, 740), 2.0), (Size(412, 860), 1.0), (Size(740, 360), 1.3), (Size(1024, 768), 1.0)]) {
+    testWidgets('a fraction is written by touch, at a gate and at the big one, $size with text $text', (tester) async {
+      Scene.animate = true;
+      chance = true;
+      await open(tester, quest(client()), size: size, text: text);
+      await tester.tap(key('quest-go'));
+      await run(tester, 0.2);
+      final w = game(tester);
+      Future<void> press(String name) async {
+        await tester.ensureVisible(key(name));
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tap(key(name));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      Future<void> write() async {
+        // The way to write and the way to get help are both seen, whatever the size.
+        expect(key('quest-write-button').hitTestable(), findsOneWidget);
+        expect(key('quest-how').hitTestable(), findsOneWidget);
+        await tester.tap(key('quest-write-button'));
+        await run(tester, 0.6);
+        expect(key('write-send').hitTestable(), findsOneWidget);
+        // It is closed without a trace, and opened again.
+        await tester.tap(key('write-close'));
+        await run(tester, 0.3);
+        expect((key('quest-write').evaluate().isEmpty, w.work!.empty, w.work!.sent), (true, true, false));
+        await tester.tap(key('quest-write-button'));
+        await run(tester, 0.6);
+        await press('write-7');
+        await press(text == 1 ? 'write-line' : 'write-bottom');
+        await press('write-1');
+        await press('write-6');
+        expect(w.work!.empty, isTrue);
+        await tester.tap(key('write-send'));
+        await run(tester, 3);
+        expect(tester.takeException(), isNull);
+      }
+
+      await atFirst(tester);
+      await write();
+      expect(w.level.stops.first.open, isTrue);
+      for (final s in w.level.stops.take(3)) {
+        s.open = true;
+      }
+      w.hero
+        ..x = w.level.stops.last.start + 2
+        ..y = w.level.stops.last.y;
+      w.asking = null;
+      await run(tester, 2);
+      expect(w.work, isA<Parts>());
+      await write();
+      expect(w.boss.state, BossState.dizzy);
+    });
+  }
 
   testWidgets('whoever chooses answers chooses them at the bridge too', (tester) async {
     Scene.animate = true;

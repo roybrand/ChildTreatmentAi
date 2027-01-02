@@ -714,10 +714,22 @@ class Strings {
   static const cannonFits = 'בדיוק! 🎯';
   // The gate where the answer is how full a tank of power is.
   static const tankAsk = '🔋 ממלאים את הטנק בדיוק לפי התשובה';
-  static const partsAsk = '🔋 מחלקים את הטנק לחלקים שווים, וממלאים לפי התשובה';
+  static const partsAsk = '🔋 כותבים את השבר, והוא ממלא את הטנק';
   static const tankBlocks = ['אחורה', 'עוד חלק', 'עוד 5 חלקים', 'למלא חלק'];
   static const tankHow = 'קפיצה כפולה לתוך לבנה, או נגיעה בה. ⚡ שולח את הכוח';
   static String tankHowKeys(int many) => 'מקישים 1 עד $many במקלדת, או קופצים פעמיים לתוך הלבנים. כשהטנק מוכן: ⚡ או Enter';
+  static const partsHow = 'נוגעים ב-✏️ וכותבים את השבר. אפשר גם לקפוץ לתוך הלבנים: לחלק, למלא, ולשלוח ב-⚡';
+  static const partsHowKeys = 'מקלידים את השבר במקלדת. אפשר גם לקפוץ לתוך הלבנים: לחלק, למלא, ולשלוח ב-⚡';
+  static const writeFraction = '✏️ לכתוב את השבר';
+  static const writeTop = 'כמה חלקים ממלאים';
+  static const writeBottom = 'לכמה חלקים שווים מחלקים';
+  static const writeEmpty = 'עוד לא נכתב';
+  static const writeErase = 'מחיקה';
+  static const writeNowBottom = 'עכשיו המספר שלמטה ⬇';
+  static const writeNowTop = 'עכשיו המספר שלמעלה ⬆';
+  static const writeSend = 'לשלוח ⚡';
+  static const writeHelp = 'הסבר';
+  static const writeClose = 'חזרה למשחק';
   static const tankLow = 'זה פחות ממה שצריך.';
   static const tankHigh = 'זה יותר ממה שצריך.';
   static const tankFits = 'בדיוק! ⚡';

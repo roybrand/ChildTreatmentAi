@@ -106,6 +106,7 @@ With no model calls. See [PORTAL_HEROES.md](PORTAL_HEROES.md) and the two entrie
 - Checked: a player made of code finished 60 different levels. A mathematics level and an English level were played to the end in a browser with real key presses, at about 60 frames a second. 530 backend tests and the app's tests pass
 - **Not checked:** with a child, or on a real phone. No teacher has read the new questions. There is no music in the app for phones
 - **Built, steps 1 to 5 of 6:** the mission of the bridge that collapsed, from a card of its own on the games page. The plan is in [BRIDGE_MISSION.md](BRIDGE_MISSION.md). Code in `mobile/lib/mission/`, tests in `mobile/test/mission_test.dart`. **Next:** the founder plays it from beginning to end. Then the last question and the parent's card. No child, teacher or real phone has tried it
+- **A fraction is written at the tank of power**, with the keyboard or by touch, since 2027-01-02. The founder knew the answer and could not give it with the blocks. No child has tried it
 - Next, if wanted: playing online with others. What has to be settled first is in PORTAL_HEROES.md
 
 ## Built on 2027-01-01: Sky Riders, a game for every topic

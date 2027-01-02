@@ -53,12 +53,13 @@ When a question asks for an angle, the learner turns a cannon to it. A ramp was 
 
 A fraction, a decimal under 1, or a percent of something is how full a tank is.
 
-- **A fraction is made in two steps, as it is written:** the tank is cut into equal parts, and some of them are filled. Cutting again after filling shows that sixths are smaller than quarters. Any cut that gives the same level is right, so 2/4 opens the gate for 1/2
+- **A fraction can simply be written.** A digit on the keyboard, or the ✏️ button beside the question, opens a card with the two numbers of the fraction, and everything waits. Beside them a small tank is cut by the number below and filled by the one above while they are written. Sending it does the same to the big tank. Up to 99 parts can be written, since 28/64 is 7/16 too. Here the digits write, so they do not hit the blocks as they do at the other gates
+- **It can also be made with the blocks, in two steps:** the tank is cut into equal parts, and some of them are filled. Cutting again after filling shows that sixths are smaller than quarters. Any cut that gives the same level is right, so 2/4 opens the gate for 1/2
 - **A decimal** is filled by tenths, hundredths and thousandths
 - **A percent of something:** the whole is a full tank. Once it is right the percent is written beside the number: 16 = 20%
 - **Then the line of what the gate needs comes across,** and what is missing or too much is coloured. A line that would be hidden by the level itself is moved a little, as with the lock
 - **"Which fraction is larger?"** is written only in its answers, so there the two are shown with the question. Filling the smaller one is seen to be less. A question that compares whole numbers gets no bridge, for the same reason
-- Not for fractions over 1, or with more than 25 parts
+- Not for an answer over 1, or with more than 25 parts
 
 ## The shields of the giant
 

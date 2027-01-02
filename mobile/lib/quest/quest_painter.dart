@@ -605,8 +605,8 @@ class QuestPainter extends CustomPainter {
         _c.drawLine(full.topLeft, full.topRight, _line(Colors.white, 0.07));
       }
       if (b is Parts) {
-        for (var i = 1; i < b.parts; i++) {
-          _c.drawLine(Offset(-wide / 2, at(i / b.parts)), Offset(wide / 2, at(i / b.parts)), _line(Colors.white.withValues(alpha: 0.9), b.parts > 12 ? 0.035 : 0.06));
+        for (var i = 1; i < b.parts && b.parts <= 40; i++) {
+          _c.drawLine(Offset(-wide / 2, at(i / b.parts)), Offset(wide / 2, at(i / b.parts)), _line(Colors.white.withValues(alpha: 0.9), b.parts > 25 ? 0.02 : b.parts > 12 ? 0.035 : 0.06));
         }
       }
       // What is missing, or what is too much.
@@ -1241,7 +1241,8 @@ class QuestPainter extends CustomPainter {
           words = _words.of(text, size, Colors.white, wide: room, outline: true);
         }
         words.paint(_c, _v.at(x, y) - Offset(words.width / 2, words.height / 2));
-        if (keys) {
+        // Where a fraction is asked, the numbers of the keyboard write it.
+        if (keys && world.work is! Parts) {
           // Drawn as a key of the keyboard, so it is not taken for a part of the answer.
           const side = 0.56;
           final low = y - Crystal.high / 2 - 0.12;

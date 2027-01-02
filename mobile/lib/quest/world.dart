@@ -233,6 +233,14 @@ class Parts extends Work {
   @override
   List<String> get signs => words;
 
+  /// The fraction was written, and the tank is cut and filled by it at once. It may have more parts than the blocks cut,
+  /// since 28/64 is 7/16 too.
+  void write(int some, int of) {
+    laid
+      ..clear()
+      ..addAll([for (var i = 0; i < (of - 1) ~/ 5; i++) 2, for (var i = 0; i < (of - 1) % 5; i++) 1, for (var i = 0; i < some; i++) 3]);
+  }
+
   @override
   bool add(int block) {
     if (block == 3 ? full >= parts : parts + (block == 1 ? 1 : 5) > most0) {

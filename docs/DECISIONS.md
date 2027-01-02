@@ -2,6 +2,14 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2027-01-02: At the tank of power a fraction is written, and the blocks are the second way
+
+- The founder knew the answer, 7/16, and found no way to give it. With the blocks it took eleven hits, and nothing said so, while the question asked to write a fraction
+- Knowing the answer has to be enough to give it. A game may show what an answer means, but working out the controls is not part of the question
+- The tank still teaches: it is cut and filled by what is written, and a fraction that does not fit is seen to be too little or too much
+- On the keyboard the digits write at this gate. Hitting blocks with digits and writing digits cannot both be there, and writing is what anyone tries first
+- Decimals, percents, bridges and angles are still made only with the blocks
+
 ## 2027-01-02: Writing in English is put together from pieces, and not typed freely
 
 - Code can only check a sentence it knows. A free sentence has many right forms, and a child whose good sentence is turned down loses heart. With the words given there are few ways that fit, and each is listed

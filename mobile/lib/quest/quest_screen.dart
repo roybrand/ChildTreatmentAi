@@ -28,6 +28,7 @@ import 'quest_book.dart';
 import 'quest_painter.dart';
 import 'revive.dart';
 import 'world.dart';
+import 'write_card.dart';
 
 /// An adventure over one topic. The game never stops for a question: the answers hang over the road, and hitting the
 /// right one builds the bridge, frees a friend, and breaks the shield of the big one at the end.
@@ -74,6 +75,9 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
 
   /// The question is seen large, and everything waits.
   bool _zoom = false;
+
+  /// The fraction that is being written, and everything waits for it too.
+  Written? _written;
   bool _touch = defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
   bool _wantsMore = false, _explained = false;
 
@@ -189,6 +193,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     _won = null;
     _revive = null;
     _zoom = false;
+    _written = null;
     _task = null;
     _met = null;
     _told = null;
@@ -202,7 +207,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     _music = 0;
   }
 
-  bool get _running => _on && !_paused && !_zoom && !_play.explaining && !_play.teaching && _revive == null && _won == null;
+  bool get _running => _on && !_paused && !_zoom && _written == null && !_play.explaining && !_play.teaching && _revive == null && _won == null;
 
   void _tick(Duration now) {
     final dt = math.min((now - _last).inMicroseconds / 1e6, 0.05);
@@ -608,6 +613,67 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     }
   }
 
+  /// A fraction is asked here, and nothing is on its way yet.
+  bool get _writes => _running && _moves && _game.work is Parts && !_game.work!.sent;
+
+  void _write([int? digit]) {
+    if (!_writes) {
+      return;
+    }
+    _let();
+    setState(() {
+      _written = Written();
+      if (digit != null) {
+        _touch = false;
+        _written!.digit(digit);
+      }
+    });
+    _focus.requestFocus();
+  }
+
+  void _unwrite() {
+    _let();
+    setState(() => _written = null);
+    _focus.requestFocus();
+  }
+
+  /// What was written cuts the tank, fills it, and is sent.
+  void _sendWritten() {
+    final written = _written!, work = _game.work;
+    if (!written.whole) {
+      return;
+    }
+    _unwrite();
+    if (work is Parts) {
+      work.write(written.some, written.of);
+      _game.send();
+    }
+  }
+
+  /// The keys while a fraction is written. Null for one that means nothing here.
+  VoidCallback? _writeKey(KeyEvent event, bool focused) {
+    final written = _written!, k = event.logicalKey;
+    if (digitOf(event) case final d?) {
+      return () => written.digit(d);
+    }
+    if (isLine(event) || k == LogicalKeyboardKey.arrowDown) {
+      return () => written.low = true;
+    }
+    if (k == LogicalKeyboardKey.arrowUp) {
+      return () => written.low = false;
+    }
+    if (k == LogicalKeyboardKey.backspace) {
+      return written.erase;
+    }
+    if (k == LogicalKeyboardKey.escape) {
+      return _unwrite;
+    }
+    if ((k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter) && focused) {
+      return written.whole ? _sendWritten : () => written.low = written.top.isNotEmpty;
+    }
+    return null;
+  }
+
   /// The question with its drawing as large as the screen has room for.
   Widget _closer(ThemeData page, PlayRound round, Size size) => Card(
         key: const ValueKey('quest-closer'),
@@ -667,6 +733,20 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
   final _held = <PhysicalKeyboardKey>{};
 
   KeyEventResult _key(FocusNode node, KeyEvent event) {
+    if (_written != null && !_play.explaining) {
+      final does = event is KeyUpEvent ? null : _writeKey(event, node.hasPrimaryFocus);
+      if (does == null) {
+        return KeyEventResult.ignored;
+      }
+      setState(does);
+      return KeyEventResult.handled;
+    }
+    if (event is KeyDownEvent && _writes) {
+      if (digitOf(event) case final d?) {
+        _write(d);
+        return KeyEventResult.handled;
+      }
+    }
     // Enter goes on from every card, also when none of its buttons was reached with the keyboard.
     if (event is KeyDownEvent && (event.logicalKey == LogicalKeyboardKey.enter || event.logicalKey == LogicalKeyboardKey.numpadEnter) && node.hasPrimaryFocus && !_showExample && !_play.explaining && _play.set != null && !_play.loading) {
       if (_won != null) {
@@ -687,8 +767,9 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
       return KeyEventResult.handled;
     }
     if (event is KeyDownEvent && (_running || _revive != null && !_paused)) {
-      final i = _digits.indexWhere((d) => d.contains(event.logicalKey) || d.contains(event.physicalKey));
-      if (i >= 0) {
+      // Only the first five are under something.
+      final i = (digitOf(event) ?? 0) - 1;
+      if (i >= 0 && i < 5) {
         _revive == null ? _number(i) : _fill(i);
         return KeyEventResult.handled;
       }
@@ -714,15 +795,6 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     _readKeys(_held);
     return KeyEventResult.handled;
   }
-
-  /// The keys of the answers, from the row over the letters and from the side of the keyboard.
-  static final _digits = <Set<KeyboardKey>>[
-    {LogicalKeyboardKey.digit1, LogicalKeyboardKey.numpad1, PhysicalKeyboardKey.digit1},
-    {LogicalKeyboardKey.digit2, LogicalKeyboardKey.numpad2, PhysicalKeyboardKey.digit2},
-    {LogicalKeyboardKey.digit3, LogicalKeyboardKey.numpad3, PhysicalKeyboardKey.digit3},
-    {LogicalKeyboardKey.digit4, LogicalKeyboardKey.numpad4, PhysicalKeyboardKey.digit4},
-    {LogicalKeyboardKey.digit5, LogicalKeyboardKey.numpad5, PhysicalKeyboardKey.digit5},
-  ];
 
   /// The number under an answer sends a star to it, from wherever the hero stands.
   void _number(int i) {
@@ -781,7 +853,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
     final set = _play.set;
     final ready = set != null && !_play.loading;
     final example = ready && _play.teaching && _showExample;
-    final overlay = !_on || _paused || _won != null || _revive != null || _zoom || _play.explaining;
+    final overlay = !_on || _paused || _won != null || _revive != null || _zoom || _written != null || _play.explaining;
     return Theme(
       data: studioDark(context, seed: const Color(0xFF6C7BFF)),
       child: Scaffold(
@@ -912,6 +984,26 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
                     )
                   else if (_play.round case final round? when _zoom && round.picture != null)
                     _card(page, _closer(page, round, size))
+                  else if ((_written, _play.round) case (final written?, final round?))
+                    _card(
+                      page,
+                      WriteCard(
+                        round: round,
+                        among: _game.work?.among ?? const [],
+                        written: written,
+                        hint: _play.hint,
+                        onChange: () {
+                          _focus.requestFocus();
+                          setState(() {});
+                        },
+                        onSend: _sendWritten,
+                        onClose: _unwrite,
+                        onExplain: () {
+                          _unwrite();
+                          _play.explain(true);
+                        },
+                      ),
+                    )
                   else if (_revive case final revive?)
                     _card(
                       page,
@@ -1081,6 +1173,7 @@ class _QuestScreenState extends State<QuestScreen> with SingleTickerProviderStat
       keys: !_touch,
       onChoose: _choose0,
       onLarge: () => _large(true),
+      onWrite: _write,
       small: !wide || size.height < 480,
     );
     return [
@@ -1324,9 +1417,9 @@ final _why = play(14, color: const Color(0xFF8FE3FF));
 
 /// What is asked now, and what was just found. The world around it goes on.
 class _Panel extends StatelessWidget {
-  const _Panel({super.key, required this.play, required this.told, required this.solved, required this.kind, this.task, required this.game, required this.hud, required this.still, required this.keys, required this.onChoose, required this.onLarge, required this.small});
+  const _Panel({super.key, required this.play, required this.told, required this.solved, required this.kind, this.task, required this.game, required this.hud, required this.still, required this.keys, required this.onChoose, required this.onLarge, required this.onWrite, required this.small});
 
-  final VoidCallback onLarge;
+  final VoidCallback onLarge, onWrite;
   final PlayLearning play;
   final MathLine? told;
   final PlayRound? solved;
@@ -1346,7 +1439,7 @@ class _Panel extends StatelessWidget {
         WorkKind.sling => Strings.slingAsk,
       };
 
-  static String _make(Work work, bool keys) => switch ((work.kind, keys)) {
+  static String _make(Work work, bool keys) => work is Parts ? (keys ? Strings.partsHowKeys : Strings.partsHow) : switch ((work.kind, keys)) {
         (WorkKind.tank, true) => Strings.tankHowKeys(work.blocks),
         (WorkKind.tank, false) => Strings.tankHow,
         (WorkKind.bridge, true) => Strings.bridgeHowKeys(work.blocks),
@@ -1492,15 +1585,23 @@ class _Panel extends StatelessWidget {
           ],
           ))),
           if (round != null)
+            MediaQuery.withClampedTextScaling(maxScaleFactor: small ? 1.15 : 1.5, child:
               Wrap(
                 alignment: WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 6,
                 children: [
+                  if (!still && game.work is Parts && task == null)
+                    FilledButton(
+                      key: const ValueKey('quest-write-button'),
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8FF6FF), foregroundColor: const Color(0xFF2A1E5C), visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 14)),
+                      onPressed: onWrite,
+                      child: const Text(Strings.writeFraction),
+                    ),
                   // On a small screen the drawing may be below what is seen, so the way to it is here too.
                   if (small && round.picture != null)
                     IconButton(key: const ValueKey('quest-zoom-button'), tooltip: Strings.questZoom, visualDensity: VisualDensity.compact, onPressed: onLarge, icon: const Icon(Icons.zoom_in_rounded, color: white))
-                  else if (!still)
+                  else if (!still && game.work is! Parts)
                     ListenableBuilder(
                       listenable: hud,
                       builder: (context, _) => Opacity(
@@ -1520,10 +1621,11 @@ class _Panel extends StatelessWidget {
                     style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFC53D), foregroundColor: const Color(0xFF2A1E5C), visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 14)),
                     onPressed: () => play.explain(true),
                     icon: const Icon(Icons.lightbulb_outline),
-                    label: Text(play.subject == 'english' ? Strings.playHelp : Strings.shopHow),
+                    // Where there is little room both buttons stand in one row, so the question is seen.
+                    label: Text(play.subject == 'english' ? Strings.playHelp : game.work is Parts && MediaQuery.sizeOf(context).width < 400 ? Strings.writeHelp : Strings.shopHow),
                   ),
                 ],
-              ),
+              )),
         ],
       ),
     );

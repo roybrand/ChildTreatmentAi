@@ -207,6 +207,44 @@ void main() {
   }
 
   for (final (name, topic, size) in const [
+    ('wide', 'g8-probability', Size(1280, 720)),
+    ('phone', 'g8-probability', Size(412, 860)),
+    ('small', 'g4-fraction-compare', Size(320, 568)),
+    ('low', 'g8-probability', Size(860, 412)),
+  ]) {
+    testWidgets('writing a fraction, $name', skip: skip, (tester) async {
+      Scene.animate = true;
+      addTearDown(() => Scene.animate = false);
+      await pump(tester, (api) => QuestScreen(api: api, child: child, world: null, topic: topic, seed: 21), size);
+      await tester.tap(find.byKey(const ValueKey('quest-go')));
+      await tester.pump();
+      final w = (tester.state(find.byType(QuestScreen)) as dynamic).game as World;
+      w.hero
+        ..x = w.level.stops.first.start + 5
+        ..y = w.level.stops.first.y;
+      Future<void> wait(double seconds) async {
+        for (var i = 0; i < seconds * 60; i++) {
+          await tester.pump(const Duration(microseconds: 16667));
+        }
+      }
+
+      await wait(2);
+      await shot('${name}_w1');
+      await tester.tap(find.byKey(const ValueKey('quest-write-button')));
+      await wait(1);
+      await shot('${name}_w2');
+      for (final name in const ['7', 'bottom', '1', '6']) {
+        await tester.tap(find.byKey(ValueKey('write-$name')));
+        await wait(0.3);
+      }
+      await shot('${name}_w3');
+      await tester.tap(find.byKey(const ValueKey('write-send')));
+      await wait(1.9);
+      await shot('${name}_w4');
+    });
+  }
+
+  for (final (name, topic, size) in const [
     ('wide', 'g7-areas-quadrilaterals', Size(1280, 720)),
     ('phone', 'g7-equations-word', Size(412, 860)),
     ('low', 'g3-add-subtract', Size(860, 412)),
