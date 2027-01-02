@@ -5,6 +5,7 @@ import '../api/models.dart';
 import '../learning/glossary.dart';
 import '../strings.dart';
 import '../widgets/errors.dart';
+import '../widgets/passage.dart';
 import '../widgets/read_aloud_button.dart';
 import '../widgets/reading_text.dart';
 import '../widgets/sfx.dart';
@@ -25,7 +26,7 @@ enum HelpEnd {
 }
 
 /// There is help for the questions of mathematics. The id of each begins with its class.
-bool hasHelp(String questionId) => RegExp(r'^g\d').hasMatch(questionId);
+bool hasHelp(String questionId) => RegExp(r'^(g|en)\d').hasMatch(questionId);
 
 /// Opens other kinds of help for a question whose solution did not make it clear. Null when it was just closed.
 ///
@@ -123,6 +124,8 @@ class _HelpWindowState extends State<_HelpWindow> {
     });
   }
 
+  bool get _english => widget.questionId.startsWith('en');
+
   List<SpokenLine> _lines() {
     final help = _help!;
     if (_rest) {
@@ -133,9 +136,9 @@ class _HelpWindowState extends State<_HelpWindow> {
           for (final word in _words) ...[SpokenLine(word.term, 'he-IL'), SpokenLine(word.meaning, 'he-IL')],
         ],
       _Way.move => [SpokenLine(help.move!.task, 'he-IL')],
-      _Way.more => [for (final line in help.more) ...spokenLine(line.text, line.math, english: false)],
+      _Way.more => [for (final line in help.more) ...spokenLine(line.text, line.math, english: _english)],
       _Way.small => spokenLine(help.small!.text, help.small!.math, english: false),
-      _Way.similar => spokenLine(help.similar.ask.text, help.similar.ask.math, english: false),
+      _Way.similar => spokenLine(help.similar.ask.text, help.similar.ask.math, english: _english),
     };
   }
 
@@ -329,12 +332,15 @@ class _Asked extends StatelessWidget {
         children: [
           ReadingText(ask.text, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
           if (ask.math case final math?)
-            Text(math, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: theme.textTheme.titleLarge?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.w800)),
+            isPassage(math) ? Passage(math) : Text(math, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: theme.textTheme.titleLarge?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.w800)),
         ],
       ),
     );
   }
 }
+
+/// Three words in a row: English, and not a sum.
+final _sentence = RegExp(r'[A-Za-z]{2,}[^A-Za-z]+[A-Za-z]+[^A-Za-z]+[A-Za-z]{2,}');
 
 class _Math extends StatelessWidget {
   const _Math(this.math, {super.key});
@@ -348,8 +354,8 @@ class _Math extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 6),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(color: theme.colorScheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(12)),
-      // A long line gets smaller, and is not broken in the middle of a sum.
-      child: FittedBox(
+      // A long line gets smaller, and is not broken in the middle of a sum. A text and a sentence are read in lines.
+      child: isPassage(math) ? Passage(math) : _sentence.hasMatch(math) ? Text(math, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)) : FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(math, textDirection: TextDirection.ltr, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
       ),

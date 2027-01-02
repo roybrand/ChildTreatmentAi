@@ -228,7 +228,7 @@ class Strings {
   // Subjects with no content yet. They are shown so the tree is whole, and marked as coming.
   static const subjectsComing = [('🔬', 'מדעים')];
   static const practiceSoon = 'בקרוב';
-  static const practiceDomains = {'algebra': 'אלגברה', 'number': 'מספרים', 'geometry': 'גאומטריה', 'grammar': 'דקדוק'};
+  static const practiceDomains = {'algebra': 'אלגברה', 'number': 'מספרים', 'geometry': 'גאומטריה', 'grammar': 'דקדוק', 'vocabulary': 'אוצר מילים', 'reading': 'קריאה'};
   static const practiceAnswerHint = 'התשובה';
   static const practiceCheck = 'בדיקה';
   static const practiceSame = 'זו התשובה.';

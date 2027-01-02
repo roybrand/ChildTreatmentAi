@@ -96,13 +96,15 @@ public sealed class Curriculum
         int?[] kinds = mixed && subtopic.Generator != MoreQuestions.Only
             ? [null, .. Enumerable.Range(0, MoreQuestions.Count(subtopicId)).OrderBy(_ => random.Next()).Select(k => (int?)k)]
             : [null];
+        // A text is read once, and its questions come one after another. Which text comes first changes.
+        var first = MoreQuestions.IsReading(subtopicId) ? random.Next(MoreQuestions.Count(subtopicId) / MoreQuestions.QuestionsPerText) * MoreQuestions.QuestionsPerText : 0;
         // A few extra tries, so the same question is not handed out twice in one set.
         for (var attempt = 0; questions.Count < count && attempt < count * 5; attempt++)
         {
             var seed = random.Next();
             // A sub-topic with kinds of its own takes them in turn, from a seed that gives the one that is due.
             if (subtopic.Generator == MoreQuestions.Only)
-                seed = MoreQuestions.SeedFor(subtopicId, seed, attempt);
+                seed = MoreQuestions.SeedFor(subtopicId, seed, first + attempt);
             var (handed, question) = Make(subtopicId, seed, story, easy, kind: kinds[attempt % kinds.Length])!.Value;
             if (seen.Add(SameAs(question)))
                 questions.Add(handed);
@@ -168,14 +170,14 @@ public sealed class Curriculum
     }
 
     /// <summary>Help for a learner who read the solution of a question and still does not see it.</summary>
-    /// <returns>Null when the question id is not one this curriculum handed out, or the question is in English.</returns>
+    /// <returns>Null when the question id is not one this curriculum handed out.</returns>
     public Help? Help(string questionId, Random random)
     {
         if (Rebuild(questionId) is not var (generator, question))
             return null;
         var id = questionId.Split(':')[0];
         var kind = Kind(questionId);
-        if (kind is not null || generator == MoreQuestions.Only)
+        if (kind is not null || generator == MoreQuestions.Only || MoreQuestions.IsEnglish(id))
         {
             // These kinds have no picture to move. What helps is the same kind with gentle numbers: once solved step by
             // step, and once for the learner to try.
@@ -190,7 +192,9 @@ public sealed class Curriculum
                 }
             }
             var example = Another().Made;
-            return new Help(question.Ask, question.Try, [example.Ask, .. example.Steps], question.Small, Another().Handed);
+            // The text is already in sight, so only the other question about it is added.
+            var asked = MoreQuestions.IsReading(id) ? new Line("שאלה אחרת על אותו טקסט:", example.Ask.Math!.Split("\n\n")[^1]) : example.Ask;
+            return new Help(question.Ask, question.Try, [asked, .. example.Steps], question.Small, Another().Handed);
         }
         if (!HelpBank.Generators.Contains(generator))
             return null;

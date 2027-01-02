@@ -8,13 +8,13 @@ public class MoreQuestionsTests
     private static readonly Curriculum Curriculum =
         new(Path.Combine(Path.GetDirectoryName(TestSupport.PromptsRoot)!, "curriculum"));
 
-    private static IEnumerable<Subtopic> Subtopics => Curriculum.File.Grades.SelectMany(g => g.Topics).SelectMany(t => t.Subtopics);
+    private static IEnumerable<Subtopic> Subtopics => Curriculum.Files.SelectMany(f => f.Grades).SelectMany(g => g.Topics).SelectMany(t => t.Subtopics);
 
     public static IEnumerable<object[]> Kinds() =>
         MoreQuestions.Subtopics.SelectMany(s => Enumerable.Range(0, MoreQuestions.Count(s)).Select(k => new object[] { s, k }));
 
     [Fact]
-    public void Every_subtopic_in_mathematics_has_several_kinds_of_question_and_every_kind_has_a_place()
+    public void Every_subtopic_has_several_kinds_of_question_and_every_kind_has_a_place()
     {
         Assert.Empty(MoreQuestions.Subtopics.Except(Subtopics.Select(s => s.Id)));
         Assert.All(Subtopics, s => Assert.True(MoreQuestions.Count(s.Id) + (s.Generator == MoreQuestions.Only ? 0 : 1) >= 2, s.Id));
@@ -102,5 +102,48 @@ public class MoreQuestionsTests
     {
         Assert.Null(Curriculum.Check(id, "1"));
         Assert.Null(Curriculum.Help(id, new Random(1)));
+    }
+
+    [Fact]
+    public void Each_word_stands_in_its_own_sentence_and_once_in_its_group()
+    {
+        foreach (var (group, words) in MoreQuestions.WordGroups)
+        {
+            Assert.InRange(words.Length, 8, 12);
+            Assert.Equal(words.Length, words.Select(w => w.En).Distinct().Count());
+            Assert.Equal(words.Length, words.Select(w => w.He).Distinct().Count());
+            Assert.All(words, w => Assert.Equal(2, w.Sentence.Split("___").Length));
+            // The sentence does not give its word away.
+            Assert.All(words, w => Assert.DoesNotMatch($@"(?i)\b{w.En}\b", w.Sentence));
+            Assert.NotNull(Curriculum.Find(group));
+        }
+    }
+
+    [Fact]
+    public void A_text_holds_what_its_answers_quote_and_its_questions_come_together()
+    {
+        foreach (var (id, texts) in MoreQuestions.Texts)
+        {
+            foreach (var text in texts)
+            {
+                Assert.Equal(MoreQuestions.QuestionsPerText, text.Questions.Length);
+                foreach (var question in text.Questions)
+                {
+                    var parts = question.Split(" >> ");
+                    Assert.True(parts.Length == 4, question);
+                    Assert.True(text.Text.Contains(parts[2]), question);
+                }
+            }
+            for (var seed = 0; seed < 10; seed++)
+            {
+                var set = Curriculum.Questions(id, 5, new Random(seed), mixed: true)!;
+                Assert.Single(set.Select(q => q.Math!.Split("\n\n")[0]).Distinct());
+                Assert.Equal(5, set.Select(q => q.Math).Distinct().Count());
+                // Help is another question on the same text.
+                var help = Curriculum.Help(set[0].Id, new Random(seed))!;
+                Assert.Equal(set[0].Math!.Split("\n\n")[0], help.Similar.Math!.Split("\n\n")[0]);
+                Assert.NotEqual(set[0].Math, help.Similar.Math);
+            }
+        }
     }
 }

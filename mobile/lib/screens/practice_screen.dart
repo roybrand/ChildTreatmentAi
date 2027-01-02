@@ -35,6 +35,7 @@ import '../games/tools_sheet.dart';
 import '../widgets/trail.dart';
 import '../widgets/visuals.dart';
 import '../widgets/my_place.dart';
+import '../widgets/passage.dart';
 import 'arena_screen.dart';
 import 'episode_screen.dart';
 import 'gap_probe_screen.dart';
@@ -260,7 +261,9 @@ class _PracticeScreenState extends State<PracticeScreen> {
   /// A flight straight over one sub-topic, from its row.
   /// The games that can be opened right on this sub-topic. The others choose their topic themselves.
   List<_TopicGame> _gamesOn(Subtopic subtopic) {
-    if (!subtopic.hasQuestions) {
+    // A text is read in practice only.
+    final (s, g, t) = _places[subtopic.id]!;
+    if (!subtopic.hasQuestions || _subjects![s].grades[g].topics[t].domain == 'reading') {
       return const [];
     }
     final subject = _subjects![_places[subtopic.id]!.$1].subject == 'english' ? 'english' : 'math';
@@ -1821,7 +1824,34 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                   StepsChecklist(key: ValueKey('steps-${question.id}'), steps: question.method),
                   const SizedBox(height: 14),
                 ],
-                if (question.choices.isNotEmpty)
+                if (question.choices.any((c) => c.length > 20))
+                  // Whole sentences to choose from: one under another, each on as many lines as it needs.
+                  for (final (i, choice) in question.choices.indexed)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: OutlinedButton(
+                        key: ValueKey('sentence-$i'),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                          backgroundColor: _answer.text == '$i' ? scheme.secondaryContainer : scheme.surface,
+                          disabledForegroundColor: scheme.onSurface,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        ),
+                        onPressed: solved || _busy
+                            ? null
+                            : () {
+                                _answer.text = '$i';
+                                _submit();
+                              },
+                        child: Text(
+                          choice,
+                          textDirection: RegExp('[א-ת]').hasMatch(choice) ? TextDirection.rtl : TextDirection.ltr,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleMedium?.copyWith(height: 1.35),
+                        ),
+                      ),
+                    )
+                else if (question.choices.isNotEmpty)
                   // A question with words to choose from: tapping one is the answer.
                   Wrap(
                     spacing: 10,
@@ -2031,7 +2061,7 @@ class _Board extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
-      child: Text(math, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: style),
+      child: isPassage(math) ? Passage(math) : Text(math, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: style),
     );
   }
 }

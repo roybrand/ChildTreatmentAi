@@ -4,8 +4,8 @@ import '../api/models.dart';
 import '../strings.dart';
 
 /// The order the areas of a subject are shown in. An area a subject does not have is skipped.
-const curriculumDomains = ['number', 'algebra', 'geometry', 'grammar'];
-const domainSymbols = {'algebra': '🔤', 'number': '🔢', 'geometry': '📐', 'grammar': '✏️'};
+const curriculumDomains = ['number', 'algebra', 'geometry', 'vocabulary', 'grammar', 'reading'];
+const domainSymbols = {'algebra': '🔤', 'number': '🔢', 'geometry': '📐', 'grammar': '✏️', 'vocabulary': '💬', 'reading': '📖'};
 
 /// The id of a topic on the home page: its subject, class, and place in the class, by their place in the lists.
 String topicId(int subject, int grade, int topic) => '$subject/$grade/$topic';

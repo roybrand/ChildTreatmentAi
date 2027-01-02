@@ -3794,14 +3794,16 @@ void main() {
     expect(key('play-explain'), findsOneWidget);
   });
 
-  testWidgets('in English, and where there is no help to give, there is no button for it', (tester) async {
+  testWidgets('in an English game, and where there is no help to give, there is no button for it', (tester) async {
     addTearDown(() => plays = null);
     plays = {'math': timesSet(), 'english': timesSet()};
     await openArena(tester);
     expect(key('play-explain'), findsOneWidget);
     expect(key('explain-stuck'), findsNothing);
     expect(hasHelp('g9-quadratic-equations:12:e'), isTrue);
-    expect(hasHelp('en5-be:3'), isFalse);
+    // In practice an English question has an example and a similar question. The words of the learner's world have none.
+    expect(hasHelp('en5-be-forms:3'), isTrue);
+    expect(hasHelp('en-words-1:3'), isFalse);
   });
 
   testWidgets('the help fits a small phone with large letters, and stands still on a calm screen', (tester) async {

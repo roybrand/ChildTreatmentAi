@@ -2,6 +2,15 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
+## 2027-01-02: English is grammar, words and reading, from grade 4, written by hand
+
+- The founder asked for every topic of the subject, as in mathematics. The topics come from the Ministry's English Curriculum 2020 and its word lists. The sentences and the texts are ours
+- They are written by hand in code and not by a model: each answer has to be the only one that fits, and each wrong one needs its own hint. It also costs nothing to run
+- A text is read in practice, and not in the games: it needs quiet, and there is no room for it beside a game that moves
+- The questions on a text come one after another, so a learner who finds reading hard reads it once
+- A wrong sentence is shown only to be judged or compared, and the right one always follows it
+- Listening and writing are left for later. Listening depends on the voice of the device
+
 ## 2027-01-02: Several kinds of question for each topic, and our own questions
 
 A topic was one question with changing numbers, so a learner could answer it without understanding. Each sub-topic in mathematics now has at least two kinds, and most have three or four.

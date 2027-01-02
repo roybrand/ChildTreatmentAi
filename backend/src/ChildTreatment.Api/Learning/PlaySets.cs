@@ -95,7 +95,7 @@ public static class PlaySets
         (Sky, English) => FromClass(curriculum, game, subject, grade, random, easier, not ?? before)
                           ?? Words(guide, random.Next(1, System.Math.Clamp(openCircle, 1, WorldGuide.Circles) + 1), random),
         (Arena or Studio or Lab, Math) => FromClass(curriculum, game, subject, grade, random, easier, not ?? before, Under(curriculum, game, before), before is not null),
-        // Grammar is taught from grade 5. Words are for every class.
+        // Grammar and the words of the class are taught from grade 4. The words of the learner's world are for every class.
         (Arena, English) => (random.Next(2) == 0 ? FromClass(curriculum, game, subject, grade, random, easier, not) : null)
                             ?? Words(guide, random.Next(1, System.Math.Clamp(openCircle, 1, WorldGuide.Circles) + 1), random),
         (Studio, English) => Orders(grade, random),
@@ -189,6 +189,9 @@ public static class PlaySets
         var rounds = new List<PlayRound>();
         for (var attempt = 0; rounds.Count < count && attempt < 60 * count; attempt++)
         {
+            // A text needs quiet and room. It is read in practice, and not in the middle of a game.
+            if (MoreQuestions.IsReading(id))
+                break;
             if (game == Lab)
             {
                 // One ingredient after another, and not the same one twice.
@@ -211,7 +214,7 @@ public static class PlaySets
             if (round is not null && game != Sky)
                 round = round with { Picture = Figures.For(generator, made) };
             if (round is not null && seen.Add(Curriculum.SameAs(made)))
-                rounds.Add(HelpBank.Generators.Contains(generator) || generator == MoreQuestions.Only ? round with { HelpId = handed.Id } : round);
+                rounds.Add(HelpBank.Generators.Contains(generator) || generator == MoreQuestions.Only && !MoreQuestions.IsEnglish(id) ? round with { HelpId = handed.Id } : round);
         }
         return rounds;
     }

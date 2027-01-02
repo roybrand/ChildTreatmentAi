@@ -73,7 +73,8 @@ public class PlaySetsTests
             for (var seed = 0; seed < 8; seed++)
             {
                 var set = PlaySets.Make(Curriculum, WorldGuide.Default, PlaySets.Sky, PlaySets.Math, 3, new Random(seed), topic: topic.Id);
-                Assert.Equal(topic.Generator is not null, set is not null);
+                // A text is read in practice only.
+                Assert.Equal(topic.Generator is not null && !MoreQuestions.IsReading(topic.Id), set is not null);
                 if (set is null)
                     continue;
                 Assert.Equal(topic.Id, set.SubtopicId);
@@ -91,6 +92,12 @@ public class PlaySetsTests
                         Assert.Null(round.Words);
                         continue;
                     }
+                    // A question without a gap has no sentence to build.
+                    if (round.Words is null)
+                    {
+                        Assert.DoesNotContain("___", round.Math ?? "");
+                        continue;
+                    }
                     // The pieces are the sentence, and the sentence holds the right answer.
                     Assert.Equal(round.Steps[^1].Math, string.Join(' ', round.Words!));
                     Assert.InRange(round.Words!.Count, 3, 7);
@@ -99,7 +106,7 @@ public class PlaySetsTests
                 played++;
             }
         }
-        Assert.True(played >= 8 * 120, $"{played}");
+        Assert.True(played >= 8 * 190, $"{played}");
     }
 
     [Fact]

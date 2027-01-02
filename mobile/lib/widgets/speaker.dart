@@ -26,13 +26,15 @@ class SpokenLine {
 }
 
 final _hebrew = RegExp('[א-ת]');
+final _letterMissing = RegExp(r'(^|[A-Za-z ])_([A-Za-z ]|$)');
 final _speakable = RegExp('[A-Za-z0-9א-ת]');
 
 /// A sentence and its line of mathematics, said in the right language. An English sentence is said in English.
 List<SpokenLine> spokenLine(String text, String? math, {required bool english}) => [
       if (text.trim().isNotEmpty) SpokenLine(text, 'he-IL'),
       // A line that is only a picture, such as an emoji, has nothing to say.
-      if (math != null && _speakable.hasMatch(math))
+      // A word with a missing letter can not be said without giving the letter away.
+      if (math != null && _speakable.hasMatch(math) && !(english && _letterMissing.hasMatch(math)))
         english && !_hebrew.hasMatch(math)
             ? SpokenLine(math.replaceAll('___', 'blank'), 'en-US')
             : SpokenLine(spokenMath(math), 'he-IL'),

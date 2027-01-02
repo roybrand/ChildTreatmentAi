@@ -204,12 +204,15 @@ public class HelpTests
     }
 
     [Fact]
-    public void A_question_nobody_handed_out_and_one_in_English_have_no_help()
+    public void A_question_nobody_handed_out_has_no_help_and_one_in_English_has_an_example_and_a_similar_one()
     {
         Assert.Null(Curriculum.Help("nothing:1", new Random(1)));
         Assert.Null(Curriculum.Help("g3-times", new Random(1)));
         var english = Curriculum.Files.First(f => f.Subject != "mathematics").Grades.SelectMany(g => g.Topics).SelectMany(t => t.Subtopics).First(s => s.Generator is not null);
-        Assert.Null(Curriculum.Help($"{english.Id}:1", new Random(1)));
+        var help = Curriculum.Help($"{english.Id}:1", new Random(1))!;
+        Assert.Null(help.Try);
+        Assert.True(help.More!.Count >= 3);
+        Assert.NotEqual(help.Ask.Math, help.Similar.Math);
     }
 
     [Fact]

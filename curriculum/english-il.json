@@ -1,14 +1,47 @@
 {
-  "_about": "English as a foreign language in Israel, grades 5 to 9, as a skill map. The grammatical structures are taken from the tables of structures in the Ministry of Education's English Curriculum 2020, for elementary school (grades 4 to 6) and for junior high school (grades 7 to 9). The junior high document names which structures are new in each of grades 7, 8, and 9, and we follow it. The elementary document gives the structures for grades 4 to 6 as stages across the three years, so which of them sit under grade 5 and which under grade 6 here is our own split. Only grammar is covered: vocabulary, reading, listening, speaking, and writing are in the curriculum and not in this file. Hours are 0 because the curriculum gives none per structure. Sub-topic titles are ours.",
+  "_about": "English as a foreign language in Israel, grades 4 to 9, as a skill map: grammar, vocabulary and reading. The grammatical structures are taken from the tables of structures in the Ministry of Education's English Curriculum 2020, for elementary school (grades 4 to 6) and for junior high school (grades 7 to 9). The junior high document names which structures are new in each of grades 7, 8, and 9, and we follow it. The elementary document gives the structures as stages across three years, so which of them sit under which grade here is our own split. Most of the words are in the Ministry's word lists (Pre-Band I, Band I, Band II), grouped by subject by us: each group is a small selection, and not the whole list. The sentences and the texts are our own. Listening, speaking, and writing are in the curriculum and not in this file. Hours are 0 because the curriculum gives none per structure. Sub-topic titles are ours.",
   "subject": "english",
   "country": "IL",
   "source": {
     "title": "English Curriculum 2020, for Elementary School and for Junior High School",
     "publisher": "State of Israel, Ministry of Education, Pedagogical Secretariat, Inspectorate for English Language Education",
     "url": "https://meyda.education.gov.il/files/Mazkirut_Pedagogit/English/CurriculumIntermediate2.pdf",
-    "read_on": "2026-10-05"
+    "read_on": "2027-01-02"
   },
   "grades": [
+    {
+      "grade": 4, "name": "כיתה ד", "hours": 0,
+      "topics": [
+        {
+          "id": "en4-first-steps", "domain": "grammar", "round": 1, "hours": 0,
+          "title": "משפטים ראשונים", "title_en": "First sentences",
+          "subtopics": [
+            { "id": "en4-letters", "title": "האותיות, גדולות וקטנות", "title_en": "Letters, upper and lower case", "generator": "more" },
+            { "id": "en4-polite", "title": "ברכות ומשפטים של כל יום", "title_en": "Greetings and everyday phrases", "generator": "more" },
+            { "id": "en4-this-these", "title": "this, that, these, those", "title_en": "This, that, these, those", "generator": "more" },
+            { "id": "en4-commands", "title": "הוראות, Don't ו-Let's", "title_en": "Imperatives and 'Let's'", "generator": "more" },
+            { "id": "en4-plurals", "title": "אחד והרבה", "title_en": "Plural nouns", "generator": "more" }
+          ]
+        },
+        {
+          "id": "en4-vocabulary", "domain": "vocabulary", "round": 1, "hours": 0,
+          "title": "אוצר מילים", "title_en": "Vocabulary",
+          "subtopics": [
+            { "id": "en4-words-family", "title": "משפחה ואנשים", "title_en": "Family and people", "generator": "more" },
+            { "id": "en4-words-animals", "title": "חיות", "title_en": "Animals", "generator": "more" },
+            { "id": "en4-words-colors", "title": "צבעים ומספרים", "title_en": "Colours and numbers", "generator": "more" },
+            { "id": "en4-words-school", "title": "בכיתה", "title_en": "In class", "generator": "more" }
+          ]
+        },
+        {
+          "id": "en4-reading", "domain": "reading", "round": 1, "hours": 0,
+          "title": "קריאה", "title_en": "Reading",
+          "subtopics": [
+            { "id": "en4-read-short", "title": "טקסטים קצרים", "title_en": "Short texts", "generator": "more" }
+          ]
+        }
+      ]
+    },
     {
       "grade": 5, "name": "כיתה ה", "hours": 0,
       "topics": [
@@ -33,6 +66,36 @@
           "subtopics": [
             { "id": "en5-present-simple-s", "title": "מתי מוסיפים s לפועל", "title_en": "When the verb takes an s", "generator": "en-present-simple" },
             { "id": "en5-can", "title": "can ואחריו פועל", "title_en": "can + verb", "generator": "en-can" }
+          ]
+        },
+        {
+          "id": "en5-sentences", "domain": "grammar", "round": 1, "hours": 0,
+          "title": "לבנות משפטים ושאלות", "title_en": "Building sentences and questions",
+          "subtopics": [
+            { "id": "en5-pronouns", "title": "I או me, he או him", "title_en": "Subject and object pronouns", "generator": "more" },
+            { "id": "en5-dont-doesnt", "title": "don't, doesn't", "title_en": "Present simple: negative", "generator": "more" },
+            { "id": "en5-do-does", "title": "שאלות עם Do, Does", "title_en": "Present simple: questions", "generator": "more" },
+            { "id": "en5-question-words", "title": "What, Who, Where, When, Why, How", "title_en": "Question words", "generator": "more" },
+            { "id": "en5-prepositions", "title": "in, on, under, next to, between", "title_en": "Prepositions of place", "generator": "more" },
+            { "id": "en5-adjective-place", "title": "מקום התואר במשפט", "title_en": "Adjectives before nouns", "generator": "more" }
+          ]
+        },
+        {
+          "id": "en5-vocabulary", "domain": "vocabulary", "round": 1, "hours": 0,
+          "title": "אוצר מילים", "title_en": "Vocabulary",
+          "subtopics": [
+            { "id": "en5-words-home", "title": "בבית", "title_en": "At home", "generator": "more" },
+            { "id": "en5-words-food", "title": "אוכל", "title_en": "Food", "generator": "more" },
+            { "id": "en5-words-weather", "title": "מזג אוויר ועונות", "title_en": "Weather and seasons", "generator": "more" },
+            { "id": "en5-words-actions", "title": "פעולות", "title_en": "Actions", "generator": "more" }
+          ]
+        },
+        {
+          "id": "en5-reading", "domain": "reading", "round": 1, "hours": 0,
+          "title": "קריאה", "title_en": "Reading",
+          "subtopics": [
+            { "id": "en5-read-messages", "title": "הודעות", "title_en": "Messages", "generator": "more" },
+            { "id": "en5-read-stories", "title": "סיפורים קצרים", "title_en": "Short stories", "generator": "more" }
           ]
         }
       ]
@@ -60,6 +123,35 @@
           "title": "שייכות", "title_en": "Ownership",
           "subtopics": [
             { "id": "en6-possessive-words", "title": "my, your, his, her, our, their", "title_en": "Possessive words", "generator": "en-possessive" }
+          ]
+        },
+        {
+          "id": "en6-sentences", "domain": "grammar", "round": 1, "hours": 0,
+          "title": "להרחיב את המשפט", "title_en": "Longer sentences",
+          "subtopics": [
+            { "id": "en6-frequency", "title": "always, sometimes, never", "title_en": "Adverbs of frequency", "generator": "more" },
+            { "id": "en6-connectors", "title": "and, but, or, because, so", "title_en": "Joining sentences", "generator": "more" },
+            { "id": "en6-some-any", "title": "some, any ומה שנבנה מהם", "title_en": "Some and any", "generator": "more" },
+            { "id": "en6-noun-s", "title": "של מי זה: Dana's, mine, whose", "title_en": "Possessive nouns and pronouns", "generator": "more" },
+            { "id": "en6-time-prepositions", "title": "at, on, in עם זמן", "title_en": "Prepositions of time", "generator": "more" }
+          ]
+        },
+        {
+          "id": "en6-vocabulary", "domain": "vocabulary", "round": 1, "hours": 0,
+          "title": "אוצר מילים", "title_en": "Vocabulary",
+          "subtopics": [
+            { "id": "en6-words-town", "title": "בעיר", "title_en": "In town", "generator": "more" },
+            { "id": "en6-words-body", "title": "הגוף", "title_en": "The body", "generator": "more" },
+            { "id": "en6-words-opposites", "title": "הפכים", "title_en": "Opposites", "generator": "more" },
+            { "id": "en6-words-people", "title": "אנשים ועבודות", "title_en": "People and jobs", "generator": "more" }
+          ]
+        },
+        {
+          "id": "en6-reading", "domain": "reading", "round": 1, "hours": 0,
+          "title": "קריאה", "title_en": "Reading",
+          "subtopics": [
+            { "id": "en6-read-information", "title": "מידע והוראות", "title_en": "Information and instructions", "generator": "more" },
+            { "id": "en6-read-stories", "title": "סיפורים", "title_en": "Stories", "generator": "more" }
           ]
         }
       ]
@@ -94,6 +186,34 @@
             { "id": "en7-should", "title": "should לעצה", "title_en": "'Should' for advice", "generator": "en-should" },
             { "id": "en7-reported", "title": "דיווח על מה שמישהו אמר", "title_en": "Reporting what someone has said", "generator": "en-reported" }
           ]
+        },
+        {
+          "id": "en7-speaking", "domain": "grammar", "round": 1, "hours": 0,
+          "title": "לבקש, להסביר ולספר לפי הסדר", "title_en": "Asking, explaining and telling in order",
+          "subtopics": [
+            { "id": "en7-must", "title": "חייבים, מותר ואסור: must, can, mustn't", "title_en": "Obligation, permission and prohibition", "generator": "more" },
+            { "id": "en7-requests", "title": "בקשות: Could you, Would you like", "title_en": "Requests and offers", "generator": "more" },
+            { "id": "en7-stative", "title": "פעלים בלי ing: know, want, need", "title_en": "Stative verbs", "generator": "more" },
+            { "id": "en7-time-order", "title": "before, after, when, then", "title_en": "Order in time", "generator": "more" }
+          ]
+        },
+        {
+          "id": "en7-vocabulary", "domain": "vocabulary", "round": 1, "hours": 0,
+          "title": "אוצר מילים", "title_en": "Vocabulary",
+          "subtopics": [
+            { "id": "en7-words-travel", "title": "נסיעות", "title_en": "Travel", "generator": "more" },
+            { "id": "en7-words-character", "title": "תכונות של אנשים", "title_en": "Describing people", "generator": "more" },
+            { "id": "en7-words-money", "title": "קניות וכסף", "title_en": "Shopping and money", "generator": "more" },
+            { "id": "en7-words-verbs", "title": "פעלים של מחשבה ודיבור", "title_en": "Verbs of thinking and speaking", "generator": "more" }
+          ]
+        },
+        {
+          "id": "en7-reading", "domain": "reading", "round": 1, "hours": 0,
+          "title": "קריאה", "title_en": "Reading",
+          "subtopics": [
+            { "id": "en7-read-messages", "title": "מודעות והודעות", "title_en": "Notices and messages", "generator": "more" },
+            { "id": "en7-read-stories", "title": "סיפורים", "title_en": "Stories", "generator": "more" }
+          ]
         }
       ]
     },
@@ -116,6 +236,34 @@
             { "id": "en8-gerund", "title": "Gerund: פועל עם ing כשם עצם", "title_en": "Gerund as subject or object", "generator": "en-gerund" },
             { "id": "en8-noun-modifiers", "title": "שם עצם שמתאר שם עצם", "title_en": "Nouns as modifiers", "generator": "en-noun-modifiers" }
           ]
+        },
+        {
+          "id": "en8-time-links", "domain": "grammar", "round": 1, "hours": 0,
+          "title": "זמנים שנפגשים, ומשפטים מחוברים", "title_en": "Tenses together, and joined sentences",
+          "subtopics": [
+            { "id": "en8-while-when", "title": "while, when: מה קרה באמצע", "title_en": "Past progressive with past simple", "generator": "more" },
+            { "id": "en8-for-since", "title": "for, since: כמה זמן", "title_en": "Present perfect for duration", "generator": "more" },
+            { "id": "en8-arrangements", "title": "ing לתוכנית שנקבעה", "title_en": "Present progressive for arrangements", "generator": "more" },
+            { "id": "en8-relative", "title": "who, which, that, where", "title_en": "Relative clauses", "generator": "more" }
+          ]
+        },
+        {
+          "id": "en8-vocabulary", "domain": "vocabulary", "round": 1, "hours": 0,
+          "title": "אוצר מילים", "title_en": "Vocabulary",
+          "subtopics": [
+            { "id": "en8-words-nature", "title": "טבע וסביבה", "title_en": "Nature and the environment", "generator": "more" },
+            { "id": "en8-words-technology", "title": "טכנולוגיה", "title_en": "Technology", "generator": "more" },
+            { "id": "en8-words-feelings", "title": "איך מרגישים", "title_en": "Feelings", "generator": "more" },
+            { "id": "en8-words-health", "title": "בריאות", "title_en": "Health", "generator": "more" }
+          ]
+        },
+        {
+          "id": "en8-reading", "domain": "reading", "round": 1, "hours": 0,
+          "title": "קריאה", "title_en": "Reading",
+          "subtopics": [
+            { "id": "en8-read-information", "title": "טקסטים של מידע", "title_en": "Information texts", "generator": "more" },
+            { "id": "en8-read-stories", "title": "סיפורים", "title_en": "Stories", "generator": "more" }
+          ]
         }
       ]
     },
@@ -136,6 +284,33 @@
           "subtopics": [
             { "id": "en9-used-to", "title": "used to", "title_en": "'Used to' for past habitual states or actions", "generator": "en-used-to" },
             { "id": "en9-passive-perfect", "title": "סביל ב-Present Perfect", "title_en": "Passive voice, present perfect", "generator": "en-passive-perfect" }
+          ]
+        },
+        {
+          "id": "en9-choosing", "domain": "grammar", "round": 1, "hours": 0,
+          "title": "לבחור את הזמן הנכון", "title_en": "Choosing the tense",
+          "subtopics": [
+            { "id": "en9-timetable", "title": "Present Simple ללוח זמנים", "title_en": "Present simple for timetables", "generator": "more" },
+            { "id": "en9-if-when", "title": "if, when, unless", "title_en": "If, when and unless", "generator": "more" },
+            { "id": "en9-all-tenses", "title": "כל הזמנים יחד", "title_en": "All the tenses together", "generator": "more" }
+          ]
+        },
+        {
+          "id": "en9-vocabulary", "domain": "vocabulary", "round": 1, "hours": 0,
+          "title": "אוצר מילים", "title_en": "Vocabulary",
+          "subtopics": [
+            { "id": "en9-words-connectors", "title": "מילים שמחברות רעיונות", "title_en": "Linking words", "generator": "more" },
+            { "id": "en9-words-society", "title": "חברה", "title_en": "Society", "generator": "more" },
+            { "id": "en9-words-work", "title": "עבודה", "title_en": "Work", "generator": "more" },
+            { "id": "en9-words-science", "title": "מדע ומחקר", "title_en": "Science and research", "generator": "more" }
+          ]
+        },
+        {
+          "id": "en9-reading", "domain": "reading", "round": 1, "hours": 0,
+          "title": "קריאה", "title_en": "Reading",
+          "subtopics": [
+            { "id": "en9-read-opinions", "title": "טקסטים של דעה", "title_en": "Opinion texts", "generator": "more" },
+            { "id": "en9-read-information", "title": "טקסטים של מידע", "title_en": "Information texts", "generator": "more" }
           ]
         }
       ]

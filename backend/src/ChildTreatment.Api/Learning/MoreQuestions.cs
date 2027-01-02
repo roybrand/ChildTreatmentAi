@@ -19,8 +19,11 @@ public static partial class MoreQuestions
 
     private const string M = "−";
 
-    private static readonly IReadOnlyDictionary<string, Func<Random, Question>[]> Kinds =
-        new Dictionary<string, Func<Random, Question>[]>([.. Grades3And4(), .. Grades5And6(), .. Grade7(), .. Grades8And9()]);
+    private static IReadOnlyDictionary<string, Func<Random, Question>[]> Kinds => Every.Value;
+
+    // Put together at the first question, when the lists of every file of this class are ready.
+    private static readonly Lazy<IReadOnlyDictionary<string, Func<Random, Question>[]>> Every = new(() =>
+        new Dictionary<string, Func<Random, Question>[]>([.. Grades3And4(), .. Grades5And6(), .. Grade7(), .. Grades8And9(), .. English()]));
 
     public static IEnumerable<string> Subtopics => Kinds.Keys;
 
@@ -63,9 +66,14 @@ public static partial class MoreQuestions
         return low - low % count + turn % count;
     }
 
-    /// <summary>A new seed for the same kind as a question that was asked.</summary>
-    internal static int Like(string subtopicId, string questionId, Random random) =>
-        SeedFor(subtopicId, random.Next(), int.Parse(questionId.Split(':')[1], CultureInfo.InvariantCulture) % Count(subtopicId));
+    /// <summary>A new seed for the same kind as a question that was asked. About a text, it is another question on the same text.</summary>
+    internal static int Like(string subtopicId, string questionId, Random random)
+    {
+        var kind = int.Parse(questionId.Split(':')[1], CultureInfo.InvariantCulture) % Count(subtopicId);
+        if (IsReading(subtopicId))
+            kind += (kind % QuestionsPerText + random.Next(1, QuestionsPerText)) % QuestionsPerText - kind % QuestionsPerText;
+        return SeedFor(subtopicId, random.Next(), kind);
+    }
 
     /// <summary>The same sentence where a number came out as one, or as a number below zero after a letter that joins it.</summary>
     private static string Said(string text)

@@ -103,7 +103,8 @@ class _MissionsScreenState extends State<MissionsScreen> {
           Mission(topic: 'en-words-$circle', title: Strings.skyWordsMission[circle - 1], sign: widget.guide?.words.where((w) => w.circle == circle).firstOrNull?.emoji ?? 'Aa', subject: 'english', been: _wasAt('en-words-$circle'), stars: _stars('en-words-$circle')),
       for (final domain in curriculumDomains)
         for (final topic in topics)
-          if (topic.domain == domain)
+          // A text is read in practice, and not in the middle of a game.
+          if (topic.domain == domain && domain != 'reading')
             for (final sub in topic.subtopics)
               if (sub.hasQuestions) Mission(topic: sub.id, title: sub.title, sign: signOf(sub.id, _english), subject: _english ? 'english' : 'math', been: _wasAt(sub.id), stars: _stars(sub.id)),
     ];
