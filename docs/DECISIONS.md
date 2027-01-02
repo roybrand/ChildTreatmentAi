@@ -2,13 +2,21 @@
 
 Newest first. Each entry records what was decided and why. To reverse a decision, add a new entry; do not edit the old one.
 
-## 2027-01-02: At the tank of power a fraction is written, and the blocks are the second way
+## 2027-01-02: English words are asked inside a sentence
+
+- The founder preferred a sentence to complete over "how do you say X". A bare word tests only translation, and a sentence shows how the word is used
+- All four kinds of question on a word group now show its sentence: what the word means in it, which word completes it, with the Hebrew meaning given and without, and which letter is missing
+- The Hebrew meaning stays in one kind, as a step on the way to completing a sentence without it
+- The sentences are the ones that were already written for each word
+
+## 2027-01-02: Wherever an answer is made it can be written, and the blocks are the second way
 
 - The founder knew the answer, 7/16, and found no way to give it. With the blocks it took eleven hits, and nothing said so, while the question asked to write a fraction
 - Knowing the answer has to be enough to give it. A game may show what an answer means, but working out the controls is not part of the question
-- The tank still teaches: it is cut and filled by what is written, and a fraction that does not fit is seen to be too little or too much
-- On the keyboard the digits write at this gate. Hitting blocks with digits and writing digits cannot both be there, and writing is what anyone tries first
-- Decimals, percents, bridges and angles are still made only with the blocks
+- The game still teaches: what is written is built, and a number that does not fit is seen to be too little or too much
+- On the keyboard the digits write. Hitting blocks with digits and writing digits cannot both be there, and writing is what anyone tries first
+- It began with fractions, and the founder asked for the same at the bridges, angles, decimals, percents and throws
+- After a decimal point the card takes as many digits as the longest of the answers has, and says how many
 
 ## 2027-01-02: Writing in English is put together from pieces, and not typed freely
 

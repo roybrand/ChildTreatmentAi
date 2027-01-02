@@ -221,7 +221,8 @@ public static partial class MoreQuestions
         return [.. from.Where(c => c != letter).OrderBy(_ => r.Next()).Take(2)];
     }
 
-    /// <summary>The kinds of question about a group of words: what a word means, how it is said, where it fits, and how it is written.</summary>
+    /// <summary>The kinds of question about a group of words: what a word means, where it fits, with its meaning and without, and how it is
+    /// written. Every one of them is asked on a whole sentence, so the word is always met in its use.</summary>
     private static Func<Random, Question>[] OfWords(EnglishWord[] words)
     {
         (EnglishWord Word, EnglishWord[] Two) Pick(Random r)
@@ -229,40 +230,43 @@ public static partial class MoreQuestions
             var mixed = words.OrderBy(_ => r.Next()).Take(3).ToArray();
             return (mixed[0], mixed[1..]);
         }
-        Line[] Told(EnglishWord w) => [St($"{En(w.En)} פירושו {w.He}."), St("המילה בתוך משפט:", w.Sentence.Replace("___", Place(w)))];
+        Line[] Told(EnglishWord w) => [St($"{En(w.En)} פירושו {w.He}."), St("המשפט המלא:", FullSentence(w))];
 
         return
         [
             r =>
             {
                 var (word, two) = Pick(r);
-                return One(r, "מה פירוש המילה?", word.En, word.He, [.. two.Select(w => (w.He, $"{w.He} הוא {En(w.En)}."))], Told(word));
+                return One(r, $"מה פירוש המילה {En(Place(word))} במשפט?", FullSentence(word), word.He, [.. two.Select(w => (w.He, $"{w.He} הוא {En(w.En)}."))], Told(word));
             },
             r =>
             {
                 var (word, two) = Pick(r);
-                return One(r, $"איך אומרים באנגלית: {word.He}?", null, word.En, [.. two.Select(w => (w.En, $"{En(w.En)} פירושו {w.He}."))], Told(word));
+                return One(r, $"השלימו את המשפט. פירוש המילה החסרה: {word.He}.", word.Sentence, As(word, word.En),
+                    [.. two.Select(w => (As(word, w.En), $"{En(w.En)} פירושו {w.He}."))], Told(word));
             },
             r =>
             {
                 var (word, two) = Pick(r);
-                // At the head of a sentence every choice begins with a capital, so its size gives nothing away.
-                var head = word.Sentence.StartsWith("___", StringComparison.Ordinal) || word.Sentence.Contains(". ___");
-                string As(string en) => head ? char.ToUpperInvariant(en[0]) + en[1..] : en;
-                return One(r, "איזו מילה מתאימה למשפט?", word.Sentence, As(word.En), [.. two.Select(w => (As(w.En), $"{En(w.En)} פירושו {w.He}, וזה לא מתאים כאן."))],
-                    St($"{En(word.En)} פירושו {word.He}. זו המילה היחידה כאן שמתאימה לשאר המשפט."), St("המשפט המלא:", word.Sentence.Replace("___", As(word.En))));
+                return One(r, "איזו מילה מתאימה למשפט?", word.Sentence, As(word, word.En), [.. two.Select(w => (As(word, w.En), $"{En(w.En)} פירושו {w.He}, וזה לא מתאים כאן."))],
+                    St($"{En(word.En)} פירושו {word.He}. זו המילה היחידה כאן שמתאימה לשאר המשפט."), St("המשפט המלא:", FullSentence(word)));
             },
             r =>
             {
                 var (word, _) = Pick(r);
                 var at = r.Next(1, word.En.Length);
-                return One(r, $"איזו אות חסרה במילה {word.He}?", $"{word.En[..at]}_{word.En[(at + 1)..]}", $"{word.En[at]}",
+                return One(r, $"איזו אות חסרה במילה {word.He}?", word.Sentence.Replace("___", $"{Place(word)[..at]}_{word.En[(at + 1)..]}"), $"{word.En[at]}",
                     [.. Others(r, word.En[at]).Select(o => ($"{o}", $"עם האות {En($"{o}")} זו כבר לא המילה {word.He}. כדאי לנסות לומר את המילה באנגלית בקול."))],
-                    St($"המילה {word.He} נכתבת כך:", word.En), St("המילה בתוך משפט:", word.Sentence.Replace("___", Place(word))));
+                    St($"המילה {word.He} נכתבת כך:", word.En), St("המשפט המלא:", FullSentence(word)));
             },
         ];
     }
 
-    private static string Place(EnglishWord w) =>
-        w.Sentence.StartsWith("___", StringComparison.Ordinal) || w.Sentence.Contains(". ___") ? char.ToUpperInvariant(w.En[0]) + w.En[1..] : w.En;
+    private static string Place(EnglishWord w) => As(w, w.En);
+
+    private static string FullSentence(EnglishWord w) => w.Sentence.Replace("___", Place(w));
+
+    // At the head of a sentence every choice begins with a capital, so its size gives nothing away.
+    private static string As(EnglishWord asked, string en) =>
+        asked.Sentence.StartsWith("___", StringComparison.Ordinal) || asked.Sentence.Contains(". ___") ? char.ToUpperInvariant(en[0]) + en[1..] : en;
 }
